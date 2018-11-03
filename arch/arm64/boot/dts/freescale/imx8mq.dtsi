@@ -522,7 +522,8 @@
 			      <0x38880000 0xc0000>,	/* GICR */
 			      <0x31000000 0x2000>,	/* GICC */
 			      <0x31010000 0x2000>,	/* GICV */
-			      <0x31020000 0x2000>;	/* GICH */
+			      <0x31020000 0x2000>,	/* GICH */
+			      <0x30340000 0x10000>; /* IOMUXC_GPR */
 			#interrupt-cells = <3>;
 			interrupt-controller;
 			interrupts = <GIC_PPI 9 IRQ_TYPE_LEVEL_HIGH>;
