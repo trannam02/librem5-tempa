@@ -16,15 +16,15 @@
 #include <linux/regulator/of_regulator.h>
 #include <linux/slab.h>
 
-#define BUCK1_RUN_DEFAULT               0x14
-#define BUCK1_SUSP_DEFAULT              0x14
-#define BUCK1_IDLE_DEFAULT              0x14
+#define BUCK1_RUN_DEFAULT               900000
+#define BUCK1_SUSP_DEFAULT              900000
+#define BUCK1_IDLE_DEFAULT              900000
 
-#define BUCK2_RUN_DEFAULT               0x1E
-#define BUCK2_IDLE_DEFAULT              0x14
+#define BUCK2_RUN_DEFAULT               1000000
+#define BUCK2_IDLE_DEFAULT              900000
 
-#define BUCK3_RUN_DEFAULT               0x1E
-#define BUCK4_RUN_DEFAULT               0x1E
+#define BUCK3_RUN_DEFAULT               1000000
+#define BUCK4_RUN_DEFAULT               1000000
 
 #define BD71837_DVS_BUCK_NUM		4	/* Buck 1/2/3/4 support DVS */
 #define BD71837_DVS_RUN_IDLE_SUSP	3
