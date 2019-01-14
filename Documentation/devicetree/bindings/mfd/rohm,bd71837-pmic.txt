@@ -22,7 +22,19 @@ Required properties:
 			  Please see ../regulator/rohm,bd71837-regulator.txt
 
 Optional properties:
-- clock-output-names	: Should contain name for output clock.
+ - clock-output-names		: Should contain name for output clock.
+ - rohm,pmic-buck1-dvs-voltage	: Should contain list of voltage levels matching
+				  HW states. First voltage is for RUN, second
+				  for IDLE and third for SUSPEND. Voltages
+				  should be given in uV.
+ - rohm,pmic-buck2-dvs-voltage	: Like rohm,pmic-buck1-dvs-voltage but SUSPEND
+				  state is not used. Only give voltages for RUN
+				  and IDLE
+ - rohm,pmic-buck3-dvs-voltage	: Like rohm,pmic-buck2-dvs-voltage but only for
+				  RUN state. Not on BD71847.
+ - rohm,pmic-buck4-dvs-voltage	: Like rohm,pmic-buck3-dvs-voltage.
+				  Not on BD71847.
+
 
 Example:
 
@@ -44,6 +56,10 @@ Example:
 		clocks = <&osc 0>;
 		clock-output-names = "bd71837-32k-out";
 
+		rohm,pmic-buck1-dvs-voltage = <900000>, <850000>, <800000>;
+		rohm,pmic-buck2-dvs-voltage = <1000000>, <900000>;
+		rohm,pmic-buck3-dvs-voltage = <900000>;
+		rohm,pmic-buck4-dvs-voltage = <900000>;
 		regulators {
 			buck1: BUCK1 {
 				regulator-name = "buck1";
