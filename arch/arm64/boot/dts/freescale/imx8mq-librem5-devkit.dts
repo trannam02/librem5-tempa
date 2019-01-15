@@ -94,6 +94,21 @@
        cpu-supply = <&buck2_reg>;
 };
 
+&sdma1 {
+	assigned-clock-parents = <&clk IMX8MQ_SYS1_PLL_133M>;
+	assigned-clocks = <&clk IMX8MQ_CLK_AHB>;
+	assigned-clock-rates = <133333333>;
+	status = "okay";
+};
+
+&sdma2 {
+	assigned-clock-parents = <&clk IMX8MQ_SYS2_PLL_500M>;
+	assigned-clocks = <&clk IMX8MQ_CLK_AUDIO_AHB>,
+		<&clk IMX8MQ_CLK_IPG_AUDIO_ROOT>;
+	assigned-clock-rates = <500000000>, <250000000>;
+	status = "okay";
+};
+
 &fec1 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&pinctrl_fec1>;
