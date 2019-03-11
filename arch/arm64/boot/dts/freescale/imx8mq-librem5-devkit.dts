@@ -807,6 +807,9 @@
 		clock-names = "mclk";
 		#sound-dai-cells = <0>;
 		reg = <0x0a>;
+		VDDD-supply = <&buck7_reg>;
+		VDDIO-supply = <&ldo3_reg>;
+		VDDA-supply = <&ldo3_reg>;
 	};
 
         lsm9d: lsm9d@6a {
