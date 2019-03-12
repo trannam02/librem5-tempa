@@ -1,7 +1,7 @@
 /*
- * Copyright 2018 Purism SPC
- *
  * SPDX-License-Identifier: GPL-2.0
+ *
+ * Copyright 2018 Purism SPC
  */
 
 /dts-v1/;
@@ -12,13 +12,13 @@
 
 / {
 	model = "Purism Librem 5 devkit 1.0";
-	compatible = "fsl,librem5-devkit", "fsl,imx8mq";
+	compatible = "purism,librem5-devkit", "fsl,imx8mq";
 
 	chosen {
 		stdout-path = &uart1;
 	};
 
-	reg_usdhc2_vmmc: regulator-vsd-3v3 {
+	reg_usdhc2_vmmc: regulator-usdhc2-vmmc {
 		compatible = "regulator-fixed";
 		regulator-name = "VSD_3V3";
 		regulator-min-microvolt = <3300000>;
@@ -28,7 +28,7 @@
 		regulator-always-on;
 	};
 
-	reg_pwr_en: pwr_en {
+	reg_pwr_en: regulator-pwr-en {
 		compatible = "regulator-fixed";
 		regulator-name = "PWR_EN";
 		regulator-min-microvolt = <3300000>;
@@ -144,13 +144,13 @@
 		pinctrl-0 = <&pinctrl_gpio_keys>;
 
 		btn1 {
-			label = "BTN 1";
+			label = "VOL_UP";
 			gpios = <&gpio4 21 GPIO_ACTIVE_LOW>;
 			gpio-key,wakeup;
 			linux,code = <KEY_VOLUMEUP>;
 		};
 		btn2 {
-			label = "BTN 2";
+			label = "VOL_DOWN";
 			gpios = <&gpio4 22 GPIO_ACTIVE_LOW>;
 			gpio-key,wakeup;
 			linux,code = <KEY_VOLUMEDOWN>;
