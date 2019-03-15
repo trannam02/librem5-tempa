@@ -879,6 +879,13 @@
 		interrupts = <19 IRQ_TYPE_LEVEL_LOW>;
 		power-supply = <&reg_pwr_en>;
 	};
+
+	vcnl4040: prox@60 {
+		compatible = "vishay,vcnl4040";
+		reg = <0x60>;
+		power-supply = <&reg_pwr_en>;
+	};
+
 };
 
 &usb3_phy0 {
