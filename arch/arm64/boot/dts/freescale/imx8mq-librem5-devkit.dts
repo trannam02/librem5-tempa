@@ -37,6 +37,65 @@
 		regulator-always-on;
 	};
 
+	reg_vbat: regulator-vbat {
+		compatible = "regulator-fixed";
+		regulator-name = "VBAT_REG";
+		regulator-always-on;
+	};
+
+	reg_22V4_P: regulator-22V4-P {
+		compatible = "regulator-fixed";
+		regulator-name = "22V4_P";
+		regulator-min-microvolt = <22400000>;
+		regulator-max-microvolt = <22400000>;
+		vin-supply = <&reg_vbat>;
+	};
+
+	reg_5V_SOM: regulator-5V-SOM {
+		compatible = "regulator-fixed";
+		regulator-name = "5V_SOM";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		vin-supply = <&reg_vbat>;
+		regulator-always-on;
+	};
+
+	reg_5V_P: regulator-5V-P {
+		/* Supplies HDMI, USB hub and smartcard */
+		compatible = "regulator-fixed";
+		regulator-name = "5V_P";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		vin-supply = <&reg_vbat>;
+		en-supply = <&reg_pwr_en>;
+	};
+
+	reg_3V3_P: regulator-3V3-P {
+		compatible = "regulator-fixed";
+		regulator-name = "3V3_P";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		vin-supply = <&reg_vbat>;
+		en-supply = <&reg_pwr_en>;
+	};
+
+	reg_2V8_P: regulator-2V8-P {
+		compatible = "regulator-fixed";
+		regulator-name = "2V8_P";
+		regulator-min-microvolt = <2800000>;
+		regulator-max-microvolt = <2800000>;
+		vin-supply = <&reg_3V3_P>;
+	};
+
+	reg_1V8_P: regulator-1V8-P {
+		compatible = "regulator-fixed";
+		regulator-name = "1V8_P";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		vin-supply = <&reg_vbat>;
+		en-supply = <&reg_pwr_en>;
+	};
+
 	pmic_osc: pmic_osc {
 		compatible = "fixed-clock";
 		#clock-cells = <0>;
@@ -121,7 +180,7 @@
 		       100>;
 		/* Default brightness level (index into the array defined by the "brightness-levels" property) */
 		default-brightness-level = <0>;
-		status = "okay";
+		power-supply = <&reg_22V4_P>;
 	};
 
 	pwmleds {
@@ -131,6 +190,7 @@
 			pwms = <&pwm2 0 200000>;
 			active-low;
 			max-brightness = <255>;
+			power-supply = <&reg_3V3_P>;
 		};
 	};
 	
@@ -161,6 +221,12 @@
 	};
 };
 
+
+&clk {
+	assigned-clocks = <&clk IMX8MQ_AUDIO_PLL1>;
+	assigned-clock-rates = <786432000>;
+};
+
 &fec1 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&pinctrl_fec1>;
@@ -179,7 +245,7 @@
 			reg = <1>;
 			at803x,led-act-blind-workaround;
 			at803x,eee-disabled;
-			power-supply = <&reg_pwr_en>;
+			power-supply = <&reg_3V3_P>;
 		};
 	};
 };
@@ -657,6 +723,7 @@
 		interrupt-parent = <&gpio3>;
 		interrupts = <1 IRQ_TYPE_LEVEL_LOW>;
 		ss-sel-gpios = <&gpio3 12 GPIO_ACTIVE_HIGH>;
+		vconn-supply = <&reg_5V_P>;
 		usb_con: connector {
 			compatible = "usb-c-connector";
 			label = "USB-C";
@@ -726,20 +793,13 @@
 	pinctrl-0 = <&pinctrl_i2c3>, <&pinctrl_imu>;
 	status = "okay";
 
-	lsm9d_gyro: gyro@6a	{
-		compatible = "st,lsm9ds1-gyro", "st,lsm9ds0-gyro";
-		reg = <0x6a>;
-		interrupt-parent = <&gpio3>;
-		interrupts = <19 IRQ_TYPE_LEVEL_LOW>;
-		power-supply = <&reg_pwr_en>;
-	};
-
 	lsm9d_magn: magnetometer@1e	{
 		compatible = "st,lsm9ds1-magn";
 		reg = <0x1e>;
 		interrupt-parent = <&gpio3>;
 		interrupts = <19 IRQ_TYPE_LEVEL_LOW>;
-		power-supply = <&reg_pwr_en>;
+		vdd-supply = <&reg_3V3_P>;
+		vddio-supply = <&reg_3V3_P>;
 	};
 
 	goodix_ts: touchscreen@5d {
@@ -753,6 +813,7 @@
 		irq-gpios = <&gpio3 0 GPIO_ACTIVE_HIGH>;
 		touchscreen-size-x = <720>;
 		touchscreen-size-y = <1440>;
+		power-supply = <&reg_2V8_P>;
 	};
 
 	sgtl5000: sgtl5000@a {
@@ -760,9 +821,9 @@
 		clocks = <&clk IMX8MQ_CLK_SAI2_ROOT>;
 		#sound-dai-cells = <0>;
 		reg = <0x0a>;
-		VDDD-supply = <&buck7_reg>;
-		VDDIO-supply = <&ldo3_reg>;
-		VDDA-supply = <&ldo3_reg>;
+		VDDD-supply = <&reg_1V8_P>;
+		VDDIO-supply = <&reg_3V3_P>;
+		VDDA-supply = <&reg_3V3_P>;
 	};
 };
 
