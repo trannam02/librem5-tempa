@@ -237,6 +237,40 @@
 	assigned-clock-rates = <786432000>;
 };
 
+&a53_opp_table {
+       compatible = "operating-points-v2";
+       opp-shared;
+
+       opp-1000000000 {
+	       opp-hz = /bits/ 64 <1000000000>;
+	       opp-microvolt = <900000>;
+	       clock-latency-ns = <150000>;
+       };
+
+       opp-1500000000 {
+	       opp-hz = /bits/ 64 <1500000000>;
+	       opp-microvolt = <1000000>;
+	       clock-latency-ns = <150000>;
+	       opp-suspend;
+       };
+};
+
+&A53_0 {
+    cpu-supply = <&buck2_reg>;
+};
+
+&A53_1 {
+    cpu-supply = <&buck2_reg>;
+};
+
+&A53_2 {
+    cpu-supply = <&buck2_reg>;
+};
+
+&A53_3 {
+    cpu-supply = <&buck2_reg>;
+};
+
 &fec1 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&pinctrl_fec1>;
