@@ -623,7 +623,7 @@
 			#address-cells = <1>;
 			#size-cells = <0>;
 
-			buck1_reg: BUCK1 {
+			buck1_reg: BUCK1@0 {
 				reg = <0>;
 				regulator-name = "buck1";
 				regulator-min-microvolt = <700000>;
@@ -636,7 +636,7 @@
 				rohm,dvs-suspend-voltage = <800000>;
 			};
 
-			buck2_reg: BUCK2 {
+			buck2_reg: BUCK2@1 {
 				reg = <1>;
 				regulator-name = "buck2";
 				regulator-min-microvolt = <700000>;
@@ -648,7 +648,7 @@
 				rohm,dvs-idle-voltage = <900000>;
 			};
 
-			buck3_reg: BUCK3 {
+			buck3_reg: BUCK3@2 {
 				reg = <2>;
 				regulator-name = "buck3";
 				regulator-min-microvolt = <700000>;
@@ -656,7 +656,7 @@
 				rohm,dvs-run-voltage = <1000000>;
 			};
 
-			buck4_reg: BUCK4 {
+			buck4_reg: BUCK4@3 {
 				reg = <3>;
 				regulator-name = "buck4";
 				regulator-min-microvolt = <700000>;
@@ -664,7 +664,7 @@
 				rohm,dvs-run-voltage = <1000000>;
 			};
 
-			buck5_reg: BUCK5 {
+			buck5_reg: BUCK5@4 {
 				reg = <4>;
 				regulator-name = "buck5";
 				regulator-min-microvolt = <700000>;
@@ -673,7 +673,7 @@
 				regulator-always-on;
 			};
 
-			buck6_reg: BUCK6 {
+			buck6_reg: BUCK6@5 {
 				reg = <5>;
 				regulator-name = "buck6";
 				regulator-min-microvolt = <3000000>;
@@ -682,7 +682,7 @@
 				regulator-always-on;
 			};
 
-			buck7_reg: BUCK7 {
+			buck7_reg: BUCK7@6 {
 				reg = <6>;
 				regulator-name = "buck7";
 				regulator-min-microvolt = <1605000>;
@@ -691,7 +691,7 @@
 				regulator-always-on;
 			};
 
-			buck8_reg: BUCK8 {
+			buck8_reg: BUCK8@7 {
 				reg = <7>;
 				regulator-name = "buck8";
 				regulator-min-microvolt = <800000>;
@@ -700,7 +700,7 @@
 				regulator-always-on;
 			};
 
-			ldo1_reg: LDO1 {
+			ldo1_reg: LDO1@8 {
 				reg = <8>;
 				regulator-name = "ldo1";
 				regulator-min-microvolt = <3000000>;
@@ -709,7 +709,7 @@
 				regulator-always-on;
 			};
 
-			ldo2_reg: LDO2 {
+			ldo2_reg: LDO2@9 {
 				reg = <9>;
 				regulator-name = "ldo2";
 				regulator-min-microvolt = <900000>;
@@ -718,7 +718,7 @@
 				regulator-always-on;
 			};
 
-			ldo3_reg: LDO3 {
+			ldo3_reg: LDO3@10 {
 				reg = <10>;
 				regulator-name = "ldo3";
 				regulator-min-microvolt = <1800000>;
@@ -727,7 +727,7 @@
 				regulator-always-on;
 			};
 
-			ldo4_reg: LDO4 {
+			ldo4_reg: LDO4@11 {
 				reg = <11>;
 				regulator-name = "ldo4";
 				regulator-min-microvolt = <900000>;
@@ -736,21 +736,21 @@
 				regulator-always-on;
 			};
 
-			ldo5_reg: LDO5 {
+			ldo5_reg: LDO5@12 {
 				reg = <12>;
 				regulator-name = "ldo5";
 				regulator-min-microvolt = <1800000>;
 				regulator-max-microvolt = <3300000>;
 			};
 
-			ldo6_reg: LDO6 {
+			ldo6_reg: LDO6@13 {
 				reg = <13>;
 				regulator-name = "ldo6";
 				regulator-min-microvolt = <900000>;
 				regulator-max-microvolt = <1800000>;
 			};
 
-			ldo7_reg: LDO7 {
+			ldo7_reg: LDO7@14 {
 				reg = <14>;
 				regulator-name = "ldo7";
 				regulator-min-microvolt = <1800000>;
