@@ -490,6 +490,8 @@ static int mipi_csi2_parse_dt(struct mxc_mipi_csi2_dev *csi2dev)
 	u32 i;
 
 	csi2dev->id = of_alias_get_id(node, "csi");
+	if (csi2dev->id < 0)
+		return csi2dev->id;
 
 	csi2dev->vchannel = of_property_read_bool(node, "virtual-channel");
 
