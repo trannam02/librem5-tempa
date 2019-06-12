@@ -74,7 +74,7 @@ config REDPINE_P2P
 	  This option enables the Wi-Fi Direct support in rsi drivers.
 	  Select Y, if you have to use this feature.
 
-config HW_SCAN_OFFLOAD 
+config REDPINE_HW_SCAN_OFFLOAD 
 	bool "Redpine Signals Hardware scan offload feature"
 	depends on REDPINE_91X
 	default n
