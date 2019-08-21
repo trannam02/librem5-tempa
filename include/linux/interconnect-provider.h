@@ -97,6 +97,7 @@ void icc_node_add(struct icc_node *node, struct icc_provider *provider);
 void icc_node_del(struct icc_node *node);
 int icc_provider_add(struct icc_provider *provider);
 int icc_provider_del(struct icc_provider *provider);
+int of_icc_add_proxy(struct device_node *np, struct icc_provider *provider);
 
 #else
 
@@ -133,6 +134,12 @@ static inline int icc_provider_add(struct icc_provider *provider)
 }
 
 static inline int icc_provider_del(struct icc_provider *provider)
+{
+	return -ENOTSUPP;
+}
+
+static inline int of_icc_add_proxy(struct device_node *np,
+				   struct icc_provider *provider)
 {
 	return -ENOTSUPP;
 }
