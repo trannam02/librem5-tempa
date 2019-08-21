@@ -26,5 +26,6 @@ build:aarch64:
     paths:
       - arch/arm64/boot/Image
       - arch/arm64/boot/dts/freescale/imx8mq-librem5-devkit.dtb
+      - arch/arm64/boot/dts/freescale/imx8mq-librem5.dtb
       - modules/
     expire_in: 1 week
