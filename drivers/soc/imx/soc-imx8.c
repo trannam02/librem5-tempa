@@ -27,6 +27,7 @@
 
 struct imx8_soc_data {
 	char *name;
+	char *icc_driver;
 	u32 (*soc_revision)(void);
 };
 
@@ -118,6 +119,7 @@ static const struct imx8_soc_data imx8mq_soc_data = {
 static const struct imx8_soc_data imx8mm_soc_data = {
 	.name = "i.MX8MM",
 	.soc_revision = imx8mm_soc_revision,
+	.icc_driver = "imx8mm-interconnect",
 };
 
 static const struct imx8_soc_data imx8mn_soc_data = {
@@ -183,6 +185,8 @@ static int __init imx8_soc_init(void)
 
 	if (IS_ENABLED(CONFIG_ARM_IMX_CPUFREQ_DT))
 		platform_device_register_simple("imx-cpufreq-dt", -1, NULL, 0);
+	if (IS_ENABLED(CONFIG_INTERCONNECT_IMX) && data->icc_driver)
+		platform_device_register_simple(data->icc_driver, -1, NULL, 0);
 
 	return 0;
 
