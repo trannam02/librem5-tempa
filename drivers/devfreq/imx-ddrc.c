@@ -261,14 +261,15 @@ static int imx_ddrc_get_dev_status(struct device *dev,
 					       &wr_ena, &wr_run);
 
 		rd_delta = (rd_val - priv->last_rd_val) *
-			   (rd_ena - priv->last_rd_ena) /
-			   (rd_run - priv->last_rd_run);
+			   (rd_ena - priv->last_rd_ena);
+		do_div(rd_delta, rd_run - priv->last_rd_run);
 		priv->last_rd_val = rd_val;
 		priv->last_rd_ena = rd_ena;
 		priv->last_rd_run = rd_run;
+
 		wr_delta = (wr_val - priv->last_wr_val) *
-			   (wr_ena - priv->last_wr_ena) /
-			   (wr_run - priv->last_wr_run);
+			   (wr_ena - priv->last_wr_ena);
+		do_div(wr_delta, wr_run - priv->last_wr_run);
 		priv->last_wr_val = wr_val;
 		priv->last_wr_ena = wr_ena;
 		priv->last_wr_run = wr_run;
