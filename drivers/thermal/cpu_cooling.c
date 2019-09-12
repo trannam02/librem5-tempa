@@ -1190,6 +1190,7 @@ static struct cpuidle_cooling_device * __init cpuidle_cooling_alloc(
 	 * cpu cpuidle_cooling_device pointer and increment its
 	 * refcount on it
 	 */
+	kref_init(&idle_cdev->kref);
 	for_each_cpu(cpu, cpumask) {
 		kref_get(&idle_cdev->kref);
 		per_cpu(cpuidle_cooling_device, cpu) = idle_cdev;
