@@ -419,6 +419,37 @@
 
 #endif
 
+	sound {
+		compatible = "simple-audio-card";
+		simple-audio-card,name = "wm8962";
+		simple-audio-card,format = "i2s";
+		simple-audio-card,widgets =
+		        "Headphone", "Headphone Jack";
+#if 0
+		        "Microphone", "Microphone Jack",
+			"Speaker", "Speaker Ext",
+		        "Line", "Line In Jack";
+#endif
+		simple-audio-card,routing =
+		        /* sink - source pairs */
+			"Headphone Jack", "HPOUT";
+		#if 0
+		        "MIC_IN", "Microphone Jack",
+			"Microphone Jack", "Mic Bias",
+		        "LINE_IN", "Line In Jack",
+			"Speaker Ext", "LINE_OUT";
+		#endif
+		simple-audio-card,cpu {
+			sound-dai = <&sai2>;
+		};
+		simple-audio-card,codec {
+			sound-dai = <&codec>;
+			clocks = <&clk IMX8MQ_CLK_SAI2_ROOT>;
+			frame-master;
+			bitclock-master;
+		};
+	};
+
 	vibrator {
 		compatible = "pwm-vibrator";
 		pwms = <&pwm1 0 1000000000 0>;
@@ -769,12 +800,12 @@
                 SPKVDD2-supply = <&reg_vsys_3v4>;
 #endif
                 gpio-cfg = <
-                        0x0000 /* 0:Default */
-                        0x0000 /* 1:Default */
-                        0x0000 /* 2:Default */
-                        0x0000 /* 3:Default */
-                        0x0000 /* 4:Default */
-                        0x0000 /* 5:Default */
+                        0x0000 /* n/c */
+                        0x0000 /* gpio2, 1: default */
+                        0x0000 /* gpio3, 2: todo: dmicclk, 1_0011 */
+                        0x0000 /* n/c, 3: default */
+                        0x0000 /* gpio5, 4: default */
+                        0x0000 /* gpio6, 5: dmic_dat, 1_0100 */
                 >;
 		status = "okay";
         };
@@ -1356,6 +1387,15 @@
 &pwm4 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&pinctrl_led_r>;
+	status = "okay";
+};
+
+&sai2 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_sai2>;
+	assigned-clocks = <&clk IMX8MQ_CLK_SAI2>;
+	assigned-clock-parents = <&clk IMX8MQ_AUDIO_PLL1_OUT>;
+	assigned-clock-rates = <24576000>;
 	status = "okay";
 };
 
