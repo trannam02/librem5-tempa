@@ -335,6 +335,16 @@
 		gpio = <&gpio1 5 GPIO_ACTIVE_HIGH>;
 	};
 
+	reg_lcd_3v4: regulator-lcd-3v4 {
+		compatible = "regulator-fixed";
+		regulator-name = "lcd_3v4";
+		pinctrl-names = "default";
+		pinctrl-0 = <&pinctrl_dsibiasen>;
+		vin-supply = <&reg_vsys_3v4>;
+		enable-active-high;
+		gpio = <&gpio1 20 GPIO_ACTIVE_HIGH>;
+	};
+
 #if !defined( GPIO_CONTROL )
 	reg_4g_pwr_en: regulator-4g-pwr-en {
 		compatible = "regulator-fixed";
@@ -684,20 +694,14 @@
 	regulator@3e {
 		compatible = "tps65132";
 		reg = <0x3e>;
-		//pinctrl-names = "default";
-		//pinctrl-0 = <&pinctrl_dsibiasen>;
 		reg_lcd_avdd: outp {
 			regulator-name = "lcd_avdd";
-			//enable-gpios = <&gpio1 20 GPIO_ACTIVE_HIGH>;
-			vin-supply = <&reg_vsys_3v4>;
-			regulator-always-on;
+			vin-supply = <&reg_lcd_3v4>;
 		};
 
 		reg_lcd_avee: outn {
 			regulator-name = "lcd_avee";
-			//enable-gpios = <&gpio1 20 GPIO_ACTIVE_HIGH>;
-			vin-supply = <&reg_vsys_3v4>;
-			regulator-always-on;
+			vin-supply = <&reg_lcd_3v4>;
 		};
 	};
 };
@@ -1493,8 +1497,7 @@
 		compatible = "mantix,mlaf057we51-x";
 		reg = <0>;
 		pinctrl-names = "default";
-		pinctrl-0 = <&pinctrl_dsirst>,
-		            <&pinctrl_dsibiasen>;
+		pinctrl-0 = <&pinctrl_dsirst>;
 		avdd-supply = <&reg_lcd_avdd>;
 		avee-supply = <&reg_lcd_avee>;
 		vddi-supply = <&reg_lcd_1v8>;

@@ -27,7 +27,6 @@ struct mantix {
 	struct drm_panel panel;
 	struct gpio_desc *reset_gpio;
 	struct gpio_desc *tp_reset_gpio;
-  	struct gpio_desc *dsi_bias_gpio;
 	struct backlight_device *backlight;
 
 	struct regulator *avdd;
@@ -547,7 +546,6 @@ static int mantix_prepare(struct drm_panel *panel)
 	msleep(1000);
 	
 	msleep(4);
-	gpiod_set_value_cansleep(ctx->dsi_bias_gpio, 1);
 		
 	/* Focaltech FT8006P, section 7.3.1 */
 	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
@@ -634,13 +632,6 @@ static int mantix_probe(struct mipi_dsi_device *dsi)
 	if (IS_ERR(ctx->tp_reset_gpio)) {
 		DRM_DEV_ERROR(dev, "cannot get tp reset gpio\n");
 		return PTR_ERR(ctx->tp_reset_gpio);
-	}
-
-	/* todo: move to the corresponding regulator */
-	ctx->dsi_bias_gpio = devm_gpiod_get_optional(dev, "dsi-bias", GPIOD_OUT_HIGH);
-	if (IS_ERR(ctx->dsi_bias_gpio)) {
-		DRM_DEV_ERROR(dev, "cannot get dsi bias gpio\n");
-		return PTR_ERR(ctx->dsi_bias_gpio);
 	}
 
 	mipi_dsi_set_drvdata(dsi, ctx);
