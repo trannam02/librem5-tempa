@@ -184,6 +184,11 @@ static int lm3692x_brightness_set(struct led_classdev *led_cdev,
 		goto out;
 	}
 
+	if (brt_val > 0xcc) { /* l5 */
+		brt_val = 0xcc;
+		led_brightness_lsb = 0x04;
+	}
+
 	ret = regmap_write(led->regmap, LM3692X_BRT_MSB, brt_val);
 	if (ret) {
 		dev_err(&led->client->dev, "Cannot write MSB: %d\n", ret);
@@ -254,6 +259,7 @@ static int lm3692x_init(struct lm3692x_led *led)
 		goto out;
 
 	ret = regmap_write(led->regmap, LM3692X_BOOST_CTRL,
+			LM3692X_OVP_25V | /* l5 */
 			LM3692X_BOOST_SW_1MHZ |
 			LM3692X_BOOST_SW_NO_SHIFT |
 			LM3692X_OCP_PROT_1_5A);
