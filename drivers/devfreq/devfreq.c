@@ -856,6 +856,7 @@ err_dev:
 		dev_pm_qos_remove_request(&devfreq->user_min_freq_req);
 	kfree(devfreq->time_in_state);
 	kfree(devfreq->trans_table);
+	mutex_destroy(&devfreq->lock);
 	kfree(devfreq);
 err_out:
 	return ERR_PTR(err);
