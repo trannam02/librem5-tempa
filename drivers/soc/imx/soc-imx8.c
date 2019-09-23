@@ -114,6 +114,7 @@ static u32 __init imx8mm_soc_revision(void)
 static const struct imx8_soc_data imx8mq_soc_data = {
 	.name = "i.MX8MQ",
 	.soc_revision = imx8mq_soc_revision,
+	.icc_driver = "imx8mq-interconnect",
 };
 
 static const struct imx8_soc_data imx8mm_soc_data = {
