@@ -126,6 +126,7 @@ static const struct imx8_soc_data imx8mm_soc_data = {
 static const struct imx8_soc_data imx8mn_soc_data = {
 	.name = "i.MX8MN",
 	.soc_revision = imx8mm_soc_revision,
+	.icc_driver = "imx8mn-interconnect",
 };
 
 static const struct of_device_id imx8_soc_match[] = {
