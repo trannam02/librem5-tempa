@@ -993,7 +993,8 @@ static void cpuidle_cooling_setup(unsigned int cpu)
 {
 	struct sched_param param = { .sched_priority = MAX_USER_RT_PRIO/2 };
 
-	set_freezable();
+	/* TODO fix suspend */
+	// set_freezable();
 
 	sched_setscheduler(current, SCHED_FIFO, &param);
 }
