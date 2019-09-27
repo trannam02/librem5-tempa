@@ -377,8 +377,10 @@ static int imx_ddrc_init_freq_info(struct device *dev)
 	arm_smccc_smc(IMX_SIP_DDR_DVFS, IMX_SIP_DDR_DVFS_GET_FREQ_COUNT,
 			0, 0, 0, 0, 0, 0, &res);
 	priv->freq_count = res.a0;
-	if (priv->freq_count <= 0 || priv->freq_count > IMX_DDRC_MAX_FREQ_COUNT)
+	if (priv->freq_count <= 0 || priv->freq_count > IMX_DDRC_MAX_FREQ_COUNT) {
+		dev_err(dev, "ATF doesn't support devfreq\n");
 		return -ENODEV;
+	}
 
 	for (index = 0; index < priv->freq_count; ++index) {
 		struct imx_ddrc_freq *freq = &priv->freq_table[index];
@@ -386,8 +388,10 @@ static int imx_ddrc_init_freq_info(struct device *dev)
 		arm_smccc_smc(IMX_SIP_DDR_DVFS, IMX_SIP_DDR_DVFS_GET_FREQ_INFO,
 				index, 0, 0, 0, 0, 0, &res);
 		/* Result should be strictly positive */
-		if ((long)res.a0 <= 0)
+		if ((long)res.a0 <= 0) {
+			dev_err(dev, "freq info less than 0\n");
 			return -ENODEV;
+		}
 
 		freq->rate = res.a0 * 250000;
 		freq->smcarg = index;
@@ -397,16 +401,25 @@ static int imx_ddrc_init_freq_info(struct device *dev)
 
 		/* dram_core has 2 options: dram_pll or dram_alt_root */
 		if (freq->dram_core_parent_index != 1 &&
-				freq->dram_core_parent_index != 2)
+				freq->dram_core_parent_index != 2) {
+			dev_err(dev, "dram core doesn't have enough options %d\n",
+					freq->dram_core_parent_index );
 			return -ENODEV;
+		}
 		/* dram_apb and dram_alt have exactly 8 possible parents */
 		if (freq->dram_alt_parent_index > 8 ||
-				freq->dram_apb_parent_index > 8)
+				freq->dram_apb_parent_index > 8) {
+			dev_err(dev, "dram core doesn't have enough options %d:%d\n",
+					freq->dram_alt_parent_index, freq->dram_alt_parent_index );
 			return -ENODEV;
+		}
 		/* dram_core from alt requires explicit dram_alt parent */
 		if (freq->dram_core_parent_index == 2 &&
-				freq->dram_alt_parent_index == 0)
+				freq->dram_alt_parent_index == 0) {
+			dev_err(dev, "dram_core requires dram_alt parent %d:%d\n",
+					freq->dram_core_parent_index, freq->dram_alt_parent_index );
 			return -ENODEV;
+		}
 	}
 
 	return 0;
