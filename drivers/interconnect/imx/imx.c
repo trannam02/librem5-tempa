@@ -30,7 +30,7 @@ struct imx_icc_node {
 	struct dev_pm_qos_request qos_req;
 };
 
-static int imx_icc_aggregate(struct icc_node *node, u32 tag,
+static int imx_icc_aggregate(struct icc_node *node,
 			     u32 avg_bw, u32 peak_bw,
 			     u32 *agg_avg, u32 *agg_peak)
 {
