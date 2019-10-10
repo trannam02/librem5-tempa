@@ -38,12 +38,15 @@ static int devfreq_simple_ondemand_func(struct devfreq *df,
 			dfso_downdifferential = data->downdifferential;
 	}
 	if (dfso_upthreshold > 100 ||
-	    dfso_upthreshold < dfso_downdifferential)
+	    dfso_upthreshold < dfso_downdifferential) {
+		pr_err("%s: thresholds failed %d %d \n", __func__, dfso_upthreshold, dfso_downdifferential  );
 		return -EINVAL;
+	}
 
 	/* Assume MAX if it is going to be divided by zero */
 	if (stat->total_time == 0) {
 		*freq = DEVFREQ_MAX_FREQ;
+		pr_err("%s: setting max frequency\n", __func__ );
 		return 0;
 	}
 
@@ -57,12 +60,14 @@ static int devfreq_simple_ondemand_func(struct devfreq *df,
 	if (stat->busy_time * 100 >
 	    stat->total_time * dfso_upthreshold) {
 		*freq = DEVFREQ_MAX_FREQ;
+		pr_err("%s: setting max frequency\n", __func__ );
 		return 0;
 	}
 
 	/* Set MAX if we do not know the initial frequency */
 	if (stat->current_frequency == 0) {
 		*freq = DEVFREQ_MAX_FREQ;
+		pr_err("%s: setting max frequency\n", __func__ );
 		return 0;
 	}
 
@@ -70,6 +75,7 @@ static int devfreq_simple_ondemand_func(struct devfreq *df,
 	if (stat->busy_time * 100 >
 	    stat->total_time * (dfso_upthreshold - dfso_downdifferential)) {
 		*freq = stat->current_frequency;
+		pr_err("%s: using current frequency\n", __func__ );
 		return 0;
 	}
 
