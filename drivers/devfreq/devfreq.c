@@ -130,19 +130,29 @@ static void get_freq_range(struct devfreq *devfreq,
 		*max_freq = freq_table[0];
 	}
 
+	pr_debug( "%s : min %lu max %lu\n", __func__, *min_freq, *max_freq );
+
 	/* constraints from PM QoS */
 	qos_min_freq = dev_pm_qos_read_value(devfreq->dev.parent,
 					     DEV_PM_QOS_MIN_FREQUENCY);
 	qos_max_freq = dev_pm_qos_read_value(devfreq->dev.parent,
 					     DEV_PM_QOS_MIN_FREQUENCY);
-	*min_freq = max(*min_freq, HZ_PER_KHZ * qos_min_freq);
-	*max_freq = min(*max_freq, HZ_PER_KHZ * qos_max_freq);
+
+	pr_debug( "%s : qos min %lu max %lu\n", __func__, HZ_PER_KHZ * qos_min_freq, HZ_PER_KHZ * qos_max_freq );
+
+	/* if qos lies to us skip it for now */
+	if (qos_min_freq != qos_max_freq) {
+		*min_freq = max(*min_freq, HZ_PER_KHZ * qos_min_freq);
+		*max_freq = min(*max_freq, HZ_PER_KHZ * qos_max_freq);
+	}
 
 	/* constraints from OPP interface */
 	*min_freq = max(*min_freq, devfreq->scaling_min_freq);
 	/* scaling_max_freq can be zero on error */
 	if (devfreq->scaling_max_freq)
 		*max_freq = min(*max_freq, devfreq->scaling_max_freq);
+
+	pr_debug( "%s : scaling min %lu max %lu\n", __func__, *min_freq, *max_freq );
 
 	/* max_freq takes precedence over min_freq */
 	if (*min_freq > *max_freq)
@@ -174,8 +184,10 @@ static int set_freq_table(struct devfreq *devfreq)
 
 	/* Initialize the freq_table from OPP table */
 	count = dev_pm_opp_get_opp_count(devfreq->dev.parent);
-	if (count <= 0)
+	if (count <= 0) {
+		pr_err("No opp table\n");
 		return -EINVAL;
+	}
 
 	profile->max_state = count;
 	profile->freq_table = devm_kcalloc(devfreq->dev.parent,
@@ -192,9 +204,11 @@ static int set_freq_table(struct devfreq *devfreq)
 		if (IS_ERR(opp)) {
 			devm_kfree(devfreq->dev.parent, profile->freq_table);
 			profile->max_state = 0;
+			pr_err("Failed to find freq ceil %lu\n", freq);
 			return PTR_ERR(opp);
 		}
 		dev_pm_opp_put(opp);
+		pr_err("Added freq %d %lu\n", i, freq);
 		profile->freq_table[i] = freq;
 	}
 
@@ -357,6 +371,8 @@ static int devfreq_set_target(struct devfreq *devfreq, unsigned long new_freq,
 	if (err) {
 		freqs.new = cur_freq;
 		devfreq_notify_transition(devfreq, &freqs, DEVFREQ_POSTCHANGE);
+		dev_err(&devfreq->dev,
+			"target new freq failed %lu.\n", new_freq);
 		return err;
 	}
 
