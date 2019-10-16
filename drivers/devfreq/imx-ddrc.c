@@ -114,7 +114,6 @@ static struct imx_ddrc_freq *imx_ddrc_find_freq(struct imx_ddrc *priv,
 	for (i = 0; i < priv->freq_count; ++i) {
 		struct imx_ddrc_freq *freq = &priv->freq_table[i];
 		unsigned long match_rate = DIV_ROUND_CLOSEST(freq->rate,250000);
-		pr_err("ddrc checking rate %lu %lu\n", match_rate, rate);
 		if (match_rate + 1 >= rate &&
 		    match_rate - 1 <= rate)
 			return &priv->freq_table[i];
@@ -236,13 +235,8 @@ static int imx_ddrc_target(struct device *dev, unsigned long *freq, u32 flags)
 		return 0;
 
 	freq_info = imx_ddrc_find_freq(priv, new_freq);
-	if (!freq_info) {
-		dev_err(dev, "ddrc failed to get freq info %lu\n", new_freq);
+	if (!freq_info)
 		return -EINVAL;
-	}
-
-	dev_dbg(dev, "ddrc about to change freq %lu to %lu\n", cur_freq, new_freq);
-
 	ret = imx_ddrc_set_freq(dev, freq_info);
 	if (ret)
 		dev_err(dev, "ddrc failed to change freq %lu to %lu\n",
@@ -445,8 +439,6 @@ static int imx_ddrc_init_freq_info(struct device *dev)
 					freq->dram_core_parent_index, freq->dram_alt_parent_index );
 			return -ENODEV;
 		}
-
-		pr_err( "arm_smcc rate %d %lu\n", index, freq->rate );
 	}
 
 	return 0;
