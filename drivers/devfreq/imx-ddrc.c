@@ -106,9 +106,17 @@ static struct imx_ddrc_freq *imx_ddrc_find_freq(struct imx_ddrc *priv,
 {
 	int i;
 
+	/*
+	* Firmware reports values in MT/s, so we round-down from Hz
+	* Rounding is extra generous to ensure a match.
+	*/
+	rate = DIV_ROUND_CLOSEST(rate, 250000);
 	for (i = 0; i < priv->freq_count; ++i) {
-		pr_err("ddrc checking rate %lu %lu\n", priv->freq_table[i].rate, rate);
-		if (priv->freq_table[i].rate == rate)
+		struct imx_ddrc_freq *freq = &priv->freq_table[i];
+		unsigned long match_rate = DIV_ROUND_CLOSEST(freq->rate,250000);
+		pr_err("ddrc checking rate %lu %lu\n", match_rate, rate);
+		if (match_rate + 1 >= rate &&
+		    match_rate - 1 <= rate)
 			return &priv->freq_table[i];
 	}
 
@@ -190,7 +198,9 @@ static int imx_ddrc_set_freq(struct device *dev, struct imx_ddrc_freq *freq)
 		if (ret)
 			dev_err(dev, "failed set dram_apb parent: %d\n", ret);
 	}
-	
+
+	clk_get_rate(new_dram_core_parent);
+
 	/*
 	 * clk_set_parent transfer the reference count from old parent.
 	 * now we drop extra reference counts used during the switch
