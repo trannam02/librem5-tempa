@@ -408,21 +408,16 @@ int update_devfreq(struct devfreq *devfreq)
 
 	if (!mutex_is_locked(&devfreq->lock)) {
 		WARN(true, "devfreq->lock must be locked by the caller.\n");
-		dev_err(&devfreq->dev, "devfreq->lock must be locked by the caller\n");
 		return -EINVAL;
 	}
 
-	if (!devfreq->governor) {
-		dev_err(&devfreq->dev, "no governor\n");
+	if (!devfreq->governor)
 		return -EINVAL;
-	}
 
 	/* Reevaluate the proper frequency */
 	err = devfreq->governor->get_target_freq(devfreq, &freq);
-	if (err) {
-		dev_err(&devfreq->dev, "failed to get target freq %lu\n", freq);
+	if (err)
 		return err;
-	}
 	get_freq_range(devfreq, &min_freq, &max_freq);
 
 	if (freq < min_freq) {

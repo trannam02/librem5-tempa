@@ -3,8 +3,6 @@
  * Copyright 2019 NXP
  */
 
-#define DEBUG 1
-
 #include <linux/module.h>
 #include <linux/device.h>
 #include <linux/of_device.h>
@@ -356,17 +354,11 @@ static int imx_ddrc_init_events(struct device *dev,
 	 * cast that to a struct pmu instead.
 	 */
 	priv->pmu_pdev = of_find_device_by_node(events_node);
-	if (!priv->pmu_pdev) {
-		dev_warn(dev, "devfreq-events node %p not found\n",
-				events_node);
+	if (!priv->pmu_pdev)
 		return -EPROBE_DEFER;
-	}
 	driver = priv->pmu_pdev->dev.driver;
-	if (!driver) {
-		dev_warn(dev, "devfreq-events node %p driver not found\n",
-				events_node);
+	if (!driver)
 		return -EPROBE_DEFER;
-	}
 	if (strcmp(driver->name, "imx-ddr-pmu")) {
 		dev_warn(dev, "devfreq-events node %pOF has unexpected driver %s\n",
 				events_node, driver->name);

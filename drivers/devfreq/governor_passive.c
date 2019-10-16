@@ -49,8 +49,6 @@ static int devfreq_passive_get_target_freq(struct devfreq *devfreq,
 	 */
 	if (!devfreq->profile || !devfreq->profile->freq_table
 		|| devfreq->profile->max_state <= 0)
-		dev_err(&devfreq->dev,
-			"No frequency table.\n");
 		return -EINVAL;
 
 	/*
@@ -61,8 +59,6 @@ static int devfreq_passive_get_target_freq(struct devfreq *devfreq,
 	opp = devfreq_recommended_opp(parent_devfreq->dev.parent, freq, 0);
 	if (IS_ERR(opp)) {
 		ret = PTR_ERR(opp);
-		dev_err(&devfreq->dev,
-			"Couldn't find recommended frequency.\n");
 		goto out;
 	}
 
@@ -78,8 +74,6 @@ static int devfreq_passive_get_target_freq(struct devfreq *devfreq,
 
 	if (i == parent_devfreq->profile->max_state) {
 		ret = -EINVAL;
-		dev_err(&devfreq->dev,
-			"Reached max_state.\n");
 		goto out;
 	}
 
