@@ -789,8 +789,7 @@
 	};
 
 	bat: fuel_gauge@36 {
-		// We have a ,max17055 which is very different
-		compatible = "maxim,max17050";
+		compatible = "maxim,max17055";
 		interrupt-parent = <&gpio3>;
 		interrupts = <20 IRQ_TYPE_LEVEL_LOW>;
 		pinctrl-names = "default";
@@ -798,7 +797,7 @@
 		reg = <0x36>;
 		maxim,over-heat-temp = <700>;
 		maxim,over-volt = <4500>;
-		//maxim,rsns-microohm = <5000>;
+		maxim,rsns-microohm = <5000>;
 	};
 
 	charger@6a { /* bq25895 */
@@ -817,7 +816,7 @@
 		ti,boost-max-current = <50000>; /* 50mA */
 		ti,use-vinmin-threshold = <1>; /* enable VINDPM */
 		ti,vinmin-threshold = <3900000>; /* 3.9V */
-		//monitored-battery = <&bat>;
+		monitored-battery = <&bat>;
 	};
 };
 
