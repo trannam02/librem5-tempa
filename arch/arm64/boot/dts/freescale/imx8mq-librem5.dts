@@ -1510,41 +1510,19 @@
 	status = "okay";
 };
 
-&dcss {
-	disp-dev = "mipi_disp";
-	clocks = <&clk IMX8MQ_CLK_DISP_APB_ROOT>,
-		 <&clk IMX8MQ_CLK_DISP_AXI_ROOT>,
-		 <&clk IMX8MQ_CLK_DISP_RTRM_ROOT>,
-		 <&clk IMX8MQ_CLK_DC_PIXEL>,
-		 <&clk IMX8MQ_CLK_DUMMY>,
-		 <&clk IMX8MQ_CLK_DISP_DTRC>;
-	clock-names = "apb", "axi", "rtrm", "pix_div", "pix_out", "dtrc";
-	assigned-clocks = <&clk IMX8MQ_CLK_DC_PIXEL>,
-			  <&clk IMX8MQ_CLK_DISP_AXI>,
-			  <&clk IMX8MQ_CLK_DISP_RTRM>,
-			  <&clk IMX8MQ_CLK_DISP_RTRM_ROOT>,
-	                  <&clk IMX8MQ_VIDEO_PLL1_BYPASS>;
-	assigned-clock-parents = <&clk IMX8MQ_VIDEO_PLL1_OUT>,
-				 <&clk IMX8MQ_SYS1_PLL_800M>,
-				 <&clk IMX8MQ_SYS1_PLL_800M>,
-				 <&clk IMX8MQ_CLK_DISP_RTRM>,
-				 <&clk IMX8MQ_VIDEO_PLL1>;
-	assigned-clock-rates = <75000000>,
-			       <800000000>,
-			       <400000000>,
-			       <400000000>,
-	                       <0>;
-	status = "okay";
-
-	dcss_disp0: port@0 {
-		dcss_disp0_mipi_dsi: endpoint {
-			remote-endpoint = <&mipi_dsi_in>;
-		};
-	};
-};
-
 &dphy {
 	status = "okay";
+};
+
+&lcdif {
+	status = "okay";
+	max-res = <720>, <1440>;
+
+	port@0 {
+		lcdif_mipi_dsi: endpoint {
+			remote-endpoint = <&mipi_dsi_lcdif_in>;
+		};
+	};
 };
 
 &mipi_dsi {
@@ -1569,12 +1547,20 @@
 	};
 
 	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
 		port@0 {
-			mipi_dsi_in: endpoint {
-				remote-endpoint = <&dcss_disp0_mipi_dsi>;
+			#size-cells = <0>;
+			#address-cells = <1>;
+			reg = <0>;
+			mipi_dsi_lcdif_in: endpoint@0 {
+				reg = <0>;
+				remote-endpoint = <&lcdif_mipi_dsi>;
 			};
 		};
 		port@1 {
+			reg = <1>;
 			mipi_dsi_out: endpoint {
 				remote-endpoint = <&panel_in>;
 			};
@@ -1582,6 +1568,3 @@
 	};
 };
 
-&imx_disp_sub {
-	ports = <&dcss_disp0>;
-};
