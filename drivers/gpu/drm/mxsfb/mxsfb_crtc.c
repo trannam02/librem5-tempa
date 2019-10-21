@@ -143,6 +143,8 @@ static void mxsfb_enable_controller(struct mxsfb_drm_private *mxsfb)
 
 static void mxsfb_disable_controller(struct mxsfb_drm_private *mxsfb)
 {
+	struct drm_device *drm = mxsfb->pipe.crtc.dev;
+	int ret;
 	u32 reg;
 
 	if (mxsfb->devdata->ipversion >= 4)
@@ -157,8 +159,10 @@ static void mxsfb_disable_controller(struct mxsfb_drm_private *mxsfb)
 	 */
 	writel(CTRL_DOTCLK_MODE, mxsfb->base + LCDC_CTRL + REG_CLR);
 
-	readl_poll_timeout(mxsfb->base + LCDC_CTRL, reg, !(reg & CTRL_RUN),
-			   0, 1000);
+	ret = readl_poll_timeout(mxsfb->base + LCDC_CTRL, reg, !(reg & CTRL_RUN),
+				 0, 1000);
+	if (ret < 0)
+		DRM_DEV_ERROR(drm->dev, "Failed to stop controller: %d", ret);
 
 	reg = readl(mxsfb->base + LCDC_VDCTRL4);
 	reg &= ~VDCTRL4_SYNC_SIGNALS_ON;
