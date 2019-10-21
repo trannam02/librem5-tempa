@@ -1125,8 +1125,10 @@ static int imx8mq_dsi_poweroff(struct nwl_dsi *dsi)
 {
 	int ret = 0;
 
+#if 0
 	if (dsi->quirks & SRC_RESET_QUIRK)
 		return 0;
+#endif
 
 	if (dsi->rstc)
 		ret = reset_control_assert(dsi->rstc);
