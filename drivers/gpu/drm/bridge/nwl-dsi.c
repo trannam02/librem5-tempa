@@ -381,7 +381,7 @@ static int nwl_dsi_host_attach(struct mipi_dsi_host *dsi_host,
 		return ret;
 
 	if (panel) {
-		bridge = drm_panel_bridge_add(panel);
+		bridge = drm_panel_bridge_add(panel, DRM_MODE_CONNECTOR_DSI);
 		if (IS_ERR(bridge))
 			return PTR_ERR(bridge);
 	}
