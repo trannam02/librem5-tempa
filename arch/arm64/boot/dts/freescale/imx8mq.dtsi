@@ -890,6 +890,7 @@
 						  <&clk IMX8MQ_VIDEO_PLL1>,
 						  <&clk IMX8MQ_VIDEO_PLL1_OUT>;
 				assigned-clock-rates = <0>, <0>, <24000000>;
+				power-domains = <&pgc_mipi>;
 				#phy-cells = <0>;
 				status = "disabled";
 			};
