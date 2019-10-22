@@ -293,6 +293,10 @@
 	};
 };
 
+&dphy {
+       status = "okay";
+};
+
 &fec1 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&pinctrl_fec1>;
@@ -1093,6 +1097,7 @@
 	status = "okay";
 };
 
+#if 0
 &dcss {
 	disp-dev = "mipi_disp";
 	clocks = <&clk IMX8MQ_CLK_DISP_APB_ROOT>,
@@ -1126,38 +1131,7 @@
 	};
 };
 
-&dphy {
-	status = "okay";
-};
-
-&mipi_dsi {
-	status = "okay";
-	panel@0 {
-		compatible = "rocktech,jh057n00900";
-		reg = <0>;
-		backlight = <&backlight_dsi>;
-		reset-gpios = <&gpio3 13 GPIO_ACTIVE_LOW>;
-		port {
-			panel_in: endpoint {
-				remote-endpoint = <&mipi_dsi_out>;
-			};
-		};
-	};
-
-	ports {
-		port@0 {
-			mipi_dsi_in: endpoint {
-				remote-endpoint = <&dcss_disp0_mipi_dsi>;
-			};
-		};
-		port@1 {
-			mipi_dsi_out: endpoint {
-				remote-endpoint = <&panel_in>;
-			};
-		};
-	};
-};
-
 &imx_disp_sub {
 	ports = <&dcss_disp0>;
 };
+#endif
