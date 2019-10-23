@@ -484,7 +484,7 @@ static int bq25890_power_supply_get_property(struct power_supply *psy,
 
 	case POWER_SUPPLY_PROP_CAPACITY:
 		if (!bq->cap_table)
-			return -EINVAL;
+			return -ENODEV;
 
 		ret = bq25890_field_read(bq, F_SYSV); /* read measured value */
 		if (ret < 0)
