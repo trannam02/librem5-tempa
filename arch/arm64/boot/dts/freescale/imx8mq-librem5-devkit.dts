@@ -286,6 +286,14 @@
 	assigned-clock-rates = <786432000>, <722534400>;
 };
 
+&ddrc_opp_table {
+	/delete-node/ opp-25M;
+	/delete-node/ opp-100M;
+	opp-166M {
+		opp-hz = /bits/ 64 <166935483>;
+	};
+};
+
 &fec1 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&pinctrl_fec1>;
