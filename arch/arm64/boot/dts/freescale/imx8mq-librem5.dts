@@ -12,6 +12,7 @@
 
 #define GPIO_CONTROL
 #define AUDIO_REGULATOR
+#define LIBREM5_ASPEN
 
 / {
 	model = "Purism Librem 5";
@@ -111,6 +112,9 @@
 #if !defined( AUDIO_REGULATOR )
 			,<&pinctrl_audiopwr>
 #endif
+#if defined( LIBREM5_ASPEN )
+			,<&pinctrl_nfc>
+#endif
 #endif
 			;
 
@@ -153,6 +157,13 @@
 			default-state = "on";
 		};
 
+#ifdef LIBREM5_ASPEN
+		tps65982_reset {
+			label = "tps65982_reset";
+			gpios = <&gpio4 28 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+#endif
 #ifdef GPIO_CONTROL
 		gps_nreset {
 			label = "gps_nreset";
@@ -421,14 +432,24 @@
 	assigned-clock-rates = <786432000>, <722534400>;
 };
 
+#ifdef LIBREM5_ASPEN
+&ddrc_opp_table {
+	/delete-node/ opp-25M;
+	/delete-node/ opp-100M;
+	opp-166M {
+		opp-hz = /bits/ 64 <166935483>;
+	};
+};
+#endif
+
 &gpio1 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&pinctrl_pmic_5v>;
 
 	pmic_5v {
 		gpio-hog;
-		gpio = <1 GPIO_ACTIVE_HIGH>;
-		output-high;
+		gpio = <&gpio1 1 GPIO_ACTIVE_HIGH>;
+		input;
 	};
 };
 
@@ -582,7 +603,7 @@
 	};
 
 	typec_pd: usb_pd@3f {
-		compatible = "tps6598x";
+		compatible = "ti,tps6598x";
 		reg = <0x3f>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&pinctrl_typec>, <&pinctrl_tcpc>;
@@ -1290,21 +1311,15 @@
 &ecspi1 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&pinctrl_ecspi1>;
-	cs-gpios = <&gpio5 9 GPIO_ACTIVE_HIGH>, <&gpio5 28 GPIO_ACTIVE_HIGH>;
+	cs-gpios = <&gpio5 9 GPIO_ACTIVE_HIGH>;
 	status = "okay";
 	#address-cells = <1>;
 	#size-cells = <0>;
 
 	nor_flash: flash@0 {
 		compatible = "jedec,spi-nor";
-		spi-max-frequency = <20000000>;
+		spi-max-frequency = <1000000>;
 		reg = <0>;
-	};
-
-	ext_flash: flash@1 {
-		compatible = "jedec,spi-nor";
-		spi-max-frequency = <20000000>;
-		reg = <1>;
 	};
 };
 
