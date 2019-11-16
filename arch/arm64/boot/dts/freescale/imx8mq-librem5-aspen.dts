@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: GPL-2.0+
+/*
+ * Copyright 2018-2019 Purism SPC
+ */
+
+/dts-v1/;
+
+#include "imx8mq-librem5.dtsi"
+
+/ {
+	model = "Purism Librem 5 Aspen";
+	
+	aspen_leds {
+		compatible = "gpio-leds";
+		pinctrl-names = "default";
+		pinctrl-0 = <&pinctrl_nfc>;
+		tps65982_reset {
+			label = "tps65982_reset";
+			gpios = <&gpio4 28 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+	};
+
+};
+
+&ddrc_opp_table {
+	/delete-node/ opp-25M;
+	/delete-node/ opp-100M;
+	opp-166M {
+		opp-hz = /bits/ 64 <166935483>;
+	};
+};
+
+&iomuxc {
+	/delete-node/ pinctrl_i2c1;
+	pinctrl_i2c1: i2c1grp {
+		fsl,pins = <
+			MX8MQ_IOMUXC_I2C1_SCL_I2C1_SCL		0x4000003f
+			MX8MQ_IOMUXC_I2C1_SDA_I2C1_SDA		0x4000003f
+		>;
+	};
+
+	/delete-node/ pinctrl_i2c2;
+	pinctrl_i2c2: i2c2grp {
+		fsl,pins = <
+			MX8MQ_IOMUXC_I2C2_SCL_I2C2_SCL		0x4000003f
+			MX8MQ_IOMUXC_I2C2_SDA_I2C2_SDA		0x4000003f
+		>;
+	};
+
+	/delete-node/ pinctrl_i2c3;
+	pinctrl_i2c3: i2c3grp {
+		fsl,pins = <
+			MX8MQ_IOMUXC_I2C3_SCL_I2C3_SCL		0x4000003f
+			MX8MQ_IOMUXC_I2C3_SDA_I2C3_SDA		0x4000003f
+		>;
+	};
+
+	/delete-node/ pinctrl_i2c4;
+	pinctrl_i2c4: i2c4grp {
+		fsl,pins = <
+			MX8MQ_IOMUXC_I2C4_SCL_I2C4_SCL		0x4000003f
+			MX8MQ_IOMUXC_I2C4_SDA_I2C4_SDA		0x4000003f
+		>;
+	};
+};
+
