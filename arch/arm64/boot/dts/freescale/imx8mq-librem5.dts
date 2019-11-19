@@ -7,3 +7,7 @@
 
 #include "imx8mq-librem5.dtsi"
 
+
+&ddrc_opp_table {
+	/delete-node/ opp-25M;
+};
