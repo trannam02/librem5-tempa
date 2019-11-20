@@ -437,8 +437,7 @@
 	sound-wwan {
 		compatible = "simple-audio-card";
 		simple-audio-card,name = "BM818";
-		//simple-audio-card,format = "dsp_a";
-		simple-audio-card,format = "i2s";
+		simple-audio-card,format = "dsp_a";
 
 		simple-audio-card,cpu {
 			sound-dai = <&sai6>;
@@ -780,9 +779,8 @@
                 reg = <0x1a>; // 0x4a is the test address
                 clocks = <&clk IMX8MQ_CLK_SAI2_ROOT>;
 		assigned-clocks = <&clk IMX8MQ_CLK_SAI2>;
-		assigned-clock-parents = <&clk IMX8MQ_AUDIO_PLL2_OUT>;
-		assigned-clock-rates = <22579200>;
-		//assigned-clock-rates = <24576000>;
+		assigned-clock-parents = <&clk IMX8MQ_AUDIO_PLL1_OUT>;
+		assigned-clock-rates = <24576000>;
                 #sound-dai-cells = <0>;
 		mic-cfg = <0x200>;
                 DCVDD-supply = <&reg_aud_1v8>;
