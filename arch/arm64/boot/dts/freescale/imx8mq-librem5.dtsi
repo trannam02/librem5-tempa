@@ -11,6 +11,7 @@
 #include "imx8mq.dtsi"
 
 #define GPIO_CONTROL
+#define USB_REGULATOR
 
 / {
 	model = "Purism Librem 5";
@@ -105,15 +106,26 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&pinctrl_flash>, <&pinctrl_hub_nreset>,
 			<&pinctrl_sd_pwr>, <&pinctrl_charger>
+#ifndef USB_REGULATOR
+				, <&pinctrl_hub_pwr>
+#endif
+
 #ifdef GPIO_CONTROL
-			, <&pinctrl_hub_pwr>, <&pinctrl_smc>,
+			, <&pinctrl_smc>,
 			<&pinctrl_gpspwr>, <&pinctrl_gps>,
 			<&pinctrl_flash_pwr>,
 			<&pinctrl_wwan_pwr>, <&pinctrl_wifi_pwr>,
 			<&pinctrl_wwan>,
+			<&pinctrl_camera_pwr>,
 			<&pinctrl_bt>
 #endif
 			;
+
+		camera_en {
+			label = "camera_en";
+			gpios = <&gpio1 0 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
 
 		chg_en {
 			label = "chg_en";
@@ -163,25 +175,27 @@
 		smc_en {
 			label = "smc_en";
 			gpios = <&gpio1 6 GPIO_ACTIVE_HIGH>;
-			default-state = "on";
+			default-state = "off";
 		};
 
 		gps_en {
 			label = "gps_en";
 			gpios = <&gpio3 12 GPIO_ACTIVE_HIGH>;
-			default-state = "on";
+			default-state = "off";
 		};
 
+#ifndef USB_REGULATOR 
 		hub_en {
 			label = "hub_en";
 			gpios = <&gpio1 14 GPIO_ACTIVE_HIGH>;
 			default-state = "on";
 		};
+#endif
 
 		flash_en {
 			label = "flash_en";
 			gpios = <&gpio1 23 GPIO_ACTIVE_HIGH>;
-			default-state = "on";
+			default-state = "off";
 		};
 
 		wwan_en {
@@ -229,6 +243,19 @@
 		clock-output-names = "pmic_osc";
 	};
 
+#ifdef USB_REGULATOR
+	reg_hub: regulator-hub {
+		compatible = "regulator-fixed";
+		pinctrl-names = "default";
+		pinctrl-0 = <&pinctrl_hub_pwr>;
+		regulator-name = "HUB";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		gpio = <&gpio1 14 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+#endif
+
 #if !defined( GPIO_CONTROL )
 	reg_sd: regulator-sd {
 		compatible = "regulator-fixed";
@@ -238,17 +265,6 @@
 		regulator-min-microvolt = <3300000>;
 		regulator-max-microvolt = <3300000>;
 		gpio = <&gpio1 3 GPIO_ACTIVE_HIGH>;
-		enable-active-high;
-	};
-
-	reg_hub: regulator-hub {
-		compatible = "regulator-fixed";
-		pinctrl-names = "default";
-		pinctrl-0 = <&pinctrl_hub_pwr>;
-		regulator-name = "HUB";
-		regulator-min-microvolt = <3300000>;
-		regulator-max-microvolt = <3300000>;
-		gpio = <&gpio1 14 GPIO_ACTIVE_HIGH>;
 		enable-active-high;
 	};
 
@@ -514,7 +530,9 @@
 				regulator-ramp-delay = <1250>;
 				rohm,dvs-run-voltage = <1000000>;
 				rohm,dvs-idle-voltage = <900000>;
-				regulator-always-on;
+				regulator-state-mem {
+					regulator-off-in-suspend;
+				};
 			};
 
 			buck3_reg: BUCK3 {
@@ -523,6 +541,9 @@
 				regulator-max-microvolt = <1300000>;
 				regulator-boot-on;
 				rohm,dvs-run-voltage = <1000000>;
+				regulator-state-mem {
+					regulator-off-in-suspend;
+				};
 			};
 
 			buck4_reg: BUCK4 {
@@ -530,6 +551,9 @@
 				regulator-min-microvolt = <700000>;
 				regulator-max-microvolt = <1300000>;
 				rohm,dvs-run-voltage = <1000000>;
+				regulator-state-mem {
+					regulator-off-in-suspend;
+				};
 			};
 
 			buck5_reg: BUCK5 {
@@ -537,7 +561,9 @@
 				regulator-min-microvolt = <700000>;
 				regulator-max-microvolt = <1350000>;
 				regulator-boot-on;
-				regulator-always-on;
+				regulator-state-mem {
+					regulator-off-in-suspend;
+				};
 			};
 
 			buck6_reg: BUCK6 {
@@ -599,26 +625,38 @@
 			};
 
 			ldo5_reg: LDO5 {
+				/* VDD_PHY_0V9 - MIPI and HDMI domains */
 				regulator-name = "ldo5";
 				regulator-min-microvolt = <1800000>;
 				regulator-max-microvolt = <3300000>;
 				regulator-always-on;
+				regulator-state-mem {
+					regulator-off-in-suspend;
+				};
 			};
 
 			ldo6_reg: LDO6 {
+				/* VDD_PHY_0V9 - MIPI, HDMI and USB domains */
 				regulator-name = "ldo6";
 				regulator-min-microvolt = <900000>;
 				regulator-max-microvolt = <1800000>;
 				regulator-boot-on;
 				regulator-always-on;
+				regulator-state-mem {
+					regulator-off-in-suspend;
+				};
 			};
 
 			ldo7_reg: LDO7 {
+				/* VDD_PHY_3V3 - USB domain */
 				regulator-name = "ldo7";
 				regulator-min-microvolt = <1800000>;
 				regulator-max-microvolt = <3300000>;
 				regulator-boot-on;
-				regulator-always-on;
+				regulator-state-mem {
+					regulator-off-in-suspend;
+				};
+				//regulator-always-on;
 			};
 		};
 	};
@@ -830,6 +868,7 @@
 
 	camera2@2d { /* just a placeholder for nuw */
 		reg = <0x2d>;
+		status = "disabled";
 	};
 
 	bat: fuel_gauge@36 {
@@ -1434,7 +1473,7 @@
 };
 
 &usb3_phy1 {
-#ifndef GPIO_CONTROL
+#ifdef USB_REGULATOR
 	vbus-supply = <&reg_hub>;
 #endif
 	status = "okay";
@@ -1465,7 +1504,6 @@
 
 &usb_dwc3_1 {
 	dr_mode = "host";
-	//maximum-speed = "low-speed";
 	snps,dis_u2_susphy_quirk;
 	snps,dis_u3_susphy_quirk;
 	status = "okay";
