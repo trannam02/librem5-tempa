@@ -95,7 +95,7 @@
 #define LM3692X_FAULT_FLAG_SHRT BIT(3)
 #define LM3692X_FAULT_FLAG_OPEN BIT(4)
 
-#define MAX_DEFERS 1
+#define MAX_DEFERS 2
 static int defers;
 
 /**
