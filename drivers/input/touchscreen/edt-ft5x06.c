@@ -69,7 +69,7 @@
 
 
 static int defers;
-#define MAX_DEFERS 2
+#define MAX_DEFERS 4
 
 enum edt_ver {
 	EDT_M06,
