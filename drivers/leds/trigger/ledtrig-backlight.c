@@ -110,7 +110,7 @@ static int bl_update_status(struct backlight_device *b)
 {
 	struct led_classdev *led = bl_get_data(b);
 
-        if (b->props.state & BL_CORE_SUSPENDED)
+        if (b->props.state & (BL_CORE_SUSPENDED | BL_CORE_FBBLANK))
 		led_set_brightness_nosleep(led, 0);
 	else
 		led_set_brightness_nosleep(led, b->props.brightness);
