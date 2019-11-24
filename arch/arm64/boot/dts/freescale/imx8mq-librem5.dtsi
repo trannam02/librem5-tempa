@@ -1490,6 +1490,7 @@
 	assigned-clocks = <&clk IMX8MQ_CLK_SAI6>;
 	assigned-clock-parents = <&clk IMX8MQ_AUDIO_PLL1_OUT>;
 	assigned-clock-rates = <24576000>;
+	fsl,sai-synchronous-rx;
 	status = "okay";
 };
 
