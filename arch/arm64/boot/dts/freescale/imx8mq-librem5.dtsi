@@ -32,13 +32,6 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&pinctrl_keys>, <&pinctrl_hp>, <&pinctrl_hsw>;
 
-		power {
-			label = "POWER";
-			gpios = <&gpio3 5 GPIO_ACTIVE_LOW>;
-			wakeup-source;
-			linux,code = <KEY_POWER>;
-		};
-
 		camera {
 			label = "CAMERA";
 			gpios = <&gpio4 1 GPIO_ACTIVE_LOW>;
