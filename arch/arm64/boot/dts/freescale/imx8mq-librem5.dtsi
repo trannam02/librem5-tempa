@@ -446,7 +446,7 @@
 
 	sound-wwan {
 		compatible = "simple-audio-card";
-		simple-audio-card,name = "BM818";
+		simple-audio-card,name = "MODEM";
 		simple-audio-card,format = "dsp_a";
 
 		simple-audio-card,cpu {
