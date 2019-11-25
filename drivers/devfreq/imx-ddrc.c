@@ -499,7 +499,7 @@ static int imx_ddrc_probe(struct platform_device *pdev)
 		of_node_put(events_node);
 		if (ret)
 			goto err;
-		gov = DEVFREQ_GOV_SIMPLE_ONDEMAND;
+		//gov = DEVFREQ_GOV_SIMPLE_ONDEMAND;
 	}
 
 	priv->devfreq = devm_devfreq_add_device(dev, &priv->profile,
