@@ -447,10 +447,11 @@
 	sound-wwan {
 		compatible = "simple-audio-card";
 		simple-audio-card,name = "MODEM";
-		simple-audio-card,format = "dsp_a";
+		simple-audio-card,format = "i2s";
 
 		simple-audio-card,cpu {
 			sound-dai = <&sai6>;
+			frame-inversion;
 		};
 
 		telephony_link_master: simple-audio-card,codec {
