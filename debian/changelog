@@ -1,0 +1,391 @@
+linux-next-librem5 (5.7.0~rc4+librem5.1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * rebase the l5 tree onto v5.7-rc4
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 04 May 2020 10:01:25 +0200
+
+linux-librem5 (5.6.10+librem5.1) amber-phone; urgency=medium
+
+  [ Guido Günther ]
+  * debian: control.in back in line with control
+
+  [ Martin Kepplinger ]
+  * Input: edt-ft5x06 - add fw_version debugfs file to read
+  * merge in upstream v5.6.10 stable release
+  * imx8mq-librem5.dts cleanups
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 04 May 2020 10:36:09 +0200
+
+linux-librem5 (5.6.5+librem5.1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * merge in the v5.6.5 stable release
+
+  [ Eric Kuzmenko ]
+  * arm64: dts: librem5: Adjust DSE, SRE, and PUE for each I2C bus
+  * arm64: dts: librem5: Make I2C1 operate at 387kHz
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Sat, 18 Apr 2020 09:52:06 +0200
+
+linux-librem5 (5.6.0+librem5.2) amber-phone; urgency=medium
+
+  * Make 5.6 the default kernel
+
+ -- Guido Günther <agx@sigxcpu.org>  Thu, 09 Apr 2020 12:54:28 +0200
+
+linux-next-librem5 (5.6.0+librem5.1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * based everything on the v5.6 mainline release
+  * remove USB data role switching (regression on few devices)
+  * make sure no librem5-devkit-base 0.0.9 or older is installed
+  * debian: package names: increment the ABI version number
+    because the userspace ABI changed in the devfreq subsystem
+
+  [ Sebastian Krzyszkowiak ]
+  * librem5_defconfig: Enable crypto options required by iwd
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 02 Apr 2020 19:34:06 +0200
+
+linux-next-librem5 (5.6.0~rc7+librem5.1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * based everything on the v5.6-rc7 mainline release
+  * librem5_defconfig: enable WQ_POWER_EFFICIENT_DEFAULT
+  * librem5_defconfig: remove CONFIG_PM_TEST_SUSPEND
+
+  [ Angus Ainslie (Purism) ]
+  * arm64: dts: librem5: add gnss stanzas
+    (fix regression by Martin)
+
+  [ Sebastian Krzyszkowiak ]
+  * librem5_defconfig: Enable WireGuard VPN support
+  * arm64: dts: librem5: Mark touchscreen as compatible with edt,edt-ft5506
+    (increases available touch points to 10)
+  * redpine: Always go into Mimic-UAPSD branch of power management
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 23 Mar 2020 12:21:54 +0100
+
+linux-next-librem5 (5.6.0~rc6+librem5.1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * based everything on v5.6-rc6 mainline release
+
+  [ Sebastian Krzyszkowiak ]
+  * librem5_defconfig: Enable binfmt_misc support
+  * gitlab-ci: Don't accumulate old packages in job artifacts
+
+  [ Guido Günther ]
+  * gitlab-ci: Make sure debian/control is current
+  * Add README.source
+  * Generate debian/control
+  * debian: Build meta package when we're building 'linux-librem5'
+  * Use a single source package name per branch
+  * phy: fsl-imx8-mipi-dphy: Hook into runtime pm
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 17 Mar 2020 12:18:26 +0100
+
+linux-next-librem5 (5.6.0~rc5+librem5.1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * The Librem 5 kernel rebased on v5.6-rc5 which means it includes all
+    security updates, bugfixes and new features from the mainline kernel.
+    It offers the same functionality for the Librem 5 as the previous
+    release, with a few additions:
+
+  [ Guido Günther ]
+  * Add support for the whole display stack on newer kernels and keep
+    working on integrating it into the mainline.
+  * Add HDMI support for the devkit
+  * Various Debian packaging and build fixes
+
+  [ Angus Ainslie (Purism) ]
+  * Add USB role switching
+  * Preliminary support for using the mainline redpine WiFi driver
+    This is an extra option for users to try and test. For details, see
+    /etc/modprobe.d/librem5-devkit.conf (librem5-devkit-base debian package)
+    on your Librem 5.
+
+  [ Martin Kepplinger ]
+  * Drop the debian package name postfix -h1
+  * Depend on librem5-devkit-base 0.0.9 or newer
+  * Support S3 suspend/resume in Linux (ATF and HW-verification is missing)
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 12 Mar 2020 08:48:10 +0100
+
+linux-5.3.0-librem5-h1 (5.3.0+librem5.12) amber-phone; urgency=medium
+
+  * drm/etnaviv: Update idle bits.
+    Update the state HI and common header from rnndb commit
+    commit 19280a95a (rnndb: Update idle bits)
+  * drm/etnaviv: Consider all kwnown idle bits in debugfs.
+    We were missing out on some bits the vendor kernel driver knows about.
+  * drm/etnaviv: Ignore MC when checking runtime suspend idleness.
+    Without that runtime suspend is often blocked like
+       [ 280.159111] etnaviv-gpu 38000000.gpu: genpd_runtime_suspend()
+       ...
+    Idle mask is 0x7fffbffe
+       ...
+       [  418.893082] etnaviv-gpu 38000000.gpu: genpd_runtime_suspend()
+    Idle mask flips to 0x7ffffffe, suspend happens:
+      [  418.926765] etnaviv-gpu 38000000.gpu: suspend latency exceeded,
+                     33667107 ns
+      [  418.926862] PM: gpu: Power-off latency exceeded, new value 80280 ns
+    This can sometimes be reproduced by hitting CTRL-C in kmscube but it
+    also happens during normal operation.
+    Tested on GC7000.
+  * drm/etnaviv: Warn when GPU doesn't idle fast enough.
+    If the GPU isn't idle after signalling pm_runtime_mark_last_busy() plus
+    waiting for the autosuspend delay there's likely something wrong with
+    the way we check idleness so warn about that.
+
+ -- Guido Günther <agx@sigxcpu.org>  Wed, 04 Mar 2020 09:49:42 +0100
+
+linux-5.3.0-librem5-h1 (5.3.0+librem5.11) amber-phone; urgency=medium
+
+  * arm64: dts: librem5-devkit: Drop opp points.
+    They're already set in imx8mq.dtsi
+  * arm64: dts: librem5: Add bucket to opp points table.
+    Only with that the we can reduce VDD_ARM to 0.9V at runtime
+    which helps battery life.
+
+ -- Guido Günther <agx@sigxcpu.org>  Sun, 23 Feb 2020 14:38:17 +0100
+
+linux-5.3.0-librem5-h1 (5.3.0+librem5.10) amber-phone; urgency=medium
+
+  [ Angus Ainslie (Purism) ]
+  * arm64: dts: librem5: add the USB 2 phy for otg mode.
+    The phy can notify the charge control when it's gone to otg mode.
+  * arm64: dts: librem5: Remove duplicate CHG_OTG_EN
+
+  [ Guido Günther ]
+  * drm: mxsfb: Don't print error on -EPROBE_DEFER.
+    This got people confused.
+  * librem5: Drop unused typec connector config.
+    The properties there are parsed by the tcpm and wcove drivers
+    but currently not by the tps6598x.
+  * drm: etnaviv: Enter runtime suspend faster.
+    Three frames are enough. Runtime PM moves us to longer
+    delays if necessary.
+  * arm64: dts: imx8mq-librem5-devkit: Run GPU at 0.9V.
+    According to the imx8mq data sheet running VDD_GPU at 0.9V is enough
+    when not overclocking to 1GHz (which we currently don't do).
+  * arm64: dts: imx8mq-librem5: Run GPU at 0.9V.
+    According to the imx8mq data sheet running VDD_GPU at 0.9V is enough
+    when not overclocking to 1GHz (which we currently don't do).
+
+  [ Martin Kepplinger ]
+  * net: wireless: redpine: fix switch case fall through in mgmt pkt rx
+    at least this is how the mainline driver implements this logic.
+  * iio: st_lsm6dsx: update driver to mainline version of v5.6
+    this simply backports the v5.6 mainline driver to our tree.
+  * arm64: dts: librem5/devkit: update accelerometer description
+    update the accel/gyro hardware description to use the mainline driver
+    and apply the respectively correct mount matrix.
+
+  [ Sebastian Krzyszkowiak ]
+  * librem5_defconfig: Enable btrfs, overlayfs and ext4 security support
+  * librem5_defconfig: Enable nftables support
+  * librem5_defconfig: Enable bunch of options needed by Docker
+  * librem5_defconfig: Enable CONFIG_CFG80211_WEXT
+  * librem5_defconfig: Enable BPF/cgroup based firewalling.
+    This is needed for IP firewalling in systemd
+  * librem5_defconfig: Enable CONFIG_NETFILTER_XT_MATCH_COMMENT.
+    This is needed by anbox-bridge
+  * librem5_defconfig: Enable xattr support and additional compression algos
+    for SquashFS
+  * librem5_defconfig: Enable more LED triggers
+  * librem5_defconfig: Compile heartbeat and gpio LED triggers as modules
+
+  [ Eric Kuzmenko ]
+  * Make the dev kit's VSYS_MIN=3.5V, fixes #106
+
+ -- Guido Günther <agx@sigxcpu.org>  Thu, 20 Feb 2020 17:04:12 +0100
+
+linux-5.3.0-librem5-h1 (5.3.0+librem5.9) amber-phone; urgency=medium
+
+  [ Angus Ainslie (Purism) ]
+  * arm64: dts: librem5: use the correct interrupt for the charge controller.
+    The BQ25895 is on gpio bank 3 io 3 for it's interrupt.
+  * arm64: configs: librem5: enable gnss serial drivers.
+    The gnss drivers can control the regulator for the gnss chip.
+  * arm64: dts: librem5: add gnss stanzas.
+    Rename the gps stanzas to gnss.
+    Add a gnss regulator to control power for the gnss module.
+    Add the gnss node to uart2 and use the regulator.
+    Drop rfkill for the gnss gpio.
+  * power: supply: bq25890_charger: only report capacity for monitored-battery.
+    If there's no monitored battery present the driver should not report
+    capacity information.
+  * arm64: dts: librem5: Drop monitored battery.
+    As the librem5 has a fuel gauge don't use the monitored-battery property.
+
+  [ Sebastian Krzyszkowiak ]
+  * CI: Build Debian packages using an arm64 runner.  This makes linux-headers
+    package usable on the device for things like dkms.
+  * debian/rules: Handle parallel builds
+
+  [ Guido Günther ]
+  * gitlab-ci: Use a shallow clone.
+    No need to pull all tags, branches and history. This makes cloning take
+    1.5 minutes (and even on a loaded system it goes down to 5m while we've
+    seen 30m before).
+  * arm64: dts: librem5: Drop dcss device tree parts.
+    They'll look different for DP out and are just confusing.
+  * arm64: dts: librem5: Remove commented out values.
+    The're currently configured at the panel.
+  * arm64: dts: librem5: Use edge triggered irq for touch.
+    The touch controller supports two modes but default seemds to be
+    edge. (Closes: #136) and helps #125 and #133
+
+ -- Guido Günther <agx@sigxcpu.org>  Sat, 25 Jan 2020 09:46:28 +0100
+
+linux-5.3.0-librem5-h1 (5.3.0+librem5.8) amber-phone; urgency=medium
+
+  [ Angus Ainslie (Purism) ]
+  * arm64: dts: librem5: undo regulator suspend optimizations.
+    Allowing some of the regulators to turn of in suspend breaks the power
+    button so undo the changes
+    Fixes https://source.puri.sm/Librem5/linux-next/issues/109
+  * power: supply: max17042_battery: Allow the battery capacity to be set.
+    Make PROP_CHARGE_FULL_DESIGN and PROP_CHARGE_FULL writable so that we can
+    set the battery capacity from userspace.
+
+  [ Eric Kuzmenko ]
+  * Configure NWDOG to fix Rebooting
+
+  [ Guido Günther ]
+  * librem5: Fix tps65982 IRQ configuration.
+    Enable LVTTL and pull up since otherwise the level low IRQ is always
+    detected as firering. (Closes: #134)
+
+ -- Guido Günther <agx@sigxcpu.org>  Tue, 07 Jan 2020 10:08:43 +0100
+
+linux-5.3.0-librem5-h1 (5.3.0+librem5.7) amber-phone; urgency=medium
+
+  [ Guido Günther ]
+  * librem5: Set maximum led current
+  * leds: lm3692x: Make sure we don't exceed the maximum led current.
+    The current is given by the formular from page 12 of
+    https://www.ti.com/lit/ds/symlink/lm36922.pdf. We use this to limit the
+    max_brightness property using the led-max-microamp property.
+  * leds: lm3692x: Drop led current hack.
+    The previous patch introduced a proper calcultion from DT.
+    Partially reverts 9aef2ef5de497d5fa633a6ac22a966713ee12293.
+    The rest was already reverted when switching to DT parsing
+    for OVP.
+  * leds: ledtrig-backlight: Properly pass on max_brightness property.
+    We had that hardcoded to LED_FULL (which did not matter until
+    now).
+  * usb: tps6598x: Export some power supply properties
+    This unbreaks charger detection.
+
+  [ Sebastian Krzyszkowiak ]
+  * redpine: Handle PN number properly to avoid dropping of packets.
+    Imported patch from Redpine
+
+ -- Guido Günther <agx@sigxcpu.org>  Fri, 03 Jan 2020 21:43:48 +0100
+
+linux-5.3.0-librem5-h1 (5.3.0+librem5.6) amber-phone; urgency=medium
+
+  [ Guido Günther ]
+  * leds: lm3692x: turn off regulator when brightness goes to 0.
+    This saves additional power and makes sure it's really off.
+  * librem5: compile in power key.
+    Eases testing and we have it on all boards anyway.
+  * rtc: m41t80: Clear oscillator fault bit during probe.
+    This make sure we don't read a bad value later on.
+  * librem5: Disable imx8mq's rtc.
+    This makes sure the system uses the right one.
+  * d/control: Clarify package description
+  * iio: light: vcnl4000: Fix integration interval for vcnl4040.
+    According to the data sheet it's 0.12 lux/step, not 0.024 lux/step as
+    with the vcnl4200.
+    See p. 8 in https://www.vishay.com/docs/84307/designingvcnl4040.pdf
+
+  [ Sebastian Krzyszkowiak ]
+  * librem5: Enable hidraw and uhid
+
+ -- Guido Günther <agx@sigxcpu.org>  Tue, 24 Dec 2019 15:09:34 +0100
+
+linux-5.3.0-librem5-h1 (5.3.0+librem5.5) amber-phone; urgency=medium
+
+  [ Guido Günther ]
+  * librem5: Restrict dmesg access.
+    This brings us in line with modern distros
+  * Librem5: Enable tmpfs ACLs.
+    This avoids having to add the `purism` user to lots of groups since
+    logind can do it's job
+  * librem5: Use exponential brightness mapping
+
+  [ Martin Kepplinger ]
+  * thermal: cpu_cooling: remove set_freezable() when suspend not implemented.
+    The cpu_cooling driver prevents system suspend due to one hung task per
+    cpu. This is because it is "set freezable" by accident. That's a bug.
+    Note: In newer kernels, this issue goes away because of a different
+    implementation altogether and system suspend will work there.
+
+ -- Guido Günther <agx@sigxcpu.org>  Wed, 18 Dec 2019 15:15:06 +0100
+
+linux-5.3.0-librem5-h1 (5.3.0+librem5.4) amber-phone; urgency=medium
+
+  [ Guido Günther ]
+  * Librem5: Round trip defconfig to reduce noise
+  * Librem5: Enable apparmor.
+    This was enabled before but got list. See
+    https://source.puri.sm/Librem5/linux-next/merge_requests/17
+  * gitlab-ci: Build a kernel deb as well.
+    We add the current topmost commit to the changelog and add +gitlabci1 to
+    the version number so it becomes easy to identify.
+  * d/control: Add missing build-deps.
+    This allows us to build in a clean environment.
+  * drm: panel: mantix: Speed up display init.
+    Use a timeout value closer to the data sheet rather than
+    the vendor code. This saves off almost a second.
+
+  [ Angus Ainslie (Purism) ]
+  * arm64: dts: librem5-devkit: increase the VBUS current in the kernel.
+    The poly fuses can handle 6V 4Amps so incease the kernel limts to 5V
+    3.5Amps.
+  * arm64: dts: librem5: update the PD power settings.
+    Increase the limts in kernel for power delivery
+
+ -- Guido Günther <agx@sigxcpu.org>  Fri, 13 Dec 2019 21:42:00 +0100
+
+linux-5.3.0-librem5-h1 (5.3.0+librem5.3) amber-phone; urgency=medium
+
+  * debian: Add gbp.conf.
+    This simplifies tagging and changelog generation
+  * debian: Use kernel team as maintainer address.
+    Set uploaders to the individual team members, sorted alphabetically.
+  * d/control: Fix indentation
+  * d/control: Add depends.
+    We have these in the base system but let's not rely on that.
+  * d/control: Sort build-deps
+  * debian: Add kernel meta package.
+    This is simpler than having to update the librem5-base pacakge
+    as well.
+
+ -- Guido Günther <agx@sigxcpu.org>  Sun, 08 Dec 2019 14:18:13 +0100
+
+linux-5.3.0-librem5-h1 (5.3.0+librem5.2) amber-phone; urgency=medium
+
+  [ Angus Ainslie (Purism) ]
+  * arm64: dts: librem5: allow the 25MHz DDR clock.  As we're using the
+    userspace govenor to set the devfreq allow 25MHz for testing
+  * sound: codec: gtm601: the BM818 uses stereo channels
+  * arm64: dts: librem5: set the correct sai6 <-> BM818 parameters
+
+  [ Guido Günther ]
+  * Revert "HACK etnaviv: allow to have relocs for BOs as well"
+    We have per process address spaces/softpin now.
+    This reverts commit e796f766041e1d91217dfb3044caddc6925826cf.
+
+ -- Guido Günther <agx@sigxcpu.org>  Sat, 07 Dec 2019 18:51:24 +0100
+
+linux-5.3.0-librem5-h1 (5.3.0+librem5.1) amber-phone; urgency=low
+
+  * Initial release of the Librem 5 kernel
+
+ -- Guido Günther <agx@sigxcpu.org>  Fri, 29 Nov 2019 20:37:46 +0100
