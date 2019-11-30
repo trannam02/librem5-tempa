@@ -1,0 +1,21 @@
+#!/usr/bin/make -f
+
+srctree ?= .
+
+KREL=5.3.0-librem5-h1
+BUILD=$(MAKE) KERNELRELEASE=$(KREL) ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
+
+build:
+	$(BUILD) -f $(srctree)/Makefile
+
+binary-indep:
+
+binary-arch:
+	$(BUILD) -f $(srctree)/Makefile intdeb-pkg
+
+clean:
+	rm -rf debian/*tmp debian/files
+	$(MAKE) clean
+	$(BUILD) librem5_defconfig
+
+binary: binary-arch
