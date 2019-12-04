@@ -1,0 +1,5 @@
+linux-5.3.0-librem5-h1 (5.3.0+librem5.1) amber-phone; urgency=low
+
+  * Initial release of the Librem 5 kernel
+
+ -- Guido Günther <agx@sigxcpu.org>  Fri, 29 Nov 2019 20:37:46 +0100
