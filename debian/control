@@ -1,7 +1,11 @@
 Source: linux-5.3.0-librem5-h1
 Section: kernel
-Priority: optional
-Maintainer: Guido Günther <agx@sigxcpu.org>
+Priority:optional
+Maintainer: Purism Kernel Team <kernel@puri.sm>
+Uploaders:
+ Angus Ainslie (Purism) <angus@akkea.ca>,
+ Guido Günther <agx@sigxcpu.org>,
+ Martin Kepplinger <martin.kepplinger@puri.sm>,
 Build-Depends: bc, kmod, cpio, bison, flex | flex:native, libssl-dev:native
 Standards-Version: 4.4.0
 Homepage: https://source.puri.sm/Librem5/linux-next
