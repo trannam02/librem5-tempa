@@ -1,3 +1,18 @@
+linux-5.3.0-librem5-h1 (5.3.0+librem5.2) amber-phone; urgency=medium
+
+  [ Angus Ainslie (Purism) ]
+  * arm64: dts: librem5: allow the 25MHz DDR clock.  As we're using the
+    userspace govenor to set the devfreq allow 25MHz for testing
+  * sound: codec: gtm601: the BM818 uses stereo channels
+  * arm64: dts: librem5: set the correct sai6 <-> BM818 parameters
+
+  [ Guido Günther ]
+  * Revert "HACK etnaviv: allow to have relocs for BOs as well"
+    We have per process address spaces/softpin now.
+    This reverts commit e796f766041e1d91217dfb3044caddc6925826cf.
+
+ -- Guido Günther <agx@sigxcpu.org>  Sat, 07 Dec 2019 18:51:24 +0100
+
 linux-5.3.0-librem5-h1 (5.3.0+librem5.1) amber-phone; urgency=low
 
   * Initial release of the Librem 5 kernel
