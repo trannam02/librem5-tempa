@@ -1,8 +1,19 @@
 Source: linux-5.3.0-librem5-h1
 Section: kernel
 Priority: optional
-Maintainer: Guido Günther <agx@sigxcpu.org>
-Build-Depends: bc, kmod, cpio, bison, flex | flex:native, libssl-dev:native
+Maintainer: Purism Kernel Team <kernel@puri.sm>
+Uploaders:
+ Angus Ainslie (Purism) <angus@akkea.ca>,
+ Guido Günther <agx@sigxcpu.org>,
+ Martin Kepplinger <martin.kepplinger@puri.sm>,
+Build-Depends:
+ debhelper-compat (= 12),
+ bc,
+ bison,
+ cpio,
+ flex | flex:native,
+ kmod,
+ libssl-dev:native,
 Standards-Version: 4.4.0
 Homepage: https://source.puri.sm/Librem5/linux-next
 Vcs-Git: https://source.puri.sm/Librem5/linux-next.git
@@ -10,6 +21,11 @@ Vcs-Browser: https://source.puri.sm/Librem5/linux-next
 
 Package: linux-image-5.3.0-librem5-h1
 Architecture: arm64
+Depends:
+ flash-kernel,
+ initramfs-tools,
+ kmod,
+ linux-base,
 Description: Linux 5.3 for the Librem 5 and it's devkit
  This package contains the Linux kernel, modules and corresponding other
  files for the Librem 5 and the Librem 5 devkit.
@@ -36,3 +52,16 @@ Architecture: arm64
 Description: Linux kernel debugging symbols for 5.3.0-librem5-00204-g57ebe089cd44
  This package will come in handy if you need to debug the kernel. It provides
  all the necessary debug symbols for the kernel and its modules.
+
+Package: linux-image-librem5
+Architecture: arm64
+Section: kernel
+Depends:
+ linux-image-5.3.0-librem5-h1 (>= ${binary:Version}),
+Description: Linux kernel for the Librem 5 and its devkit
+ This package contains the Linux kernel, modules and corresponding other
+ files for the Librem 5 and the Librem 5 devkit.
+ .
+ It always depends on the default kernel version that should
+ be used.
+

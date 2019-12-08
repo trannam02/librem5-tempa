@@ -12,8 +12,16 @@ binary-indep:
 
 binary-arch:
 	$(BUILD) -f $(srctree)/Makefile intdeb-pkg
+	dh_installdeb -plinux-image-librem5
+	dh_gencontrol -plinux-image-librem5
+	dh_install -plinux-image-librem5
+	dh_installdocs -plinux-image-librem5
+	dh_installchangelogs -plinux-image-librem5
+	dh_compress -plinux-image-librem5
+	dh_builddeb -plinux-image-librem5
 
 clean:
+	dh_clean -plinux-image-librem5
 	rm -rf debian/*tmp debian/files
 	$(MAKE) clean
 	$(BUILD) librem5_defconfig
