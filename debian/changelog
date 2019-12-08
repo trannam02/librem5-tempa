@@ -1,3 +1,19 @@
+linux-5.3.0-librem5-h1 (5.3.0+librem5.3) amber-phone; urgency=medium
+
+  * debian: Add gbp.conf.
+    This simplifies tagging and changelog generation
+  * debian: Use kernel team as maintainer address.
+    Set uploaders to the individual team members, sorted alphabetically.
+  * d/control: Fix indentation
+  * d/control: Add depends.
+    We have these in the base system but let's not rely on that.
+  * d/control: Sort build-deps
+  * debian: Add kernel meta package.
+    This is simpler than having to update the librem5-base pacakge
+    as well.
+
+ -- Guido Günther <agx@sigxcpu.org>  Sun, 08 Dec 2019 14:18:13 +0100
+
 linux-5.3.0-librem5-h1 (5.3.0+librem5.2) amber-phone; urgency=medium
 
   [ Angus Ainslie (Purism) ]
