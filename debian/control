@@ -1,6 +1,6 @@
 Source: linux-5.3.0-librem5-h1
 Section: kernel
-Priority:optional
+Priority: optional
 Maintainer: Purism Kernel Team <kernel@puri.sm>
 Uploaders:
  Angus Ainslie (Purism) <angus@akkea.ca>,
@@ -40,3 +40,4 @@ Architecture: arm64
 Description: Linux kernel debugging symbols for 5.3.0-librem5-00204-g57ebe089cd44
  This package will come in handy if you need to debug the kernel. It provides
  all the necessary debug symbols for the kernel and its modules.
+
