@@ -14,6 +14,11 @@ Vcs-Browser: https://source.puri.sm/Librem5/linux-next
 
 Package: linux-image-5.3.0-librem5-h1
 Architecture: arm64
+Depends:
+ flash-kernel,
+ initramfs-tools,
+ kmod,
+ linux-base,
 Description: Linux 5.3 for the Librem 5 and it's devkit
  This package contains the Linux kernel, modules and corresponding other
  files for the Librem 5 and the Librem 5 devkit.
