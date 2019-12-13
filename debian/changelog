@@ -1,3 +1,28 @@
+linux-5.3.0-librem5-h1 (5.3.0+librem5.4) amber-phone; urgency=medium
+
+  [ Guido Günther ]
+  * Librem5: Round trip defconfig to reduce noise
+  * Librem5: Enable apparmor.
+    This was enabled before but got list. See
+    https://source.puri.sm/Librem5/linux-next/merge_requests/17
+  * gitlab-ci: Build a kernel deb as well.
+    We add the current topmost commit to the changelog and add +gitlabci1 to
+    the version number so it becomes easy to identify.
+  * d/control: Add missing build-deps.
+    This allows us to build in a clean environment.
+  * drm: panel: mantix: Speed up display init.
+    Use a timeout value closer to the data sheet rather than
+    the vendor code. This saves off almost a second.
+
+  [ Angus Ainslie (Purism) ]
+  * arm64: dts: librem5-devkit: increase the VBUS current in the kernel.
+    The poly fuses can handle 6V 4Amps so incease the kernel limts to 5V
+    3.5Amps.
+  * arm64: dts: librem5: update the PD power settings.
+    Increase the limts in kernel for power delivery
+
+ -- Guido Günther <agx@sigxcpu.org>  Fri, 13 Dec 2019 21:42:00 +0100
+
 linux-5.3.0-librem5-h1 (5.3.0+librem5.3) amber-phone; urgency=medium
 
   * debian: Add gbp.conf.
