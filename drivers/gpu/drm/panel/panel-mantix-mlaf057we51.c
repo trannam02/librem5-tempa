@@ -542,10 +542,8 @@ static int mantix_prepare(struct drm_panel *panel)
 		return ret;
 	}
 
-	/* T5 (5ms) vendor code has 1000ms */
-	msleep(1000);
-	
-	msleep(4);
+	/* T5 (5ms) (vendor code has 1000ms) */
+	msleep(10);
 		
 	/* Focaltech FT8006P, section 7.3.1 */
 	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
