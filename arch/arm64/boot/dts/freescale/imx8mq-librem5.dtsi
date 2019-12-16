@@ -844,6 +844,9 @@
 		enable-gpios = <&gpio3 14 GPIO_ACTIVE_HIGH>;
 		vled-supply = <&reg_vsys_3v4>;
 
+		ti,brightness-mapping-exponential;
+		ti,overvoltage-volts = <25>;
+
 		backlight_dsi: led@0 {
 			reg = <0>;
 			label = "white:backlight_cluster";
