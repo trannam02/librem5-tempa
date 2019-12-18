@@ -1,3 +1,22 @@
+linux-5.3.0-librem5-h1 (5.3.0+librem5.5) amber-phone; urgency=medium
+
+  [ Guido Günther ]
+  * librem5: Restrict dmesg access.
+    This brings us in line with modern distros
+  * Librem5: Enable tmpfs ACLs.
+    This avoids having to add the `purism` user to lots of groups since
+    logind can do it's job
+  * librem5: Use exponential brightness mapping
+
+  [ Martin Kepplinger ]
+  * thermal: cpu_cooling: remove set_freezable() when suspend not implemented.
+    The cpu_cooling driver prevents system suspend due to one hung task per
+    cpu. This is because it is "set freezable" by accident. That's a bug.
+    Note: In newer kernels, this issue goes away because of a different
+    implementation altogether and system suspend will work there.
+
+ -- Guido Günther <agx@sigxcpu.org>  Wed, 18 Dec 2019 15:15:06 +0100
+
 linux-5.3.0-librem5-h1 (5.3.0+librem5.4) amber-phone; urgency=medium
 
   [ Guido Günther ]
