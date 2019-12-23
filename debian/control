@@ -28,9 +28,9 @@ Depends:
  initramfs-tools,
  kmod,
  linux-base,
-Description: Linux 5.3 for the Librem 5 and it's devkit
- This package contains the Linux kernel, modules and corresponding other
- files for the Librem 5 and the Librem 5 devkit.
+Description: Linux 5.3 for the Librem 5 and its devkit
+ The linux kernel, modules and corresponding other files for the Librem 5 and
+ the Librem 5 devkit.
 
 Package: linux-headers-5.3.0-librem5-h1
 Architecture: arm64
@@ -61,9 +61,5 @@ Section: kernel
 Depends:
  linux-image-5.3.0-librem5-h1 (>= ${binary:Version}),
 Description: Linux kernel for the Librem 5 and its devkit
- This package contains the Linux kernel, modules and corresponding other
- files for the Librem 5 and the Librem 5 devkit.
- .
- It always depends on the default kernel version that should
- be used.
-
+ This packages sole purpose is to depend on the latest Linux kernel and modules
+ for use on the Librem5 and the Librem5 devkit.
