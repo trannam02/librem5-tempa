@@ -851,6 +851,7 @@
 			reg = <0>;
 			label = "white:backlight_cluster";
 			linux,default-trigger = "backlight";
+			led-max-microamp = <20000>;
 		};
 	};
 
