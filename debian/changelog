@@ -1,3 +1,25 @@
+linux-5.3.0-librem5-h1 (5.3.0+librem5.6) amber-phone; urgency=medium
+
+  [ Guido Günther ]
+  * leds: lm3692x: turn off regulator when brightness goes to 0.
+    This saves additional power and makes sure it's really off.
+  * librem5: compile in power key.
+    Eases testing and we have it on all boards anyway.
+  * rtc: m41t80: Clear oscillator fault bit during probe.
+    This make sure we don't read a bad value later on.
+  * librem5: Disable imx8mq's rtc.
+    This makes sure the system uses the right one.
+  * d/control: Clarify package description
+  * iio: light: vcnl4000: Fix integration interval for vcnl4040.
+    According to the data sheet it's 0.12 lux/step, not 0.024 lux/step as
+    with the vcnl4200.
+    See p. 8 in https://www.vishay.com/docs/84307/designingvcnl4040.pdf
+
+  [ Sebastian Krzyszkowiak ]
+  * librem5: Enable hidraw and uhid
+
+ -- Guido Günther <agx@sigxcpu.org>  Tue, 24 Dec 2019 15:09:34 +0100
+
 linux-5.3.0-librem5-h1 (5.3.0+librem5.5) amber-phone; urgency=medium
 
   [ Guido Günther ]
