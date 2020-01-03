@@ -1,3 +1,28 @@
+linux-5.3.0-librem5-h1 (5.3.0+librem5.7) amber-phone; urgency=medium
+
+  [ Guido Günther ]
+  * librem5: Set maximum led current
+  * leds: lm3692x: Make sure we don't exceed the maximum led current.
+    The current is given by the formular from page 12 of
+    https://www.ti.com/lit/ds/symlink/lm36922.pdf. We use this to limit the
+    max_brightness property using the led-max-microamp property.
+  * leds: lm3692x: Drop led current hack.
+    The previous patch introduced a proper calcultion from DT.
+    Partially reverts 9aef2ef5de497d5fa633a6ac22a966713ee12293.
+    The rest was already reverted when switching to DT parsing
+    for OVP.
+  * leds: ledtrig-backlight: Properly pass on max_brightness property.
+    We had that hardcoded to LED_FULL (which did not matter until
+    now).
+  * usb: tps6598x: Export some power supply properties
+    This unbreaks charger detection.
+
+  [ Sebastian Krzyszkowiak ]
+  * redpine: Handle PN number properly to avoid dropping of packets.
+    Imported patch from Redpine
+
+ -- Guido Günther <agx@sigxcpu.org>  Fri, 03 Jan 2020 21:43:48 +0100
+
 linux-5.3.0-librem5-h1 (5.3.0+librem5.6) amber-phone; urgency=medium
 
   [ Guido Günther ]
