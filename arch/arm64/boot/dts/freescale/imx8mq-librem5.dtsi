@@ -1238,7 +1238,7 @@
 
 	pinctrl_tcpc: tcpcgrp {
 		fsl,pins = <
-			MX8MQ_IOMUXC_GPIO1_IO10_GPIO1_IO10	0x80 /* TCPC_INT */
+			MX8MQ_IOMUXC_GPIO1_IO10_GPIO1_IO10	0x01C0 /* TCPC_INT */
 		>;
 	};
 
