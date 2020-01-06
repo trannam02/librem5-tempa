@@ -1308,7 +1308,7 @@
 
 	pinctrl_wdog: wdoggrp {
 		fsl,pins = <
-			MX8MQ_IOMUXC_GPIO1_IO02_GPIO1_IO2	0x80 /* nWDOG */
+			MX8MQ_IOMUXC_GPIO1_IO02_WDOG1_WDOG_B	0x1f /* nWDOG */
 		>;
 	};
 
