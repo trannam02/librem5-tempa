@@ -1,3 +1,24 @@
+linux-5.3.0-librem5-h1 (5.3.0+librem5.8) amber-phone; urgency=medium
+
+  [ Angus Ainslie (Purism) ]
+  * arm64: dts: librem5: undo regulator suspend optimizations.
+    Allowing some of the regulators to turn of in suspend breaks the power
+    button so undo the changes
+    Fixes https://source.puri.sm/Librem5/linux-next/issues/109
+  * power: supply: max17042_battery: Allow the battery capacity to be set.
+    Make PROP_CHARGE_FULL_DESIGN and PROP_CHARGE_FULL writable so that we can
+    set the battery capacity from userspace.
+
+  [ Eric Kuzmenko ]
+  * Configure NWDOG to fix Rebooting
+
+  [ Guido Günther ]
+  * librem5: Fix tps65982 IRQ configuration.
+    Enable LVTTL and pull up since otherwise the level low IRQ is always
+    detected as firering. (Closes: #134)
+
+ -- Guido Günther <agx@sigxcpu.org>  Tue, 07 Jan 2020 10:08:43 +0100
+
 linux-5.3.0-librem5-h1 (5.3.0+librem5.7) amber-phone; urgency=medium
 
   [ Guido Günther ]
