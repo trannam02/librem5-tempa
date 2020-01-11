@@ -698,14 +698,14 @@ static enum power_supply_property bq25890_power_supply_props[] = {
 	POWER_SUPPLY_PROP_CONSTANT_CHARGE_VOLTAGE_MAX,
 	POWER_SUPPLY_PROP_CHARGE_TERM_CURRENT,
 	POWER_SUPPLY_PROP_VOLTAGE_NOW,
-	POWER_SUPPLY_PROP_CAPACITY,
+	POWER_SUPPLY_PROP_CAPACITY, /* this must be last */
 };
 
 static char *bq25890_charger_supplied_to[] = {
 	"main-battery",
 };
 
-static const struct power_supply_desc bq25890_power_supply_desc = {
+static struct power_supply_desc bq25890_power_supply_desc = {
 	.name = "bq25890-charger",
 	.type = POWER_SUPPLY_TYPE_USB,
 	.properties = bq25890_power_supply_props,
@@ -971,16 +971,25 @@ static int bq25890_probe(struct i2c_client *client,
 	if (ret)
 		goto irq_fail;
 
+	if (!device_property_present(dev, "monitored-battery")) {
+		/* don't expose battery properties if not present */
+		bq25890_power_supply_desc.num_properties -= 1;
+		dev_dbg(dev, "No battery present removing capacity property\n");
+	}
+
 	ret = bq25890_power_supply_init(bq);
 	if (ret < 0) {
 		dev_err(dev, "Failed to register power supply\n");
 		goto irq_fail;
 	}
 
-	ret = bq25890_battery_init(bq);
-	if (ret < 0) {
-		dev_err(dev, "Failed get battery information\n");
-		goto battery_fail;
+	if (device_property_present(dev, "monitored-battery")) {
+		ret = bq25890_battery_init(bq);
+		if (ret < 0) {
+			dev_err(dev, "Failed get battery information\n");
+			goto battery_fail;
+		}
+		dev_dbg(dev, "Got battery information\n");
 	}
 
 	return 0;
