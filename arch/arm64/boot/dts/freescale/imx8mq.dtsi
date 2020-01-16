@@ -1252,10 +1252,7 @@
 		ddrc: memory-controller@3d400000 {
 			compatible = "fsl,imx8mq-ddrc", "fsl,imx8m-ddrc";
 			reg = <0x3d400000 0x400000>;
-			clock-names = "dram_core",
-				      "dram_pll",
-				      "dram_alt",
-				      "dram_apb";
+			clock-names = "core", "pll", "alt", "apb";
 			clocks = <&clk IMX8MQ_CLK_DRAM_CORE>,
 				 <&clk IMX8MQ_DRAM_PLL_OUT>,
 				 <&clk IMX8MQ_CLK_DRAM_ALT>,
