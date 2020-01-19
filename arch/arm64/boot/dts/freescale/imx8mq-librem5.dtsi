@@ -130,7 +130,7 @@
 		chg_otg_en {
 			label = "chg_otg_en";
 			gpios = <&gpio3 4 GPIO_ACTIVE_HIGH>;
-			default-state = "off";
+			default-state = "on";
 		};
 
 		flash_strobe {
