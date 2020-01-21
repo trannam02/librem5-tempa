@@ -5,6 +5,11 @@ srctree ?= .
 KREL=5.3.0-librem5-h1
 BUILD=$(MAKE) KERNELRELEASE=$(KREL) ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
 
+ifneq (,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
+	NUMJOBS = $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
+	BUILD += -j$(NUMJOBS)
+endif
+
 build:
 	$(BUILD) -f $(srctree)/Makefile
 
