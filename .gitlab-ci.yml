@@ -8,12 +8,9 @@ before_script:
   - apt-get -y build-dep .
   - apt-get -y install build-essential devscripts
 
-.tags: &tags
+build:aarch64:
   tags:
     - librem5
-
-build:aarch64:
-  <<: *tags
   stage: build
   variables:
     CROSS_BUILD: "ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-"
@@ -31,14 +28,15 @@ build:aarch64:
     expire_in: 1 week
 
 build:deb:
-  <<: *tags
+  tags:
+    - librem5:arm64
   stage: build
   script:
     - git clean -dfx
     - git checkout -f
     - rm -rf "${WORKING_DIR}"; mkdir -p "${WORKING_DIR}"
     - dch -l +gitlabci "Gitlab ci build of ${CI_COMMIT_SHA}"
-    - dpkg-buildpackage -j4 -uc -us -B  --host-arch=arm64
+    - dpkg-buildpackage -j4 -uc -us -B
     - cp -l ../*.deb ../*.changes ../*.buildinfo "${WORKING_DIR}/"
   artifacts:
     paths:
