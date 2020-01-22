@@ -1,5 +1,6 @@
 variables:
   WORKING_DIR: $CI_PROJECT_DIR/debian/output
+  GIT_DEPTH: 10
 
 before_script:
   - echo "man-db man-db/auto-update boolean false" | debconf-set-selections
