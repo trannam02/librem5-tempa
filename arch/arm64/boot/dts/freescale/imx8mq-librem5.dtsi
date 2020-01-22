@@ -12,7 +12,6 @@
 
 #define GPIO_CONTROL
 #define USB_REGULATOR
-#define USE_LCDIF
 #define PDO_FIXED_FLAGS (PDO_FIXED_USB_COMM | PDO_FIXED_DUAL_ROLE | PDO_FIXED_DATA_SWAP)
 
 / {
@@ -1361,7 +1360,6 @@
 	status = "okay";
 };
 
-#ifdef USE_LCDIF
 &lcdif {
 	status = "okay";
 	max-res = <720>, <1440>;
@@ -1415,7 +1413,6 @@
 		};
 	};
 };
-#endif
 
 &pgc_gpu {
 	power-supply = <&buck3_reg>;
@@ -1590,77 +1587,3 @@
 	fsl,ext-reset-output;
 	status = "okay";
 };
-
-#ifndef USE_LCDIF
-&dcss {
-	disp-dev = "mipi_disp";
-	clocks = <&clk IMX8MQ_CLK_DISP_APB_ROOT>,
-		 <&clk IMX8MQ_CLK_DISP_AXI_ROOT>,
-		 <&clk IMX8MQ_CLK_DISP_RTRM_ROOT>,
-		 <&clk IMX8MQ_CLK_DC_PIXEL>,
-		 <&clk IMX8MQ_CLK_DUMMY>,
-		 <&clk IMX8MQ_CLK_DISP_DTRC>;
-	clock-names = "apb", "axi", "rtrm", "pix_div", "pix_out", "dtrc";
-	assigned-clocks = <&clk IMX8MQ_CLK_DC_PIXEL>,
-			  <&clk IMX8MQ_CLK_DISP_AXI>,
-			  <&clk IMX8MQ_CLK_DISP_RTRM>,
-			  <&clk IMX8MQ_CLK_DISP_RTRM_ROOT>,
-	                  <&clk IMX8MQ_VIDEO_PLL1_BYPASS>;
-	assigned-clock-parents = <&clk IMX8MQ_VIDEO_PLL1_OUT>,
-				 <&clk IMX8MQ_SYS1_PLL_800M>,
-				 <&clk IMX8MQ_SYS1_PLL_800M>,
-				 <&clk IMX8MQ_CLK_DISP_RTRM>,
-				 <&clk IMX8MQ_VIDEO_PLL1>;
-	assigned-clock-rates = <75000000>,
-			       <800000000>,
-			       <400000000>,
-			       <400000000>,
-	                       <0>;
-	status = "okay";
-
-	dcss_disp0: port@0 {
-		dcss_disp0_mipi_dsi: endpoint {
-			remote-endpoint = <&mipi_dsi_in>;
-		};
-	};
-};
-
-&mipi_dsi {
-       status = "okay";
-       panel@0 {
-               compatible = "mantix,mlaf057we51-x";
-               reg = <0>;
-               pinctrl-names = "default";
-               pinctrl-0 = <&pinctrl_dsirst>;
-               avdd-supply = <&reg_lcd_avdd>;
-               avee-supply = <&reg_lcd_avee>;
-               vddi-supply = <&reg_lcd_1v8>;
-               backlight = <&backlight_dsi>;
-               reset-gpios = <&gpio1 29 GPIO_ACTIVE_LOW>;
-               tpreset-gpios = <&gpio1 24 GPIO_ACTIVE_LOW>;
-               dsi-bias-gpios = <&gpio1 20 GPIO_ACTIVE_HIGH>;
-               port {
-                       panel_in: endpoint {
-                               remote-endpoint = <&mipi_dsi_out>;
-                       };
-               };
-       };
-
-       ports {
-               port@0 {
-                       mipi_dsi_in: endpoint {
-                               remote-endpoint = <&dcss_disp0_mipi_dsi>;
-                       };
-               };
-               port@1 {
-                       mipi_dsi_out: endpoint {
-                               remote-endpoint = <&panel_in>;
-                       };
-               };
-       };
-};
-
-&imx_disp_sub {
-	ports = <&dcss_disp0>;
-};
-#endif
