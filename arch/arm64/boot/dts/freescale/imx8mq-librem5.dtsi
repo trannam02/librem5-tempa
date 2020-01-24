@@ -769,7 +769,7 @@
 		compatible = "edt,edt-ft5206";
 		reg = <0x38>;
 		interrupt-parent = <&gpio1>;
-		interrupts = <27 IRQ_TYPE_LEVEL_LOW>;
+		interrupts = <27 IRQ_TYPE_EDGE_FALLING>;
 		irq-gpios = <&gpio1 27 GPIO_ACTIVE_HIGH>;
 		touchscreen-size-x = <720>;
 		touchscreen-size-y = <1440>;
