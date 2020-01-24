@@ -768,16 +768,11 @@
 	touchscreen@38 {
 		compatible = "edt,edt-ft5206";
 		reg = <0x38>;
-		pinctrl-names = "default";
-		//pinctrl-0 = <&pinctrl_tp>;
 		interrupt-parent = <&gpio1>;
 		interrupts = <27 IRQ_TYPE_LEVEL_LOW>;
-		//reset-gpios = <&gpio1 24 GPIO_ACTIVE_LOW>;
 		irq-gpios = <&gpio1 27 GPIO_ACTIVE_HIGH>;
 		touchscreen-size-x = <720>;
 		touchscreen-size-y = <1440>;
-		//AVDD28-supply = <&reg_2v8_p>;
-		//VDDIO-supply = <&reg_1v8_p>;
 	};
 
         codec: wm8962@1a {
