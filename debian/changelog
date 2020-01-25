@@ -1,3 +1,41 @@
+linux-5.3.0-librem5-h1 (5.3.0+librem5.9) amber-phone; urgency=medium
+
+  [ Angus Ainslie (Purism) ]
+  * arm64: dts: librem5: use the correct interrupt for the charge controller.
+    The BQ25895 is on gpio bank 3 io 3 for it's interrupt.
+  * arm64: configs: librem5: enable gnss serial drivers.
+    The gnss drivers can control the regulator for the gnss chip.
+  * arm64: dts: librem5: add gnss stanzas.
+    Rename the gps stanzas to gnss.
+    Add a gnss regulator to control power for the gnss module.
+    Add the gnss node to uart2 and use the regulator.
+    Drop rfkill for the gnss gpio.
+  * power: supply: bq25890_charger: only report capacity for monitored-battery.
+    If there's no monitored battery present the driver should not report
+    capacity information.
+  * arm64: dts: librem5: Drop monitored battery.
+    As the librem5 has a fuel gauge don't use the monitored-battery property.
+
+  [ Sebastian Krzyszkowiak ]
+  * CI: Build Debian packages using an arm64 runner.  This makes linux-headers
+    package usable on the device for things like dkms.
+  * debian/rules: Handle parallel builds
+
+  [ Guido Günther ]
+  * gitlab-ci: Use a shallow clone.
+    No need to pull all tags, branches and history. This makes cloning take
+    1.5 minutes (and even on a loaded system it goes down to 5m while we've
+    seen 30m before).
+  * arm64: dts: librem5: Drop dcss device tree parts.
+    They'll look different for DP out and are just confusing.
+  * arm64: dts: librem5: Remove commented out values.
+    The're currently configured at the panel.
+  * arm64: dts: librem5: Use edge triggered irq for touch.
+    The touch controller supports two modes but default seemds to be
+    edge. (Closes: #136) and helps #125 and #133
+
+ -- Guido Günther <agx@sigxcpu.org>  Sat, 25 Jan 2020 09:46:28 +0100
+
 linux-5.3.0-librem5-h1 (5.3.0+librem5.8) amber-phone; urgency=medium
 
   [ Angus Ainslie (Purism) ]
