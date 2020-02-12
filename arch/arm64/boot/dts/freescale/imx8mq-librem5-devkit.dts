@@ -537,13 +537,6 @@
 	pinctrl-0 = <&pinctrl_i2c3>;
 	status = "okay";
 
-	accel_gyro@6a   {
-		compatible = "st,lsm9ds1";
-		reg = <0x6a>;
-		vdd-supply = <&reg_3v3_p>;
-		vddio-supply = <&reg_3v3_p>;
-	};
-
 	magnetometer@1e	{
 		compatible = "st,lsm9ds1-magn";
 		reg = <0x1e>;
@@ -589,6 +582,16 @@
 		pinctrl-0 = <&pinctrl_prox>;
 		interrupt-parent = <&gpio1>;
 		interrupts = <12 IRQ_TYPE_LEVEL_LOW>;
+	};
+
+	accel-gyro@6a {
+		compatible = "st,lsm9ds1-imu";
+		reg = <0x6a>;
+		vdd-supply = <&reg_3v3_p>;
+		vddio-supply = <&reg_3v3_p>;
+		mount-matrix =  "1",  "0",  "0",
+				"0",  "1",  "0",
+				"0",  "0", "-1";
 	};
 };
 
