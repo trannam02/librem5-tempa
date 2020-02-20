@@ -1,3 +1,54 @@
+linux-5.3.0-librem5-h1 (5.3.0+librem5.10) amber-phone; urgency=medium
+
+  [ Angus Ainslie (Purism) ]
+  * arm64: dts: librem5: add the USB 2 phy for otg mode.
+    The phy can notify the charge control when it's gone to otg mode.
+  * arm64: dts: librem5: Remove duplicate CHG_OTG_EN
+
+  [ Guido Günther ]
+  * drm: mxsfb: Don't print error on -EPROBE_DEFER.
+    This got people confused.
+  * librem5: Drop unused typec connector config.
+    The properties there are parsed by the tcpm and wcove drivers
+    but currently not by the tps6598x.
+  * drm: etnaviv: Enter runtime suspend faster.
+    Three frames are enough. Runtime PM moves us to longer
+    delays if necessary.
+  * arm64: dts: imx8mq-librem5-devkit: Run GPU at 0.9V.
+    According to the imx8mq data sheet running VDD_GPU at 0.9V is enough
+    when not overclocking to 1GHz (which we currently don't do).
+  * arm64: dts: imx8mq-librem5: Run GPU at 0.9V.
+    According to the imx8mq data sheet running VDD_GPU at 0.9V is enough
+    when not overclocking to 1GHz (which we currently don't do).
+
+  [ Martin Kepplinger ]
+  * net: wireless: redpine: fix switch case fall through in mgmt pkt rx
+    at least this is how the mainline driver implements this logic.
+  * iio: st_lsm6dsx: update driver to mainline version of v5.6
+    this simply backports the v5.6 mainline driver to our tree.
+  * arm64: dts: librem5/devkit: update accelerometer description
+    update the accel/gyro hardware description to use the mainline driver
+    and apply the respectively correct mount matrix.
+
+  [ Sebastian Krzyszkowiak ]
+  * librem5_defconfig: Enable btrfs, overlayfs and ext4 security support
+  * librem5_defconfig: Enable nftables support
+  * librem5_defconfig: Enable bunch of options needed by Docker
+  * librem5_defconfig: Enable CONFIG_CFG80211_WEXT
+  * librem5_defconfig: Enable BPF/cgroup based firewalling.
+    This is needed for IP firewalling in systemd
+  * librem5_defconfig: Enable CONFIG_NETFILTER_XT_MATCH_COMMENT.
+    This is needed by anbox-bridge
+  * librem5_defconfig: Enable xattr support and additional compression algos
+    for SquashFS
+  * librem5_defconfig: Enable more LED triggers
+  * librem5_defconfig: Compile heartbeat and gpio LED triggers as modules
+
+  [ Eric Kuzmenko ]
+  * Make the dev kit's VSYS_MIN=3.5V, fixes #106
+
+ -- Guido Günther <agx@sigxcpu.org>  Thu, 20 Feb 2020 17:04:12 +0100
+
 linux-5.3.0-librem5-h1 (5.3.0+librem5.9) amber-phone; urgency=medium
 
   [ Angus Ainslie (Purism) ]
