@@ -1,3 +1,13 @@
+linux-5.3.0-librem5-h1 (5.3.0+librem5.11) amber-phone; urgency=medium
+
+  * arm64: dts: librem5-devkit: Drop opp points.
+    They're already set in imx8mq.dtsi
+  * arm64: dts: librem5: Add bucket to opp points table.
+    Only with that the we can reduce VDD_ARM to 0.9V at runtime
+    which helps battery life.
+
+ -- Guido Günther <agx@sigxcpu.org>  Sun, 23 Feb 2020 14:38:17 +0100
+
 linux-5.3.0-librem5-h1 (5.3.0+librem5.10) amber-phone; urgency=medium
 
   [ Angus Ainslie (Purism) ]
