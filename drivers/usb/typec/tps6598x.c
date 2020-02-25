@@ -12,6 +12,7 @@
 #include <linux/power_supply.h>
 #include <linux/regmap.h>
 #include <linux/interrupt.h>
+#include <linux/usb/role.h>
 #include <linux/usb/typec.h>
 
 /* Register offsets */
@@ -101,6 +102,8 @@ struct tps6598x {
 	struct power_supply *psy;
 	struct power_supply_desc psy_desc;
 	enum power_supply_usb_type usb_type;
+
+	struct usb_role_switch *role_sw;
 };
 
 static enum power_supply_property tps6598x_psy_props[] = {
@@ -244,12 +247,21 @@ static int tps6598x_connect(struct tps6598x *tps, u32 status)
 	typec_set_vconn_role(tps->port, TPS_STATUS_VCONN(status));
 	typec_set_data_role(tps->port, TPS_STATUS_DATAROLE(status));
 
+	dev_dbg(tps->dev, "%s: mode 0x%x pwr_role %d vconn_role %d data_role %d\n", 
+		__func__, mode, TPS_STATUS_PORTROLE(status),
+		TPS_STATUS_VCONN(status), TPS_STATUS_DATAROLE(status));
+
 	tps->partner = typec_register_partner(tps->port, &desc);
 	if (IS_ERR(tps->partner))
 		return PTR_ERR(tps->partner);
 
 	if (desc.identity)
 		typec_partner_set_identity(tps->partner);
+
+	if (tps->role_sw)
+		usb_role_switch_set_role(tps->role_sw,
+					 TPS_STATUS_DATAROLE(status) ?
+					 USB_ROLE_HOST : USB_ROLE_DEVICE);
 
 	power_supply_changed(tps->psy);
 	return 0;
@@ -264,6 +276,12 @@ static void tps6598x_disconnect(struct tps6598x *tps, u32 status)
 	typec_set_pwr_role(tps->port, TPS_STATUS_PORTROLE(status));
 	typec_set_vconn_role(tps->port, TPS_STATUS_VCONN(status));
 	typec_set_data_role(tps->port, TPS_STATUS_DATAROLE(status));
+
+	if (tps->role_sw)
+		usb_role_switch_set_role(tps->role_sw,
+					 TPS_STATUS_DATAROLE(status) ?
+					 USB_ROLE_HOST : USB_ROLE_DEVICE);
+
 	power_supply_changed(tps->psy);
 }
 
@@ -353,6 +371,12 @@ static int tps6598x_dr_set(struct typec_port *port, enum typec_data_role role)
 	}
 
 	typec_set_data_role(tps->port, role);
+
+	if (tps->role_sw)
+		usb_role_switch_set_role(tps->role_sw,
+					 TPS_STATUS_DATAROLE(status) ?
+					 USB_ROLE_HOST : USB_ROLE_DEVICE);
+
 
 out_unlock:
 	mutex_unlock(&tps->lock);
@@ -549,6 +573,7 @@ static int tps6598x_probe(struct i2c_client *client)
 {
 	struct typec_capability typec_cap = { };
 	struct tps6598x *tps;
+	struct fwnode_handle *connector;
 	u32 status;
 	u32 conf;
 	u32 vid;
@@ -623,6 +648,22 @@ static int tps6598x_probe(struct i2c_client *client)
 		break;
 	default:
 		return -ENODEV;
+	}
+
+	connector = device_get_named_child_node(tps->dev, "connector");
+	if (IS_ERR(connector))
+	{
+		dev_dbg(tps->dev, "didn't find connector\n");
+	} else {
+		tps->role_sw = fwnode_usb_role_switch_get(connector);
+		fwnode_handle_put(connector);
+		if (PTR_ERR(tps->role_sw) == -EPROBE_DEFER)
+			return -EPROBE_DEFER;
+
+		if (IS_ERR_OR_NULL(tps->role_sw)) {
+			tps->role_sw = NULL;
+			dev_dbg(tps->dev, "No usb-role-switch found\n" );
+		}
 	}
 
 	ret = devm_tps6598_psy_register(tps);
