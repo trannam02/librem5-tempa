@@ -10,6 +10,7 @@
 #include <dt-bindings/leds/common.h>
 #include "dt-bindings/pwm/pwm.h"
 #include "dt-bindings/usb/pd.h"
+#include "dt-bindings/rfkill/rfkill.h"
 #include "imx8mq.dtsi"
 
 / {
@@ -334,6 +335,30 @@
 		vin-supply = <&reg_vdd_3v3>;
 	};
 
+	rfkill-hks {
+		compatible = "rfkill-hks";
+		pinctrl-names = "default";
+		pinctrl-0 = <&pinctrl_hsw>;
+
+		mic-hks {
+			gpios = <&gpio4 1 GPIO_ACTIVE_LOW>;
+			name = "mic-hks";
+			type = <RFKILL_MIC>;
+		};
+
+		wlan-hks {
+			gpios = <&gpio4 10 GPIO_ACTIVE_LOW>;
+			name = "wlan-hks";
+			type = <RFKILL_WLAN>;
+		};
+
+		wwan-hks {
+			gpios = <&gpio4 0 GPIO_ACTIVE_LOW>;
+			name = "wwan-hks";
+			type = <RFKILL_WWAN>;
+		};
+	};
+
 	sound {
 		compatible = "simple-audio-card";
 		pinctrl-names = "default";
@@ -643,6 +668,17 @@
 		fsl,pins = <
 			/* HEADPHONE_DET_1V8 */
 			MX8MQ_IOMUXC_NAND_DATA03_GPIO3_IO9	0x180
+		>;
+	};
+
+	pinctrl_hsw: hswgrp {
+		fsl,pins = <
+			/* HSW_WIFI_STATE */
+			MX8MQ_IOMUXC_SAI1_TXFS_GPIO4_IO10	0x180
+			/* HSW_CA_STATE */
+			MX8MQ_IOMUXC_SAI1_RXC_GPIO4_IO1		0x180
+			/* HSW_4G_STATE */
+			MX8MQ_IOMUXC_SAI1_RXFS_GPIO4_IO0	0x180
 		>;
 	};
 
