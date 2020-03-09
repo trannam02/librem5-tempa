@@ -10,18 +10,18 @@
 
 #include "clk.h"
 
-#define PCG_PREDIV_SHIFT	16
-#define PCG_PREDIV_WIDTH	3
-#define PCG_PREDIV_MAX		8
+#define PREDIV_SHIFT		16
+#define PREDIV_WIDTH		3
+#define PREDIV_MAX		8
 
-#define PCG_DIV_SHIFT		0
-#define PCG_DIV_WIDTH		6
-#define PCG_DIV_MAX		64
+#define DIV_SHIFT		0
+#define DIV_WIDTH		6
+#define DIV_MAX			64
 
-#define PCG_PCS_SHIFT		24
-#define PCG_PCS_MASK		0x7
+#define MUX_SHIFT		24
+#define MUX_MASK		0x7
 
-#define PCG_CGC_SHIFT		28
+#define GATE_SHIFT		28
 
 static unsigned long imx8m_clk_composite_divider_recalc_rate(struct clk_hw *hw,
 						unsigned long parent_rate)
@@ -38,15 +38,17 @@ static unsigned long imx8m_clk_composite_divider_recalc_rate(struct clk_hw *hw,
 						NULL, divider->flags,
 						divider->width);
 
-	div_value = readl(divider->reg) >> PCG_DIV_SHIFT;
-	div_value &= clk_div_mask(PCG_DIV_WIDTH);
+	div_value = readl(divider->reg) >> DIV_SHIFT;
+	div_value &= clk_div_mask(DIV_WIDTH);
 
 	return divider_recalc_rate(hw, prediv_rate, div_value, NULL,
-				   divider->flags, PCG_DIV_WIDTH);
+				   divider->flags, DIV_WIDTH);
 }
 
 static int imx8m_clk_composite_compute_dividers(unsigned long rate,
 						unsigned long parent_rate,
+						unsigned long min_rate,
+						unsigned long max_rate,
 						int *prediv, int *postdiv)
 {
 	int div1, div2;
@@ -56,9 +58,15 @@ static int imx8m_clk_composite_compute_dividers(unsigned long rate,
 	*prediv = 1;
 	*postdiv = 1;
 
-	for (div1 = 1; div1 <= PCG_PREDIV_MAX; div1++) {
-		for (div2 = 1; div2 <= PCG_DIV_MAX; div2++) {
-			int new_error = ((parent_rate / div1) / div2) - rate;
+	for (div1 = 1; div1 <= PREDIV_MAX; div1++) {
+		for (div2 = 1; div2 <= DIV_MAX; div2++) {
+			unsigned long new_rate;
+			int new_error;
+
+			new_rate = ((parent_rate / div1) / div2);
+			if (new_rate < min_rate || new_rate > max_rate)
+				continue;
+			new_error = new_rate - rate;
 
 			if (abs(new_error) < abs(error)) {
 				*prediv = div1;
@@ -71,24 +79,25 @@ static int imx8m_clk_composite_compute_dividers(unsigned long rate,
 	return ret;
 }
 
-static long imx8m_clk_composite_divider_round_rate(struct clk_hw *hw,
-						unsigned long rate,
-						unsigned long *prate)
+static int imx8m_clk_composite_divider_determine_rate(struct clk_hw *hw,
+						      struct clk_rate_request *req)
 {
 	int prediv_value;
 	int div_value;
 
-	imx8m_clk_composite_compute_dividers(rate, *prate,
-						&prediv_value, &div_value);
-	rate = DIV_ROUND_UP(*prate, prediv_value);
+	imx8m_clk_composite_compute_dividers(req->rate, req->best_parent_rate,
+					     req->min_rate, req->max_rate,
+					     &prediv_value, &div_value);
 
-	return DIV_ROUND_UP(rate, div_value);
+	req->rate = DIV_ROUND_UP(req->best_parent_rate, prediv_value);
+	req->rate = DIV_ROUND_UP(req->rate, div_value);
 
+	return 0;
 }
 
 static int imx8m_clk_composite_divider_set_rate(struct clk_hw *hw,
-					unsigned long rate,
-					unsigned long parent_rate)
+						unsigned long rate,
+						unsigned long parent_rate)
 {
 	struct clk_divider *divider = to_clk_divider(hw);
 	unsigned long flags = 0;
@@ -98,7 +107,8 @@ static int imx8m_clk_composite_divider_set_rate(struct clk_hw *hw,
 	u32 val;
 
 	ret = imx8m_clk_composite_compute_dividers(rate, parent_rate,
-						&prediv_value, &div_value);
+						   0, ULONG_MAX,
+						   &prediv_value, &div_value);
 	if (ret)
 		return -EINVAL;
 
@@ -106,10 +116,10 @@ static int imx8m_clk_composite_divider_set_rate(struct clk_hw *hw,
 
 	val = readl(divider->reg);
 	val &= ~((clk_div_mask(divider->width) << divider->shift) |
-			(clk_div_mask(PCG_DIV_WIDTH) << PCG_DIV_SHIFT));
+			(clk_div_mask(DIV_WIDTH) << DIV_SHIFT));
 
 	val |= (u32)(prediv_value  - 1) << divider->shift;
-	val |= (u32)(div_value - 1) << PCG_DIV_SHIFT;
+	val |= (u32)(div_value - 1) << DIV_SHIFT;
 	writel(val, divider->reg);
 
 	spin_unlock_irqrestore(divider->lock, flags);
@@ -119,7 +129,7 @@ static int imx8m_clk_composite_divider_set_rate(struct clk_hw *hw,
 
 static const struct clk_ops imx8m_clk_composite_divider_ops = {
 	.recalc_rate = imx8m_clk_composite_divider_recalc_rate,
-	.round_rate = imx8m_clk_composite_divider_round_rate,
+	.determine_rate = imx8m_clk_composite_divider_determine_rate,
 	.set_rate = imx8m_clk_composite_divider_set_rate,
 };
 
@@ -140,9 +150,8 @@ struct clk_hw *imx8m_clk_hw_composite_flags(const char *name,
 
 	mux_hw = &mux->hw;
 	mux->reg = reg;
-	mux->shift = PCG_PCS_SHIFT;
-	mux->mask = PCG_PCS_MASK;
-	mux->lock = &imx_ccm_lock;
+	mux->shift = MUX_SHIFT;
+	mux->mask = MUX_MASK;
 
 	div = kzalloc(sizeof(*div), GFP_KERNEL);
 	if (!div)
@@ -150,8 +159,8 @@ struct clk_hw *imx8m_clk_hw_composite_flags(const char *name,
 
 	div_hw = &div->hw;
 	div->reg = reg;
-	div->shift = PCG_PREDIV_SHIFT;
-	div->width = PCG_PREDIV_WIDTH;
+	div->shift = PREDIV_SHIFT;
+	div->width = PREDIV_WIDTH;
 	div->lock = &imx_ccm_lock;
 	div->flags = CLK_DIVIDER_ROUND_CLOSEST;
 
@@ -161,8 +170,8 @@ struct clk_hw *imx8m_clk_hw_composite_flags(const char *name,
 
 	gate_hw = &gate->hw;
 	gate->reg = reg;
-	gate->bit_idx = PCG_CGC_SHIFT;
 	gate->lock = &imx_ccm_lock;
+	gate->bit_idx = GATE_SHIFT;
 
 	hw = clk_hw_register_composite(NULL, name, parent_names, num_parents,
 			mux_hw, &clk_mux_ops, div_hw,
