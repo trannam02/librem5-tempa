@@ -910,7 +910,7 @@
 };
 
 &lcdif {
-	status = "disabled";
+	status = "okay";
 	max-res = <720>, <1440>;
 
 	port@0 {
