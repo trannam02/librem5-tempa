@@ -10,7 +10,10 @@ ifneq (,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
 	BUILD += -j$(NUMJOBS)
 endif
 
-build:
+.config: arch/arm64/configs/librem5_defconfig
+	$(BUILD) librem5_defconfig
+
+build: .config
 	$(BUILD) -f $(srctree)/Makefile
 
 binary-indep:
@@ -21,6 +24,5 @@ binary-arch:
 clean:
 	rm -rf debian/*tmp debian/files
 	$(MAKE) clean
-	$(BUILD) librem5_defconfig
 
 binary: binary-arch
