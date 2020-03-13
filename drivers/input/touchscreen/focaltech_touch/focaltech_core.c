@@ -1577,12 +1577,18 @@ static int fts_ts_resume(struct device *dev)
 * TP Driver
 *****************************************************************************/
 
+bool mantix_panel_prepared(void);
+
 static int fts_ts_probe(struct i2c_client *client, const struct i2c_device_id *id)
 {
     int ret = 0;
     struct fts_ts_data *ts_data = NULL;
 
-pr_emerg("FTS firmware driver probe ok\n");
+	/* Since the panel handles the reset via gpio we need to wait until the panel is up */
+	if (!mantix_panel_prepared()) {
+	  dev_dbg(&client->dev, "Panel not yet ready\n");
+	  return -EPROBE_DEFER;
+	}
 
     FTS_INFO("Touch Screen(I2C BUS) driver prboe...");
     if (!i2c_check_functionality(client->adapter, I2C_FUNC_I2C)) {
