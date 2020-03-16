@@ -1,5 +1,7 @@
 #!/usr/bin/make -f
 
+include /usr/share/dpkg/pkg-info.mk
+
 srctree ?= .
 
 KREL=5.6.0-1-librem5
@@ -20,8 +22,20 @@ binary-indep:
 
 binary-arch:
 	$(BUILD) -f $(srctree)/Makefile intdeb-pkg
+ifeq ($(DEB_SOURCE), linux-librem5)
+	dh_installdeb -plinux-image-librem5
+	dh_gencontrol -plinux-image-librem5
+	dh_install -plinux-image-librem5
+	dh_installdocs -plinux-image-librem5
+	dh_installchangelogs -plinux-image-librem5
+	dh_compress -plinux-image-librem5
+	dh_builddeb -plinux-image-librem5
+endif
 
 clean:
+ifeq ($(DEB_SOURCE), linux-librem5)
+	dh_clean -plinux-image-librem5
+endif
 	rm -rf debian/*tmp debian/files
 	$(MAKE) clean
 
