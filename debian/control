@@ -1,4 +1,4 @@
-Source: linux-5.6.0-1-librem5
+Source: linux-next-librem5
 Section: kernel
 Priority: optional
 Maintainer: Purism Kernel Team <kernel@puri.sm>

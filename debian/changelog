@@ -1,4 +1,4 @@
-linux-5.6.0-1-librem5 (5.6.0~rc5+librem5.1) amber-phone; urgency=medium
+linux-next-librem5 (5.6.0~rc5+librem5.1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
   * The Librem 5 kernel rebased on v5.6-rc5 which means it includes all
