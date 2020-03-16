@@ -1,3 +1,31 @@
+linux-5.6.0-1-librem5 (5.6.0~rc5+librem5.1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * The Librem 5 kernel rebased on v5.6-rc5 which means it includes all
+    security updates, bugfixes and new features from the mainline kernel.
+    It offers the same functionality for the Librem 5 as the previous
+    release, with a few additions:
+
+  [ Guido Günther ]
+  * Add support for the whole display stack on newer kernels and keep
+    working on integrating it into the mainline.
+  * Add HDMI support for the devkit
+  * Various Debian packaging and build fixes
+
+  [ Angus Ainslie (Purism) ]
+  * Add USB role switching
+  * Preliminary support for using the mainline redpine WiFi driver
+    This is an extra option for users to try and test. For details, see
+    /etc/modprobe.d/librem5-devkit.conf (librem5-devkit-base debian package)
+    on your Librem 5.
+
+  [ Martin Kepplinger ]
+  * Drop the debian package name postfix -h1
+  * Depend on librem5-devkit-base 0.0.9 or newer
+  * Support S3 suspend/resume in Linux (ATF and HW-verification is missing)
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 12 Mar 2020 08:48:10 +0100
+
 linux-5.3.0-librem5-h1 (5.3.0+librem5.12) amber-phone; urgency=medium
 
   * drm/etnaviv: Update idle bits.
