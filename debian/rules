@@ -12,6 +12,12 @@ ifneq (,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
 	BUILD += -j$(NUMJOBS)
 endif
 
+debian/control: debian/control.in
+	sed -e 's/\%KREL\%/$(KREL)/g' \
+	    -e 's/\%DEB_SOURCE\%/$(DEB_SOURCE)/g' \
+		debian/control.in > debian/control.tmp
+	mv debian/control.tmp debian/control
+
 .config: arch/arm64/configs/librem5_defconfig
 	$(BUILD) librem5_defconfig
 
@@ -20,7 +26,7 @@ build: .config
 
 binary-indep:
 
-binary-arch:
+binary-arch: debian/control
 	$(BUILD) -f $(srctree)/Makefile intdeb-pkg
 ifeq ($(DEB_SOURCE), linux-librem5)
 	dh_installdeb -plinux-image-librem5
@@ -32,7 +38,7 @@ ifeq ($(DEB_SOURCE), linux-librem5)
 	dh_builddeb -plinux-image-librem5
 endif
 
-clean:
+clean: debian/control
 ifeq ($(DEB_SOURCE), linux-librem5)
 	dh_clean -plinux-image-librem5
 endif
