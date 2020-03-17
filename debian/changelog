@@ -1,3 +1,22 @@
+linux-next-librem5 (5.6.0~rc6+librem5.1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * based everything on v5.6-rc6 mainline release
+
+  [ Sebastian Krzyszkowiak ]
+  * librem5_defconfig: Enable binfmt_misc support
+  * gitlab-ci: Don't accumulate old packages in job artifacts
+
+  [ Guido Günther ]
+  * gitlab-ci: Make sure debian/control is current
+  * Add README.source
+  * Generate debian/control
+  * debian: Build meta package when we're building 'linux-librem5'
+  * Use a single source package name per branch
+  * phy: fsl-imx8-mipi-dphy: Hook into runtime pm
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 17 Mar 2020 12:18:26 +0100
+
 linux-next-librem5 (5.6.0~rc5+librem5.1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
