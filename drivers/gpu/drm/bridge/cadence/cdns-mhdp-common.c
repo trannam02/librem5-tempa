@@ -55,22 +55,6 @@
 	(cond) ? 0 : -ETIMEDOUT; \
 })
 
-static inline u32 get_unaligned_be24(const void *p)
-{
-	const u8 *_p = p;
-
-	return _p[0] << 16 | _p[1] << 8 | _p[2];
-}
-
-static inline void put_unaligned_be24(u32 val, void *p)
-{
-	u8 *_p = p;
-
-	_p[0] = val >> 16;
-	_p[1] = val >> 8;
-	_p[2] = val;
-}
-
 u32 cdns_mhdp_bus_read(struct cdns_mhdp_device *mhdp, u32 offset)
 {
 	u32 val;
