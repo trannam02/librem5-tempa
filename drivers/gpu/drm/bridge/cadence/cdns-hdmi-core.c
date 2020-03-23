@@ -317,12 +317,16 @@ static const struct drm_connector_helper_funcs cdns_hdmi_connector_helper_funcs 
 	.atomic_check = cdns_hdmi_connector_atomic_check,
 };
 
-static int cdns_hdmi_bridge_attach(struct drm_bridge *bridge)
+static int cdns_hdmi_bridge_attach(struct drm_bridge *bridge,
+				 enum drm_bridge_attach_flags flags)
 {
 	struct cdns_mhdp_device *mhdp = bridge->driver_private;
 	struct drm_mode_config *config = &bridge->dev->mode_config;
 	struct drm_encoder *encoder = bridge->encoder;
 	struct drm_connector *connector = &mhdp->connector.base;
+
+	if (flags & DRM_BRIDGE_ATTACH_NO_CONNECTOR)
+		return -EINVAL;
 
 	connector->interlace_allowed = 1;
 	connector->polled = DRM_CONNECTOR_POLL_HPD;
@@ -660,7 +664,7 @@ int cdns_hdmi_bind(struct platform_device *pdev, struct drm_encoder *encoder,
 	if (ret)
 		return ret;
 
-	ret = drm_bridge_attach(encoder, &mhdp->bridge.base, NULL);
+	ret = drm_bridge_attach(encoder, &mhdp->bridge.base, NULL, 0);
 	if (ret) {
 		cdns_hdmi_remove(pdev);
 		DRM_ERROR("Failed to initialize bridge with drm\n");
