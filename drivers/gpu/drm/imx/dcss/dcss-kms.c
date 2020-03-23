@@ -226,7 +226,7 @@ static int dcss_kms_setup_encoder(struct dcss_kms_dev *kms)
 		return ret;
 	}
 
-	return drm_bridge_attach(encoder, bridge, NULL);
+	return drm_bridge_attach(encoder, bridge, NULL, 0);
 }
 
 struct dcss_kms_dev *dcss_kms_attach(struct dcss_dev *dcss, bool componentized)
