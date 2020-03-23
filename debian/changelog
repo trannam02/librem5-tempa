@@ -1,3 +1,22 @@
+linux-next-librem5 (5.6.0~rc7+librem5.1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * based everything on the v5.6-rc7 mainline release
+  * librem5_defconfig: enable WQ_POWER_EFFICIENT_DEFAULT
+  * librem5_defconfig: remove CONFIG_PM_TEST_SUSPEND
+
+  [ Angus Ainslie (Purism) ]
+  * arm64: dts: librem5: add gnss stanzas
+    (fix regression by Martin)
+
+  [ Sebastian Krzyszkowiak ]
+  * librem5_defconfig: Enable WireGuard VPN support
+  * arm64: dts: librem5: Mark touchscreen as compatible with edt,edt-ft5506
+    (increases available touch points to 10)
+  * redpine: Always go into Mimic-UAPSD branch of power management
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 23 Mar 2020 12:21:54 +0100
+
 linux-next-librem5 (5.6.0~rc6+librem5.1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
