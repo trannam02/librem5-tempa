@@ -33,6 +33,9 @@ struct mxsfb_drm_private {
 	struct drm_bridge		*bridge;
 
 	u32				max_bw;
+
+	struct icc_path 		*icc_path;
+	s32				icc_path_bw;
 };
 
 int mxsfb_setup_crtc(struct drm_device *dev);
