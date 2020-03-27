@@ -6,6 +6,7 @@
  * Author: Heikki Krogerus <heikki.krogerus@linux.intel.com>
  */
 
+#include <linux/debugfs.h>
 #include <linux/i2c.h>
 #include <linux/acpi.h>
 #include <linux/module.h>
@@ -149,6 +150,10 @@ struct tps6598x {
 	struct power_supply *psy;
 	struct power_supply_desc psy_desc;
 	enum power_supply_usb_type usb_type;
+
+#ifdef CONFIG_DEBUG_FS
+	struct dentry *dentry;
+#endif
 };
 
 static enum power_supply_property tps6598x_psy_props[] = {
@@ -221,6 +226,12 @@ static inline int tps6598x_read64(struct tps6598x *tps, u8 reg, u64 *val)
 	return tps6598x_block_read(tps, reg, val, sizeof(u64));
 }
 
+static inline int tps6598x_read_4cc(struct tps6598x *tps, u8 reg, char *val)
+{
+	val[4] = '\0';
+	return tps6598x_block_read(tps, reg, val, 4);
+}
+
 static inline int tps6598x_write16(struct tps6598x *tps, u8 reg, u16 val)
 {
 	return tps6598x_block_write(tps, reg, &val, sizeof(u16));
@@ -273,6 +284,79 @@ static void tps6598x_set_data_role(struct tps6598x *tps,
 	usb_role_switch_set_role(tps->role_sw, role_val);
 	typec_set_data_role(tps->port, role);
 }
+
+#ifdef CONFIG_DEBUG_FS
+static struct dentry *rootdir;
+
+static int tps6598x_debug_mode_show(struct seq_file *s, void *v)
+{
+	struct tps6598x *tps = (struct tps6598x *)s->private;
+	char mode[5];
+	int ret;
+
+	union {
+		u8 status[17];
+		u64 mode;
+	} dp_status;
+
+	u64 mode64;
+
+	mutex_lock(&tps->lock);
+	ret = tps6598x_read_4cc(tps, TPS_REG_MODE, mode);
+	if (ret)
+		goto out_unlock;
+
+	seq_printf(s, "         mode: %s\n", mode);
+
+	ret =  tps6598x_block_read(tps, TPS_REG_CUSTUSE, &mode64, 8);
+	if (ret)
+		goto out_unlock;
+	seq_printf(s, " customer use: 0x%016llx\n", mode64);
+
+	ret =  tps6598x_block_read(tps, TPS_REG_DP_SID_CONFIG, &mode64, 6);
+	if (ret)
+		goto out_unlock;
+	seq_printf(s, "DP sid config: 0x%012llx\n", mode64 & 0xFFFFFFFFFFFF);
+
+	ret =  tps6598x_block_read(tps, TPS_REG_DP_SID_STATUS, dp_status.status, 17);
+	if (ret)
+		goto out_unlock;
+	seq_printf(s, "DP sid status: 0x%016llx\n", dp_status.mode);
+
+	ret =  tps6598x_block_read(tps, TPS_REG_ACTIVE_CONTRACT, &mode64, 6);
+	if (ret)
+		goto out_unlock;
+	seq_printf(s, " PDO contract: 0x%012llx\n", mode64 & 0xFFFFFFFFFFFF);
+
+out_unlock:
+	mutex_unlock(&tps->lock);
+
+	return 0;
+}
+DEFINE_SHOW_ATTRIBUTE(tps6598x_debug_mode);
+
+static void tps6598x_debugfs_init(struct tps6598x *tps)
+{
+	if (!rootdir)
+		rootdir = debugfs_create_dir("tps6598x", NULL);
+
+	tps->dentry = debugfs_create_file(dev_name(tps->dev),
+					   S_IFREG | 0444, rootdir,
+					   tps, &tps6598x_debug_mode_fops);
+}
+
+static void tps6598x_debugfs_exit(struct tps6598x *tps)
+{
+	debugfs_remove(tps->dentry);
+	debugfs_remove(rootdir);
+}
+
+#else
+
+static void tps6598x_debugfs_init(const struct tps6598x *tps) { }
+static void tps6598x_debugfs_exit(const struct tps6598x *tps) { }
+
+#endif
 
 static int tps6598x_connect(struct tps6598x *tps, u32 status)
 {
@@ -733,6 +817,7 @@ static int tps6598x_probe(struct i2c_client *client)
 	}
 
 	i2c_set_clientdata(client, tps);
+	tps6598x_debugfs_init(tps);
 
 	return 0;
 
@@ -748,6 +833,7 @@ static int tps6598x_remove(struct i2c_client *client)
 {
 	struct tps6598x *tps = i2c_get_clientdata(client);
 
+	tps6598x_debugfs_exit(tps);
 	tps6598x_disconnect(tps, 0);
 	typec_unregister_port(tps->port);
 	usb_role_switch_put(tps->role_sw);
