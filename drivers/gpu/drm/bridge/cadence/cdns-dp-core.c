@@ -24,6 +24,7 @@
 
 #include "cdns-mhdp-common.h"
 
+/* Only power up when extcon is in use */
 #define CDNS_EXTCON_ONLY
 
 /*
