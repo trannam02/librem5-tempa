@@ -9,6 +9,8 @@
 #include <linux/debugfs.h>
 #include <linux/i2c.h>
 #include <linux/acpi.h>
+#include <linux/extcon.h>
+#include <linux/extcon-provider.h>
 #include <linux/module.h>
 #include <linux/power_supply.h>
 #include <linux/regmap.h>
@@ -151,6 +153,8 @@ struct tps6598x {
 	struct power_supply_desc psy_desc;
 	enum power_supply_usb_type usb_type;
 
+	bool dp;
+	struct extcon_dev *extcon;
 #ifdef CONFIG_DEBUG_FS
 	struct dentry *dentry;
 #endif
@@ -390,6 +394,10 @@ static int tps6598x_connect(struct tps6598x *tps, u32 status)
 	typec_set_vconn_role(tps->port, TPS_STATUS_VCONN(status));
 	tps6598x_set_data_role(tps, TPS_STATUS_DATAROLE(status), true);
 
+	dev_dbg(tps->dev, "%s: mode 0x%x pwr_role %d vconn_role %d data_role %d\n",
+		__func__, mode, TPS_STATUS_PORTROLE(status),
+		TPS_STATUS_VCONN(status), TPS_STATUS_DATAROLE(status));
+
 	tps->partner = typec_register_partner(tps->port, &desc);
 	if (IS_ERR(tps->partner))
 		return PTR_ERR(tps->partner);
@@ -398,6 +406,30 @@ static int tps6598x_connect(struct tps6598x *tps, u32 status)
 		typec_partner_set_identity(tps->partner);
 
 	power_supply_changed(tps->psy);
+
+	return 0;
+}
+
+static int
+tps6598x_update_data_status(struct tps6598x *tps)
+{
+	int ret;
+	u32 data_status;
+	bool dp;
+
+	ret = tps6598x_read32(tps, TPS_REG_DATA_STATUS, &data_status);
+	if (ret < 0)
+		return ret;
+
+	dp = !!(data_status & TPS_DATA_STATUS_DP_CONNECTION);
+	dev_dbg(tps->dev, "dp %d, dp role: %s", dp,
+		(data_status & TPS_DATA_STATUS_DP_SINK) ? "sink" : "source");
+
+	if (tps->dp != dp) {
+		tps->dp = dp;
+		extcon_set_state_sync(tps->extcon, EXTCON_DISP_DP, tps->dp);
+		extcon_sync(tps->extcon, EXTCON_DISP_DP);
+	}
 
 	return 0;
 }
@@ -565,6 +597,12 @@ static irqreturn_t tps6598x_interrupt(int irq, void *data)
 		goto err_clear_ints;
 	}
 
+	if ((event1 | event2) & TPS_REG_INT_DATA_STATUS_UPDATE) {
+                ret = tps6598x_update_data_status(tps);
+                if (ret)
+                        dev_err(tps->dev, "failed to read data status: %d\n", ret);
+        }
+
 	/* Handle plug insert or removal */
 	if ((event1 | event2) & TPS_REG_INT_PLUG_EVENT) {
 		if (status & TPS_STATUS_PLUG_PRESENT) {
@@ -696,6 +734,11 @@ static int devm_tps6598_psy_register(struct tps6598x *tps)
 	return PTR_ERR_OR_ZERO(tps->psy);
 }
 
+static const unsigned int tps6598x_extcon_cable[] = {
+	EXTCON_DISP_DP,
+	EXTCON_NONE,
+};
+
 static int tps6598x_probe(struct i2c_client *client)
 {
 	struct typec_capability typec_cap = { };
@@ -799,6 +842,23 @@ static int tps6598x_probe(struct i2c_client *client)
 		goto err_role_put;
 	}
 	fwnode_handle_put(fwnode);
+
+	tps->extcon = devm_extcon_dev_allocate(tps->dev, tps6598x_extcon_cable);
+	if (IS_ERR(tps->extcon)) {
+		dev_err(tps->dev, "failed to allocate memory for extcon\n");
+		ret = PTR_ERR(tps->extcon);
+		goto err_role_put;
+	}
+
+	/* Register extcon device */
+	ret = devm_extcon_dev_register(tps->dev, tps->extcon);
+	if (ret) {
+		dev_err(tps->dev, "failed to register extcon device: %d\n", ret);
+		goto err_role_put;
+	}
+
+	/* set initial state */
+	extcon_set_state_sync(tps->extcon, EXTCON_DISP_DP, false);
 
 	if (status & TPS_STATUS_PLUG_PRESENT) {
 		ret = tps6598x_connect(tps, status);
