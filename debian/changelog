@@ -1,3 +1,17 @@
+linux-next-librem5 (5.6.0+librem5.1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * based everything on the v5.6 mainline release
+  * remove USB data role switching (regression on few devices)
+  * make sure no librem5-devkit-base 0.0.9 or older is installed
+  * debian: package names: increment the ABI version number
+    because the userspace ABI changed in the devfreq subsystem
+
+  [ Sebastian Krzyszkowiak ]
+  * librem5_defconfig: Enable crypto options required by iwd
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 02 Apr 2020 19:34:06 +0200
+
 linux-next-librem5 (5.6.0~rc7+librem5.1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
