@@ -20,7 +20,7 @@ Homepage: https://source.puri.sm/Librem5/linux-next
 Vcs-Git: https://source.puri.sm/Librem5/linux-next.git
 Vcs-Browser: https://source.puri.sm/Librem5/linux-next
 
-Package: linux-image-5.6.0-1-librem5
+Package: linux-image-5.6.0-2-librem5
 Architecture: arm64
 Depends:
  flash-kernel,
@@ -32,7 +32,7 @@ Description: Linux 5.6 for the Librem 5 and its devkit
   The linux kernel, modules and corresponding other files for the Librem 5 and
   the Librem 5 devkit.
 
-Package: linux-headers-5.6.0-1-librem5
+Package: linux-headers-5.6.0-2-librem5
 Architecture: arm64
 Description: Linux kernel headers for librem5 on arm64
  This package provides kernel header files for the Librem5 kernel.
@@ -48,7 +48,7 @@ Description: Linux support headers for userspace development
  are used by the installed headers for GNU glibc and other system libraries.
 Multi-Arch: same
 
-Package: linux-image-5.6.0-1-librem5-dbg
+Package: linux-image-5.6.0-2-librem5-dbg
 Section: debug
 Architecture: arm64
 Description: Linux kernel debugging symbols for librem5
