@@ -27,7 +27,7 @@ Depends:
  initramfs-tools,
  kmod,
  linux-base,
-Breaks: librem5-devkit-base (<< 0.0.9)
+Breaks: librem5-devkit-base (<< 0.0.10)
 Description: Linux 5.6 for the Librem 5 and its devkit
   The linux kernel, modules and corresponding other files for the Librem 5 and
   the Librem 5 devkit.
