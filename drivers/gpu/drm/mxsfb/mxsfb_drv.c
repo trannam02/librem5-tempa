@@ -491,15 +491,17 @@ static int mxsfb_init_icc(struct platform_device *pdev)
 {
 	struct drm_device *drm = platform_get_drvdata(pdev);
 	struct mxsfb_drm_private *mxsfb = drm->dev_private;
+	int ret;
 
 	/* Optional interconnect request */
 	mxsfb->icc_path = of_icc_get(&pdev->dev, NULL);
-	if (PTR_ERR(mxsfb->icc_path) == -EPROBE_DEFER) {
-		return -EPROBE_DEFER;
-	} else if (IS_ERR(mxsfb->icc_path))
-		mxsfb->icc_path = NULL;
+	if (IS_ERR(mxsfb->icc_path)) {
+		ret = PTR_ERR(mxsfb->icc_path);
+		if (ret == -EPROBE_DEFER)
+			return ret;
 
-	/* Optional interconnect request in KBps */
+		mxsfb->icc_path = NULL;
+	}
 
 	/* Force DDRC high on imx8mq: */
 	mxsfb->icc_path_bw = 678900;
