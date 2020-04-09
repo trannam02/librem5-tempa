@@ -1,3 +1,9 @@
+linux-librem5 (5.6.0+librem5.1) amber-phone; urgency=medium
+
+  * Make 5.6 the default kernel
+
+ -- Guido Günther <agx@sigxcpu.org>  Thu, 09 Apr 2020 12:54:28 +0200
+
 linux-next-librem5 (5.6.0+librem5.1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]

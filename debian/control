@@ -1,4 +1,4 @@
-Source: linux-next-librem5
+Source: linux-librem5
 Section: kernel
 Priority: optional
 Maintainer: Purism Kernel Team <kernel@puri.sm>
@@ -60,7 +60,7 @@ Package: linux-image-librem5
 Architecture: arm64
 Section: kernel
 Depends:
- linux-image-5.3.0-librem5-h1 (>= ${binary:Version}),
+ linux-image-5.6.0-2-librem5 (>= ${binary:Version}),
 Description: Linux kernel for the Librem 5 and its devkit
  This packages sole purpose is to depend on the latest Linux kernel and modules
  for use on the Librem5 and the Librem5 devkit.
