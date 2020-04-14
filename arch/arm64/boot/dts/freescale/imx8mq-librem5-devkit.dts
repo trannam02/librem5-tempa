@@ -1120,7 +1120,7 @@
 };
 
 &dcss {
-	status = "okay";
+	status = "disabled";
 
 	port@0 {
 		dcss_out: endpoint {
@@ -1132,7 +1132,7 @@
 &hdmi {
 	compatible = "cdn,imx8mq-hdmi";
 	lane-mapping = <0xe4>;
-	status = "okay";
+	status = "disabled";
 	port@1 {
 		hdmi_in: endpoint {
 			remote-endpoint = <&dcss_out>;
