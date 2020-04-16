@@ -1,4 +1,4 @@
-linux-librem5 (5.6.0+librem5.1) amber-phone; urgency=medium
+linux-librem5 (5.6.0+librem5.2) amber-phone; urgency=medium
 
   * Make 5.6 the default kernel
 
