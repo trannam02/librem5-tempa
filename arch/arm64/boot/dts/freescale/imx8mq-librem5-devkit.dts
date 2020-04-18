@@ -92,16 +92,6 @@
 			gpios = <&gpio1 13 GPIO_ACTIVE_HIGH>;
 			default-state = "off";
 		};
-		csi_nrst {
-			label = "CSI_nRST";
-			gpios = <&gpio1 6 GPIO_ACTIVE_HIGH>;
-			default-state = "on";
-		};
-		csi_pdwn {
-			label = "CSI_PDWN";
-			gpios = <&gpio1 7 GPIO_ACTIVE_HIGH>;
-			default-state = "off";
-		};
 		spk_mute {
 			label = "SPK_MUTE";
 			gpios = <&gpio5 3 GPIO_ACTIVE_LOW>;
@@ -597,6 +587,26 @@
 		VDDA-supply = <&reg_3v3_p>;
 	};
 
+	ov5640_mipi: ov5640_mipi@3c {
+		compatible = "ovti,ov5640";
+		pinctrl-names = "default";
+		pinctrl-0 = <&pinctrl_csi1>;
+		reg = <0x3c>;
+		status = "okay";
+		clocks = <&clk IMX8MQ_CLK_CLKO1>;
+		clock-names = "xclk";
+		assigned-clocks = <&clk IMX8MQ_CLK_CLKO1>;
+		assigned-clock-parents = <&clk IMX8MQ_SYS1_PLL_200M>;
+		assigned-clock-rates = <20000000>;
+		powerdown-gpios = <&gpio1 7 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&gpio1 6 GPIO_ACTIVE_LOW>;
+		port {
+			ov5640_mipi1_ep: endpoint {
+				remote-endpoint = <&mipi1_sensor_ep>;
+			};
+		};
+	};
+
 	touchscreen@5d {
 		compatible = "goodix,gt5688";
 		reg = <0x5d>;
@@ -653,9 +663,9 @@
 
 	pinctrl_csi1: csi1grp {
 		fsl,pins = <
-		MX8MQ_IOMUXC_GPIO1_IO06_GPIO1_IO6		0x11  /* CSI_nRST */
+		MX8MQ_IOMUXC_GPIO1_IO06_GPIO1_IO6		0x19  /* CSI_nRST */
 		MX8MQ_IOMUXC_GPIO1_IO07_GPIO1_IO7		0x19  /* CSI_PWDN */
-		MX8MQ_IOMUXC_GPIO1_IO14_CCMSRCGPCMIX_CLKO1	0x19  /* CLK01 */
+		MX8MQ_IOMUXC_GPIO1_IO14_CCMSRCGPCMIX_CLKO1	0x59  /* CLK01 */
 		>;
 	};
 
@@ -973,6 +983,34 @@
 			mipi_dsi_out: endpoint {
 				remote-endpoint = <&panel_in>;
 			};
+		};
+	};
+};
+
+&csi1_bridge {
+	status = "okay";
+
+	port {
+		csi1_ep: endpoint {
+			remote-endpoint = <&csi1_mipi_ep>;
+		};
+	};
+};
+
+
+&mipi_csi_1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+
+	port {
+		mipi1_sensor_ep: endpoint {
+			remote-endpoint = <&ov5640_mipi1_ep>;
+			data-lanes = <1 2>;
+		};
+
+		csi1_mipi_ep: endpoint2 {
+			remote-endpoint = <&csi1_ep>;
 		};
 	};
 };
