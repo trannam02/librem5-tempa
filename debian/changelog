@@ -1,3 +1,14 @@
+linux-librem5 (5.6.5+librem5.1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * merge in the v5.6.5 stable release
+
+  [ Eric Kuzmenko ]
+  * arm64: dts: librem5: Adjust DSE, SRE, and PUE for each I2C bus
+  * arm64: dts: librem5: Make I2C1 operate at 387kHz
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Sat, 18 Apr 2020 09:52:06 +0200
+
 linux-librem5 (5.6.0+librem5.2) amber-phone; urgency=medium
 
   * Make 5.6 the default kernel
