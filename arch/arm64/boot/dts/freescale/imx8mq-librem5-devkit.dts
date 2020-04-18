@@ -269,6 +269,12 @@
 	cpu-supply = <&buck2_reg>;
 };
 
+&clk {
+	assigned-clocks = <&clk IMX8MQ_CLK_CLKO1>, <&clk IMX8MQ_AUDIO_PLL1>, <&clk IMX8MQ_AUDIO_PLL2>;
+	assigned-clock-parents = <&clk IMX8MQ_SYS1_PLL_200M>;
+	assigned-clock-rates = <20000000>, <786432000>, <722534400>;
+};
+
 &ddrc {
 	operating-points-v2 = <&ddrc_opp_table>;
 
