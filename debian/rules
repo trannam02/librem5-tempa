@@ -4,7 +4,7 @@ include /usr/share/dpkg/pkg-info.mk
 
 srctree ?= .
 
-KREL=5.6.0-2-librem5
+KREL=5.7.0-1-librem5
 BUILD=$(MAKE) KERNELRELEASE=$(KREL) ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
 
 ifneq (,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
