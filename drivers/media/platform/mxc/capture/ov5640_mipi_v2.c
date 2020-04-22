@@ -1683,8 +1683,8 @@ static int ov5640_probe(struct i2c_client *client,
 		retval = devm_gpio_request_one(dev, sensor->pwn_gpio,
 				GPIOF_OUT_INIT_HIGH, "ov5640_mipi_pwdn");
 		if (retval < 0) {
-			dev_warn(dev, "Failed to set power pin\n");
-			dev_warn(dev, "retval=%d\n", retval);
+			dev_err(dev, "Failed to set power pin\n");
+			dev_err(dev, "retval=%d\n", retval);
 			return retval;
 		}
 	}
@@ -1697,7 +1697,7 @@ static int ov5640_probe(struct i2c_client *client,
 		retval = devm_gpio_request_one(dev, sensor->rst_gpio,
 				GPIOF_OUT_INIT_HIGH, "ov5640_mipi_reset");
 		if (retval < 0) {
-			dev_warn(dev, "Failed to set reset pin\n");
+			dev_err(dev, "Failed to set reset pin\n");
 			return retval;
 		}
 	}
@@ -1765,14 +1765,14 @@ static int ov5640_probe(struct i2c_client *client,
 	retval = ov5640_read_reg(sensor, OV5640_CHIP_ID_HIGH_BYTE,
 				 &chip_id_high);
 	if (retval < 0 || chip_id_high != 0x56) {
-		dev_warn(dev, "Camera is not found\n");
+		dev_err(dev, "Camera is not found %d %d\n", retval, chip_id_high);
 		ov5640_regualtor_disable();
 		clk_disable_unprepare(sensor->sensor_clk);
 		return -ENODEV;
 	}
 	retval = ov5640_read_reg(sensor, OV5640_CHIP_ID_LOW_BYTE, &chip_id_low);
 	if (retval < 0 || chip_id_low != 0x40) {
-		dev_warn(dev, "Camera is not found\n");
+		dev_err(dev, "Camera is not found %d %d\n", retval, chip_id_low);
 		ov5640_regualtor_disable();
 		clk_disable_unprepare(sensor->sensor_clk);
 		return -ENODEV;
@@ -1783,7 +1783,7 @@ static int ov5640_probe(struct i2c_client *client,
 	if (retval < 0) {
 		ov5640_regualtor_disable();
 		clk_disable_unprepare(sensor->sensor_clk);
-		dev_warn(dev, "Camera init failed\n");
+		dev_err(dev, "Camera init failed %d\n", retval);
 		ov5640_power_down(sensor, 1);
 		return retval;
 	}
