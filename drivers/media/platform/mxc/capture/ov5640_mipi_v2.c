@@ -14,6 +14,8 @@
  * http://www.gnu.org/copyleft/gpl.html
  */
 
+#define DEBUG
+
 #include <linux/module.h>
 #include <linux/init.h>
 #include <linux/slab.h>
@@ -495,6 +497,8 @@ static const struct ov5640_datafmt
 
 static inline void ov5640_power_down(struct ov5640 *sensor, int enable)
 {
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
+
 	if (sensor->pwn_gpio < 0)
 		return;
 
@@ -512,6 +516,8 @@ static int ov5640_update_slave_id(struct ov5640 *sensor)
 	u8 slave_id;
 	struct i2c_client *tmp_client;
 	s32 retval;
+
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
 
 	if (sensor->i2c_client->addr << 1 == DEFAULT_SCCB_ID)
 		return 0; /* nothing to do */
@@ -547,6 +553,8 @@ static void ov5640_reset(struct ov5640 *sensor)
 	if (sensor->rst_gpio < 0 || sensor->pwn_gpio < 0)
 		return;
 
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
+
 	/* camera reset */
 	gpio_set_value(sensor->rst_gpio, 1);
 
@@ -567,6 +575,8 @@ static void ov5640_reset(struct ov5640 *sensor)
 static int ov5640_regulator_enable(struct device *dev)
 {
 	int ret = 0;
+
+	dev_dbg(dev, "starting %s\n", __func__);
 
 	io_regulator = devm_regulator_get(dev, "DOVDD");
 	if (!IS_ERR(io_regulator)) {
@@ -646,6 +656,8 @@ static s32 ov5640_write_reg(struct ov5640 *sensor, u16 reg, u8 val)
 	struct device *dev = &sensor->i2c_client->dev;
 	u8 au8Buf[3] = {0};
 
+	dev_err(&sensor->i2c_client->dev, "starting %s\n", __func__);
+
 	au8Buf[0] = reg >> 8;
 	au8Buf[1] = reg & 0xff;
 	au8Buf[2] = val;
@@ -663,6 +675,8 @@ static s32 ov5640_read_reg(struct ov5640 *sensor, u16 reg, u8 *val)
 	struct device *dev = &sensor->i2c_client->dev;
 	u8 au8RegBuf[2] = {0};
 	u8 u8RdVal = 0;
+
+	dev_err(&sensor->i2c_client->dev, "starting %s\n", __func__);
 
 	au8RegBuf[0] = reg >> 8;
 	au8RegBuf[1] = reg & 0xff;
@@ -687,11 +701,15 @@ static int AE_low, AE_high, AE_Target = 52;
 
 static void OV5640_stream_on(struct ov5640 *sensor)
 {
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
+
 	ov5640_write_reg(sensor, 0x4202, 0x00);
 }
 
 static void OV5640_stream_off(struct ov5640 *sensor)
 {
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
+
 	ov5640_write_reg(sensor, 0x4202, 0x0f);
 	ov5640_write_reg(sensor, 0x3008, 0x42);
 }
@@ -704,6 +722,8 @@ static int OV5640_get_sysclk(struct ov5640 *sensor)
 	int Multiplier, PreDiv, VCO, SysDiv, Pll_rdiv;
 	int Bit_div2x = 1, sclk_rdiv, sysclk;
 	u8 temp;
+
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
 
 	int sclk_rdiv_map[] = {1, 2, 4, 8};
 
@@ -740,6 +760,8 @@ static void OV5640_set_night_mode(struct ov5640 *sensor)
 	 /* read HTS from register settings */
 	u8 mode;
 
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
+
 	ov5640_read_reg(sensor, 0x3a00, &mode);
 	mode &= 0xfb;
 	ov5640_write_reg(sensor, 0x3a00, mode);
@@ -750,6 +772,8 @@ static int OV5640_get_HTS(struct ov5640 *sensor)
 	 /* read HTS from register settings */
 	int HTS;
 	u8 temp;
+
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
 
 	HTS = ov5640_read_reg(sensor, 0x380c, &temp);
 	HTS = (HTS<<8) + ov5640_read_reg(sensor, 0x380d, &temp);
@@ -763,6 +787,8 @@ static int OV5640_get_VTS(struct ov5640 *sensor)
 	int VTS;
 	u8 temp;
 
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
+
 	/* total vertical size[15:8] high byte */
 	VTS = ov5640_read_reg(sensor, 0x380e, &temp);
 
@@ -775,6 +801,8 @@ static int OV5640_set_VTS(struct ov5640 *sensor, int VTS)
 {
 	 /* write VTS to registers */
 	 int temp;
+
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
 
 	 temp = VTS & 0xff;
 	 ov5640_write_reg(sensor, 0x380f, temp);
@@ -791,6 +819,8 @@ static int OV5640_get_shutter(struct ov5640 *sensor)
 	int shutter;
 	u8 temp;
 
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
+
 	shutter = (ov5640_read_reg(sensor, 0x03500, &temp) & 0x0f);
 	shutter = (shutter<<8) + ov5640_read_reg(sensor, 0x3501, &temp);
 	shutter = (shutter<<4) + (ov5640_read_reg(sensor, 0x3502, &temp)>>4);
@@ -802,6 +832,8 @@ static int OV5640_set_shutter(struct ov5640 *sensor, int shutter)
 {
 	 /* write shutter, in number of line period */
 	 int temp;
+
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
 
 	 shutter = shutter & 0xffff;
 
@@ -826,6 +858,8 @@ static int OV5640_get_gain16(struct ov5640 *sensor)
 	int gain16;
 	u8 temp;
 
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
+
 	gain16 = ov5640_read_reg(sensor, 0x350a, &temp) & 0x03;
 	gain16 = (gain16<<8) + ov5640_read_reg(sensor, 0x350b, &temp);
 
@@ -836,6 +870,8 @@ static int OV5640_set_gain16(struct ov5640 *sensor, int gain16)
 {
 	/* write gain, 16 = 1x */
 	u8 temp;
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
+
 	gain16 = gain16 & 0x3ff;
 
 	temp = gain16 & 0xff;
@@ -852,6 +888,8 @@ static int OV5640_get_light_freq(struct ov5640 *sensor)
 	/* get banding filter value */
 	int temp, temp1, light_freq = 0;
 	u8 tmp;
+
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
 
 	temp = ov5640_read_reg(sensor, 0x3c01, &tmp);
 
@@ -883,6 +921,8 @@ static void OV5640_set_bandingfilter(struct ov5640 *sensor)
 	int prev_VTS;
 	int band_step60, max_band60, band_step50, max_band50;
 
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
+
 	/* read preview PCLK */
 	prev_sysclk = OV5640_get_sysclk(sensor);
 	/* read preview HTS */
@@ -913,6 +953,8 @@ static int OV5640_set_AE_target(struct ov5640 *sensor, int target)
 {
 	/* stable in high */
 	int fast_high, fast_low;
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
+
 	AE_low = target * 23 / 25;	/* 0.92 */
 	AE_high = target * 27 / 25;	/* 1.08 */
 
@@ -936,6 +978,8 @@ static void OV5640_turn_on_AE_AG(struct ov5640 *sensor, int enable)
 {
 	u8 ae_ag_ctrl;
 
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
+
 	ov5640_read_reg(sensor, 0x3503, &ae_ag_ctrl);
 	if (enable) {
 		/* turn on auto AE/AG */
@@ -950,6 +994,8 @@ static void OV5640_turn_on_AE_AG(struct ov5640 *sensor, int enable)
 static bool binning_on(struct ov5640 *sensor)
 {
 	u8 temp;
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
+
 	ov5640_read_reg(sensor, 0x3821, &temp);
 	temp &= 0xfe;
 	if (temp)
@@ -961,6 +1007,8 @@ static bool binning_on(struct ov5640 *sensor)
 static void ov5640_set_virtual_channel(struct ov5640 *sensor, int channel)
 {
 	u8 channel_id;
+
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
 
 	ov5640_read_reg(sensor, 0x4814, &channel_id);
 	channel_id &= ~(3 << 6);
@@ -978,6 +1026,8 @@ static int ov5640_download_firmware(struct ov5640 *sensor,
 	register u8 Val = 0;
 	u8 RegVal = 0;
 	int i, retval = 0;
+
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
 
 	for (i = 0; i < ArySize; ++i, ++pModeSetting) {
 		Delay_ms = pModeSetting->u32Delay_ms;
@@ -1022,6 +1072,8 @@ static int ov5640_change_mode_exposure_calc(struct ov5640 *sensor,
 	int light_freq, cap_bandfilt, cap_maxband;
 	long cap_gain16_shutter;
 	int retval = 0;
+
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
 
 	/* check if the input mode and frame rate is valid */
 	pModeSetting =
@@ -1147,6 +1199,8 @@ static int ov5640_change_mode_direct(struct ov5640 *sensor,
 	s32 ArySize = 0;
 	int retval = 0;
 
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
+
 	/* check if the input mode and frame rate is valid */
 	pModeSetting =
 		ov5640_mode_info_data[frame_rate][mode].init_data_ptr;
@@ -1188,6 +1242,8 @@ static int ov5640_init_mode(struct ov5640 *sensor,
 	int retval = 0;
 	u32 msec_wait4stable = 0;
 	enum ov5640_downsize_mode dn_mode, orig_dn_mode;
+
+	dev_dbg(dev, "starting %s\n", __func__);
 
 	if ((mode > ov5640_mode_MAX || mode < ov5640_mode_MIN)
 		&& (mode != ov5640_mode_INIT)) {
@@ -1260,6 +1316,7 @@ static int ov5640_s_power(struct v4l2_subdev *sd, int on)
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
 	struct ov5640 *sensor = to_ov5640(client);
 
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
 	if (on && !sensor->on) {
 		if (io_regulator)
 			if (regulator_enable(io_regulator) != 0)
@@ -1282,6 +1339,7 @@ static int ov5640_s_power(struct v4l2_subdev *sd, int on)
 	return 0;
 }
 
+#if 0
 /*!
  * ov5640_g_parm - V4L2 sensor interface handler for VIDIOC_G_PARM ioctl
  * @s: pointer to standard V4L2 sub device structure
@@ -1414,6 +1472,32 @@ static int ov5640_s_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *a)
 
 	return ret;
 }
+#endif
+
+static int ov5640_s_frame_interval(struct v4l2_subdev *sd,
+				   struct v4l2_subdev_frame_interval *f_interval)
+{
+	struct i2c_client *client = v4l2_get_subdevdata(sd);
+	struct ov5640 *sensor = to_ov5640(client);
+	int ret;
+
+	sensor->streamcap.timeperframe = f_interval->interval;
+
+	return 0;
+}
+
+static int ov5640_g_frame_interval(struct v4l2_subdev *sd,
+				   struct v4l2_subdev_frame_interval *f_interval)
+{
+	struct i2c_client *client = v4l2_get_subdevdata(sd);
+	struct ov5640 *sensor = to_ov5640(client);
+
+	memset(f_interval, 0, sizeof(*f_interval));
+	f_interval->interval = sensor->streamcap.timeperframe;
+
+	return 0;
+}
+
 
 static int ov5640_set_fmt(struct v4l2_subdev *sd,
 			struct v4l2_subdev_pad_config *cfg,
@@ -1425,6 +1509,7 @@ static int ov5640_set_fmt(struct v4l2_subdev *sd,
 	struct ov5640 *sensor = to_ov5640(client);
 	int capturemode;
 
+	dev_dbg(dev, "starting %s\n", __func__);
 	if (!fmt) {
 		mf->code	= ov5640_colour_fmts[0].code;
 		mf->colorspace	= ov5640_colour_fmts[0].colorspace;
@@ -1461,6 +1546,7 @@ static int ov5640_get_fmt(struct v4l2_subdev *sd,
 	struct ov5640 *sensor = to_ov5640(client);
 	const struct ov5640_datafmt *fmt = sensor->fmt;
 
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
 	if (format->pad)
 		return -EINVAL;
 
@@ -1527,6 +1613,8 @@ static int ov5640_enum_frameintervals(struct v4l2_subdev *sd,
 	struct device *dev = &client->dev;
 	int i, j, count = 0;
 
+	dev_dbg(dev, "starting %si index %d\n", __func__, fie->index);
+
 	if (fie->index < 0 || fie->index > ov5640_mode_MAX)
 		return -EINVAL;
 
@@ -1570,6 +1658,8 @@ static int init_device(struct ov5640 *sensor)
 	enum ov5640_frame_rate frame_rate;
 	int ret;
 
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
+
 	sensor->on = true;
 
 	/* mclk */
@@ -1602,18 +1692,34 @@ static int ov5640_s_stream(struct v4l2_subdev *sd, int enable)
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
 	struct ov5640 *sensor = to_ov5640(client);
 	struct device *dev = &sensor->i2c_client->dev;
+	enum ov5640_frame_rate frame_rate;
+	u32 tgt_fps;	/* target frames per secound */
 
-	dev_info(dev, "s_stream: %d\n", enable);
-	if (enable)
+	dev_info(dev, "s_stream %s: %d\n", sd->devnode->name, enable);
+	if (enable) {
+		/* Default camera frame rate is set in probe */
+		tgt_fps = sensor->streamcap.timeperframe.denominator /
+			sensor->streamcap.timeperframe.numerator;
+
+		if (tgt_fps == 15)
+			frame_rate = ov5640_15_fps;
+		else if (tgt_fps == 30)
+			frame_rate = ov5640_30_fps;
+		else
+			return -EINVAL; /* Only support 15fps or 30fps now. */
+
+		ret = ov5640_init_mode(sensor, frame_rate,
+				       sensor->streamcap.capturemode,
+				       ov5640_mode_INIT);
+
 		OV5640_stream_on(sensor);
+	}
 	else
 		OV5640_stream_off(sensor);
 	return 0;
 }
 
 static struct v4l2_subdev_video_ops ov5640_subdev_video_ops = {
-	.g_parm = ov5640_g_parm,
-	.s_parm = ov5640_s_parm,
 	.s_stream = ov5640_s_stream,
 };
 

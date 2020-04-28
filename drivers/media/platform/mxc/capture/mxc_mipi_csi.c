@@ -805,12 +805,17 @@ static int mipi_csis_s_rx_buffer(struct v4l2_subdev *mipi_sd, void *buf,
 	return 0;
 }
 
+#if 0
 static int mipi_csis_s_parm(struct v4l2_subdev *mipi_sd, struct v4l2_streamparm *a)
 {
 	struct csi_state *state = mipi_sd_to_csi_state(mipi_sd);
 	struct v4l2_subdev *sensor_sd = state->sensor_sd;
 
-	return v4l2_subdev_call(sensor_sd, video, s_parm, a);
+	if (a->type == V4L2_BUF_TYPE_VIDEO_CAPTURE &&
+	    a->capture->capturemode == V4L2_CAP_TIMEPERFRAME) {
+		v4l2_subdev_call(sensor_sd, video, s_frame_interval, a->parm.capture->timeperframe);
+	}
+	return 0;
 }
 
 static int mipi_csis_g_parm(struct v4l2_subdev *mipi_sd, struct v4l2_streamparm *a)
@@ -818,8 +823,14 @@ static int mipi_csis_g_parm(struct v4l2_subdev *mipi_sd, struct v4l2_streamparm 
 	struct csi_state *state = mipi_sd_to_csi_state(mipi_sd);
 	struct v4l2_subdev *sensor_sd = state->sensor_sd;
 
-	return v4l2_subdev_call(sensor_sd, video, g_parm, a);
+	if (a->type == V4L2_BUF_TYPE_VIDEO_CAPTURE) {
+		v4l2_subdev_call(sensor_sd, video, g_frame_interval, &a->parm.capture->timeperframe);
+		a->parm.capture->capturemode = V4L2_CAP_TIMEPERFRAME;
+	}
+
+	return 0;
 }
+#endif
 
 static int mipi_csis_enum_framesizes(struct v4l2_subdev *mipi_sd,
 		struct v4l2_subdev_pad_config *cfg,
@@ -861,9 +872,6 @@ static struct v4l2_subdev_core_ops mipi_csis_core_ops = {
 static struct v4l2_subdev_video_ops mipi_csis_video_ops = {
 	.s_rx_buffer = mipi_csis_s_rx_buffer,
 	.s_stream = mipi_csis_s_stream,
-
-	.s_parm = mipi_csis_s_parm,
-	.g_parm = mipi_csis_g_parm,
 };
 
 static const struct v4l2_subdev_pad_ops mipi_csis_pad_ops = {
