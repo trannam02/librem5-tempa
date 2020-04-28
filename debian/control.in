@@ -10,6 +10,7 @@ Build-Depends:
  bc,
  bison,
  cpio,
+ debhelper-compat (=12),
  flex | flex:native,
  gcc-aarch64-linux-gnu,
  kmod,
