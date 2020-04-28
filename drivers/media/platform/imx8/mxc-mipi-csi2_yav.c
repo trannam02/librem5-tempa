@@ -393,12 +393,18 @@ static int mipi_csi2_set_fmt(struct v4l2_subdev *sd,
 	return v4l2_subdev_call(sensor_sd, pad, set_fmt, NULL, fmt);
 }
 
+#if 0
 static int mipi_csis_s_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *a)
 {
 	struct mxc_mipi_csi2_dev *csi2dev = sd_to_mxc_mipi_csi2_dev(sd);
 	struct v4l2_subdev *sensor_sd = csi2dev->sensor_sd;
 
-	return v4l2_subdev_call(sensor_sd, video, s_parm, a);
+	if (a->type == V4L2_BUF_TYPE_VIDEO_CAPTURE &&
+	    a->parm.capture.capturemode == V4L2_CAP_TIMEPERFRAME) {
+		v4l2_subdev_call(sensor_sd, video, s_frame_interval,
+				 a->parm.capture.timeperframe);
+	}
+	return 0;
 }
 
 static int mipi_csis_g_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *a)
@@ -406,7 +412,28 @@ static int mipi_csis_g_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *a)
 	struct mxc_mipi_csi2_dev *csi2dev = sd_to_mxc_mipi_csi2_dev(sd);
 	struct v4l2_subdev *sensor_sd = csi2dev->sensor_sd;
 
-	return v4l2_subdev_call(sensor_sd, video, g_parm, a);
+	if (a->type == V4L2_BUF_TYPE_VIDEO_CAPTURE) {
+		v4l2_subdev_call(sensor_sd, video, g_frame_interval,
+				 &a->parm.capture.timeperframe);
+		a->parm.capture.capturemode = V4L2_CAP_TIMEPERFRAME;
+	}
+
+	return 0;
+}
+#endif
+
+static int mipi_csis_s_frame_interval(struct v4l2_subdev *sd,
+			       struct v4l2_subdev_frame_interval *interval)
+{
+	return v4l2_subdev_call(sd, video, s_frame_interval,
+				 interval);
+}
+
+static int mipi_csis_g_frame_interval(struct v4l2_subdev *sd,
+			       struct v4l2_subdev_frame_interval *interval)
+{
+	return v4l2_subdev_call(sd, video, g_frame_interval,
+				 interval);
 }
 
 static const struct v4l2_subdev_internal_ops mipi_csi2_sd_internal_ops = {
@@ -426,10 +453,9 @@ static struct v4l2_subdev_core_ops mipi_csi2_core_ops = {
 };
 
 static struct v4l2_subdev_video_ops mipi_csi2_video_ops = {
+	.g_frame_interval = mipi_csis_g_frame_interval,
+	.s_frame_interval = mipi_csis_s_frame_interval,
 	.s_stream = mipi_csi2_s_stream,
-
-	.s_parm = mipi_csis_s_parm,
-	.g_parm = mipi_csis_g_parm,
 };
 
 static struct v4l2_subdev_ops mipi_csi2_subdev_ops = {
