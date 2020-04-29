@@ -783,8 +783,8 @@
 		vdd-supply = <&reg_vdd_sen>;
 		vddio-supply = <&reg_vdd_1v8>;
 		mount-matrix =  "1",  "0",  "0",  /* 0 */
-                                "0", "-1",  "0",  /* 1 */
-                                "0",  "0",  "1";  /* 2 */
+				"0", "-1",  "0",  /* 1 */
+				"0",  "0",  "1";  /* 2 */
 	};
 };
 
@@ -1316,9 +1316,9 @@
 		fsl,pins = <
 			MX8MQ_IOMUXC_ENET_RD3_GPIO1_IO29	0x83 /* DSI_RST */
 			MX8MQ_IOMUXC_ENET_RD2_GPIO1_IO28	0x83 /* DSI_TE */
-		/* fake tp */
-		MX8MQ_IOMUXC_ENET_RX_CTL_GPIO1_IO24	0x83 /* TP_RST */
-		MX8MQ_IOMUXC_ENET_RD1_GPIO1_IO27	0x83 /* TP_INT */
+			/* fake tp */
+			MX8MQ_IOMUXC_ENET_RX_CTL_GPIO1_IO24	0x83 /* TP_RST */
+			MX8MQ_IOMUXC_ENET_RD1_GPIO1_IO27	0x83 /* TP_INT */
 		>;
 	};
 
