@@ -167,13 +167,6 @@
 			default-state = "on";
 		};
 
-#ifdef LIBREM5_ASPEN
-		tps65982_reset {
-			label = "tps65982_reset";
-			gpios = <&gpio4 28 GPIO_ACTIVE_HIGH>;
-			default-state = "off";
-		};
-#endif
 #ifdef GPIO_CONTROL
 		gnss_nreset {
 			label = "gnss_nreset";
