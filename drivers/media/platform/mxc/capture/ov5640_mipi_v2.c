@@ -656,8 +656,6 @@ static s32 ov5640_write_reg(struct ov5640 *sensor, u16 reg, u8 val)
 	struct device *dev = &sensor->i2c_client->dev;
 	u8 au8Buf[3] = {0};
 
-	dev_err(&sensor->i2c_client->dev, "starting %s\n", __func__);
-
 	au8Buf[0] = reg >> 8;
 	au8Buf[1] = reg & 0xff;
 	au8Buf[2] = val;
@@ -675,8 +673,6 @@ static s32 ov5640_read_reg(struct ov5640 *sensor, u16 reg, u8 *val)
 	struct device *dev = &sensor->i2c_client->dev;
 	u8 au8RegBuf[2] = {0};
 	u8 u8RdVal = 0;
-
-	dev_err(&sensor->i2c_client->dev, "starting %s\n", __func__);
 
 	au8RegBuf[0] = reg >> 8;
 	au8RegBuf[1] = reg & 0xff;
@@ -1479,7 +1475,51 @@ static int ov5640_s_frame_interval(struct v4l2_subdev *sd,
 {
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
 	struct ov5640 *sensor = to_ov5640(client);
-	int ret;
+	struct device *dev = &sensor->i2c_client->dev;
+	struct v4l2_fract *timeperframe = &f_interval->interval;
+	u32 tgt_fps;	/* target frames per secound */
+	enum ov5640_frame_rate frame_rate;
+	enum ov5640_mode orig_mode;
+	int ret = 0;
+
+	dev_err(&sensor->i2c_client->dev, "starting %s\n", __func__);
+
+	/* Check that the new frame rate is allowed. */
+	if ((timeperframe->numerator == 0) ||
+	    (timeperframe->denominator == 0)) {
+		timeperframe->denominator = DEFAULT_FPS;
+		timeperframe->numerator = 1;
+	}
+
+	tgt_fps = timeperframe->denominator /
+		  timeperframe->numerator;
+
+	if (tgt_fps > MAX_FPS) {
+		timeperframe->denominator = MAX_FPS;
+		timeperframe->numerator = 1;
+	} else if (tgt_fps < MIN_FPS) {
+		timeperframe->denominator = MIN_FPS;
+		timeperframe->numerator = 1;
+	}
+
+	/* Actual frame rate we use */
+	tgt_fps = timeperframe->denominator /
+		  timeperframe->numerator;
+
+	if (tgt_fps == 15)
+		frame_rate = ov5640_15_fps;
+	else if (tgt_fps == 30)
+		frame_rate = ov5640_30_fps;
+	else {
+		dev_warn(dev,
+			"The camera frame rate is not supported!\n");
+		return -EINVAL;
+	}
+
+	ret = ov5640_init_mode(sensor, frame_rate,
+			sensor->streamcap.capturemode, ov5640_mode_INIT);
+	if (ret < 0)
+		return ret;
 
 	sensor->streamcap.timeperframe = f_interval->interval;
 
@@ -1492,6 +1532,7 @@ static int ov5640_g_frame_interval(struct v4l2_subdev *sd,
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
 	struct ov5640 *sensor = to_ov5640(client);
 
+	dev_err(&sensor->i2c_client->dev, "starting %s\n", __func__);
 	memset(f_interval, 0, sizeof(*f_interval));
 	f_interval->interval = sensor->streamcap.timeperframe;
 
@@ -1528,6 +1569,8 @@ static int ov5640_set_fmt(struct v4l2_subdev *sd,
 		sensor->streamcap.capturemode = capturemode;
 		sensor->pix.width = mf->width;
 		sensor->pix.height = mf->height;
+		dev_err(&client->dev, "Set format w=%d h=%d mode=%d\n",
+			mf->width, mf->height, capturemode);
 		return 0;
 	}
 
@@ -1620,7 +1663,7 @@ static int ov5640_enum_frameintervals(struct v4l2_subdev *sd,
 
 	if (fie->width == 0 || fie->height == 0 ||
 	    fie->code == 0) {
-		dev_warn(dev, "Please assign pixel format, width and height\n");
+		dev_err(dev, "Please assign pixel format, width and height\n");
 		return -EINVAL;
 	}
 
@@ -1637,11 +1680,16 @@ static int ov5640_enum_frameintervals(struct v4l2_subdev *sd,
 			if (fie->index == (count - 1)) {
 				fie->interval.denominator =
 						ov5640_framerates[i];
+				dev_err(dev, "%s matched frame interval %d/%d\n",
+					__func__,
+					fie->interval.numerator,
+					fie->interval.denominator);
 				return 0;
 			}
 		}
 	}
 
+	dev_err(dev, "%s Failed to match frame interval\n", __func__);
 	return -EINVAL;
 }
 
@@ -1694,6 +1742,7 @@ static int ov5640_s_stream(struct v4l2_subdev *sd, int enable)
 	struct device *dev = &sensor->i2c_client->dev;
 	enum ov5640_frame_rate frame_rate;
 	u32 tgt_fps;	/* target frames per secound */
+	int ret = 0;
 
 	dev_info(dev, "s_stream %s: %d\n", sd->devnode->name, enable);
 	if (enable) {
@@ -1716,11 +1765,13 @@ static int ov5640_s_stream(struct v4l2_subdev *sd, int enable)
 	}
 	else
 		OV5640_stream_off(sensor);
-	return 0;
+	return ret;
 }
 
 static struct v4l2_subdev_video_ops ov5640_subdev_video_ops = {
 	.s_stream = ov5640_s_stream,
+	.s_frame_interval = ov5640_s_frame_interval,
+	.g_frame_interval = ov5640_g_frame_interval,
 };
 
 static const struct v4l2_subdev_pad_ops ov5640_subdev_pad_ops = {
