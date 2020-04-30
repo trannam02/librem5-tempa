@@ -1606,14 +1606,26 @@ static int mx6s_vidioc_g_parm(struct file *file, void *priv,
 	struct v4l2_subdev *sd = csi_dev->sd;
 	struct v4l2_fract *timeperframe = &a->parm.capture.timeperframe;
 	struct v4l2_subdev_frame_interval frame_interval;
+        struct v4l2_captureparm *cparm = &a->parm.capture;
+	int ret = 0;
 
 	dev_dbg(csi_dev->dev, "Starting %s type=%d\n", __func__, a->type);
 
 	if (a->type == V4L2_BUF_TYPE_VIDEO_CAPTURE) {
-		v4l2_subdev_call(sd, video, g_frame_interval, &frame_interval);
-		memcpy(timeperframe, &frame_interval.interval,
-		       sizeof(struct v4l2_fract));
-		a->parm.capture.capturemode = V4L2_CAP_TIMEPERFRAME;
+		memset(a, 0, sizeof(*a));
+		a->type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+		frame_interval.pad = 0;
+		ret = v4l2_subdev_call(sd, video, g_frame_interval,
+				       &frame_interval);
+		if (!ret) {
+			cparm->timeperframe = frame_interval.interval;
+			cparm->capturemode = V4L2_CAP_TIMEPERFRAME;
+			cparm->capability = V4L2_CAP_TIMEPERFRAME;
+		} else {
+			dev_err(csi_dev->dev, "%s: get frame interval failed %d\n", 
+				__func__, ret);
+			return ret;
+		}
 	}
 
 	return 0;
@@ -1626,14 +1638,22 @@ static int mx6s_vidioc_s_parm(struct file *file, void *priv,
 	struct v4l2_subdev *sd = csi_dev->sd;
 	struct v4l2_fract *timeperframe = &a->parm.capture.timeperframe;
 	struct v4l2_subdev_frame_interval frame_interval;
+	int ret;
 
-	dev_err(csi_dev->dev, "Starting %s\n", __func__);
+	dev_err(csi_dev->dev, "Starting %s type=%d capturemode=%d\n", __func__,
+		a->type,
+		a->parm.capture.capturemode);
 
 	if (a->type == V4L2_BUF_TYPE_VIDEO_CAPTURE &&
 	    a->parm.capture.capturemode == V4L2_CAP_TIMEPERFRAME) {
 		memcpy(&frame_interval.interval, timeperframe,
 		       sizeof(struct v4l2_fract));
-		v4l2_subdev_call(sd, video, s_frame_interval, &frame_interval);
+		ret = v4l2_subdev_call(sd, video, s_frame_interval, &frame_interval);
+		if (ret) {
+			dev_err(csi_dev->dev, "%s: set frame interval failed %d\n", 
+				__func__, ret);
+			return ret;
+		}
 	}
 	return 0;
 }
