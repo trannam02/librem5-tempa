@@ -425,14 +425,20 @@ static int mipi_csis_g_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *a)
 static int mipi_csis_s_frame_interval(struct v4l2_subdev *sd,
 			       struct v4l2_subdev_frame_interval *interval)
 {
-	return v4l2_subdev_call(sd, video, s_frame_interval,
+	struct mxc_mipi_csi2_dev *csi2dev = sd_to_mxc_mipi_csi2_dev(sd);
+	struct v4l2_subdev *sensor_sd = csi2dev->sensor_sd;
+
+	return v4l2_subdev_call(sensor_sd, video, s_frame_interval,
 				 interval);
 }
 
 static int mipi_csis_g_frame_interval(struct v4l2_subdev *sd,
 			       struct v4l2_subdev_frame_interval *interval)
 {
-	return v4l2_subdev_call(sd, video, g_frame_interval,
+	struct mxc_mipi_csi2_dev *csi2dev = sd_to_mxc_mipi_csi2_dev(sd);
+	struct v4l2_subdev *sensor_sd = csi2dev->sensor_sd;
+
+	return v4l2_subdev_call(sensor_sd, video, g_frame_interval,
 				 interval);
 }
 
