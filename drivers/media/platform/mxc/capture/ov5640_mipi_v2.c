@@ -1474,13 +1474,9 @@ static int ov5640_s_frame_interval(struct v4l2_subdev *sd,
 				   struct v4l2_subdev_frame_interval *f_interval)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
-	struct ov5640 *sensor = to_ov5640(client);
-	struct device *dev = &sensor->i2c_client->dev;
 	struct v4l2_fract *timeperframe = &f_interval->interval;
+	struct ov5640 *sensor = to_ov5640(client);
 	u32 tgt_fps;	/* target frames per secound */
-	enum ov5640_frame_rate frame_rate;
-	enum ov5640_mode orig_mode;
-	int ret = 0;
 
 	dev_err(&sensor->i2c_client->dev, "starting %s\n", __func__);
 
@@ -1502,25 +1498,8 @@ static int ov5640_s_frame_interval(struct v4l2_subdev *sd,
 		timeperframe->numerator = 1;
 	}
 
-	/* Actual frame rate we use */
-	tgt_fps = timeperframe->denominator /
-		  timeperframe->numerator;
-
-	if (tgt_fps == 15)
-		frame_rate = ov5640_15_fps;
-	else if (tgt_fps == 30)
-		frame_rate = ov5640_30_fps;
-	else {
-		dev_warn(dev,
-			"The camera frame rate is not supported!\n");
-		return -EINVAL;
-	}
-
-	ret = ov5640_init_mode(sensor, frame_rate,
-			sensor->streamcap.capturemode, ov5640_mode_INIT);
-	if (ret < 0)
-		return ret;
-
+	dev_err(&sensor->i2c_client->dev, "timepreframe %d/%d\n",
+		timeperframe->numerator, timeperframe->denominator);
 	sensor->streamcap.timeperframe = f_interval->interval;
 
 	return 0;
@@ -1548,6 +1527,11 @@ static int ov5640_set_fmt(struct v4l2_subdev *sd,
 	const struct ov5640_datafmt *fmt = ov5640_find_datafmt(mf->code);
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
 	struct ov5640 *sensor = to_ov5640(client);
+	struct v4l2_fract *timeperframe = &sensor->streamcap.timeperframe;
+	u32 tgt_fps;	/* target frames per secound */
+	enum ov5640_frame_rate frame_rate;
+	struct device *dev = &sensor->i2c_client->dev;
+	int ret = 0;
 	int capturemode;
 
 	dev_dbg(dev, "starting %s\n", __func__);
@@ -1566,6 +1550,25 @@ static int ov5640_set_fmt(struct v4l2_subdev *sd,
 
 	capturemode = get_capturemode(mf->width, mf->height);
 	if (capturemode >= 0) {
+		/* Actual frame rate we use */
+		tgt_fps = timeperframe->denominator /
+			  timeperframe->numerator;
+
+		if (tgt_fps == 15)
+			frame_rate = ov5640_15_fps;
+		else if (tgt_fps == 30)
+			frame_rate = ov5640_30_fps;
+		else {
+			dev_warn(dev,
+				"The camera frame rate is not supported!\n");
+			return -EINVAL;
+		}
+
+		ret = ov5640_init_mode(sensor, frame_rate,
+				capturemode, sensor->streamcap.capturemode);
+		if (ret < 0)
+			return ret;
+
 		sensor->streamcap.capturemode = capturemode;
 		sensor->pix.width = mf->width;
 		sensor->pix.height = mf->height;
@@ -1744,23 +1747,8 @@ static int ov5640_s_stream(struct v4l2_subdev *sd, int enable)
 	u32 tgt_fps;	/* target frames per secound */
 	int ret = 0;
 
-	dev_info(dev, "s_stream %s: %d\n", sd->devnode->name, enable);
+	dev_err(dev, "s_stream %s: %d\n", sd->devnode->name, enable);
 	if (enable) {
-		/* Default camera frame rate is set in probe */
-		tgt_fps = sensor->streamcap.timeperframe.denominator /
-			sensor->streamcap.timeperframe.numerator;
-
-		if (tgt_fps == 15)
-			frame_rate = ov5640_15_fps;
-		else if (tgt_fps == 30)
-			frame_rate = ov5640_30_fps;
-		else
-			return -EINVAL; /* Only support 15fps or 30fps now. */
-
-		ret = ov5640_init_mode(sensor, frame_rate,
-				       sensor->streamcap.capturemode,
-				       ov5640_mode_INIT);
-
 		OV5640_stream_on(sensor);
 	}
 	else
