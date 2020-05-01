@@ -59,21 +59,21 @@
 			linux,code = <KEY_WWAN>;
 		};
 
-		wwan_wake {
+		wwan-wake {
 			label = "WWAN_WAKE";
 			gpios = <&gpio3 15 GPIO_ACTIVE_LOW>;
 			wakeup-source;
 			linux,code = <KEY_PHONE>;
 		};
 
-		vol_up {
+		vol-up {
 			label = "VOL_UP";
 			gpios = <&gpio1 16 GPIO_ACTIVE_LOW>;
 			wakeup-source;
 			linux,code = <KEY_VOLUMEUP>;
 		};
 
-		vol_down {
+		vol-down {
 			label = "VOL_DOWN";
 			gpios = <&gpio1 17 GPIO_ACTIVE_LOW>;
 			wakeup-source;
@@ -130,101 +130,101 @@
 #endif
 			;
 
-		camera_en {
+		camera-en {
 			label = "camera_en";
 			gpios = <&gpio1 0 GPIO_ACTIVE_HIGH>;
 			default-state = "off";
 		};
 
-		chg_en {
+		chg-en {
 			label = "chg_en";
 			gpios = <&gpio3 2 GPIO_ACTIVE_HIGH>;
 			default-state = "off";
 		};
 
-		chg_otg_en {
+		chg-otg-en {
 			label = "chg_otg_en";
 			gpios = <&gpio3 4 GPIO_ACTIVE_HIGH>;
 			default-state = "off";
 		};
 
-		flash_strobe {
+		flash-strobe {
 			label = "flash_strobe";
 			gpios = <&gpio1 21 GPIO_ACTIVE_HIGH>;
 			default-state = "off";
 			linux,default-trigger = "flash";
 		};
 
-		hub_nreset {
+		hub-nreset {
 			label = "hub_nreset";
 			gpios = <&gpio1 12 GPIO_ACTIVE_HIGH>;
 			default-state = "on";
 		};
 
-		sd_en {
+		sd-en {
 			label = "sd_en";
 			gpios = <&gpio1 3 GPIO_ACTIVE_HIGH>;
 			default-state = "on";
 		};
 
 #ifdef GPIO_CONTROL
-		gnss_nreset {
+		gnss-nreset {
 			label = "gnss_nreset";
 			gpios = <&gpio1 8 GPIO_ACTIVE_HIGH>;
 			default-state = "on";
 		};
 
-		smc_en {
+		smc-en {
 			label = "smc_en";
 			gpios = <&gpio1 6 GPIO_ACTIVE_HIGH>;
 			default-state = "off";
 		};
 
 #ifndef USB_REGULATOR
-		hub_en {
+		hub-en {
 			label = "hub_en";
 			gpios = <&gpio1 14 GPIO_ACTIVE_HIGH>;
 			default-state = "on";
 		};
 #endif
 
-		flash_en {
+		flash-en {
 			label = "flash_en";
 			gpios = <&gpio1 23 GPIO_ACTIVE_HIGH>;
 			default-state = "off";
 		};
 
-		wwan_en {
+		wwan-en {
 			label = "wwan_en";
 			gpios = <&gpio3 18 GPIO_ACTIVE_HIGH>;
 			default-state = "on";
 		};
 
-		wifi_en {
+		wifi-en {
 			label = "wifi_en";
 			gpios = <&gpio3 10 GPIO_ACTIVE_HIGH>;
 			default-state = "on";
 		};
 
-		bt_reg_on {
+		bt-reg-on {
 			label = "bt_reg_on";
 			gpios = <&gpio4 29 GPIO_ACTIVE_HIGH>;
 			default-state = "on";
 		};
 
-		wwan_nreset {
+		wwan-nreset {
 			label = "wwan_nreset";
 			gpios = <&gpio3 1 GPIO_ACTIVE_HIGH>;
 			default-state = "on";
 		};
 
-		wwan_disable {
+		wwan-disable {
 			label = "wwan_disable";
 			gpios = <&gpio3 16 GPIO_ACTIVE_HIGH>;
 			default-state = "off";
 		};
 
-		wwan_dis2 {
+		wwan-dis2 {
 			label = "wwan_dis2";
 			gpios = <&gpio3 13 GPIO_ACTIVE_HIGH>;
 			default-state = "off";
@@ -397,7 +397,7 @@
 		enable-active-high;
 	};
 
-	rfkill_wifi_bt {
+	rfkill-wifi-bt {
 		compatible = "rfkill-gpio";
 		pinctrl-names = "default";
 		pinctrl-0 = <&pinctrl_bt>;
@@ -407,7 +407,7 @@
 		gpio-names = "shutdown";
 	};
 
-	rfkill_wwan {
+	rfkill-wwan {
 		compatible = "rfkill-gpio";
 		pinctrl-names = "default";
 		pinctrl-0 = <&pinctrl_wwan>, <&pinctrl_wwan_pwr>;
@@ -515,7 +515,7 @@
 	pinctrl-names = "default";
 	pinctrl-0 = <&pinctrl_pmic_5v>;
 
-	pmic_5v {
+	pmic-5v {
 		gpio-hog;
 		gpio = <&gpio1 1 GPIO_ACTIVE_HIGH>;
 		input;
@@ -675,7 +675,7 @@
 		};
 	};
 
-	typec_pd: usb_pd@3f {
+	typec_pd: usb-pd@3f {
 		compatible = "ti,tps6598x";
 		reg = <0x3f>;
 		pinctrl-names = "default";
@@ -871,7 +871,7 @@
 		status = "disabled";
 	};
 
-	bat: fuel_gauge@36 {
+	bat: fuel-gauge@36 {
 		compatible = "maxim,max17055";
 		interrupt-parent = <&gpio3>;
 		interrupts = <20 IRQ_TYPE_LEVEL_LOW>;
