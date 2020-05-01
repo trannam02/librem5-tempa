@@ -45,6 +45,27 @@
 			linux,code = <KEY_CAMERA>;
 		};
 
+		hp-det {
+			label = "HP_DET";
+			gpios = <&gpio3 9 GPIO_ACTIVE_HIGH>;
+			wakeup-source;
+			linux,code = <KEY_HP>;
+		};
+
+		vol-up {
+			label = "VOL_UP";
+			gpios = <&gpio1 16 GPIO_ACTIVE_LOW>;
+			wakeup-source;
+			linux,code = <KEY_VOLUMEUP>;
+		};
+
+		vol-down {
+			label = "VOL_DOWN";
+			gpios = <&gpio1 17 GPIO_ACTIVE_LOW>;
+			wakeup-source;
+			linux,code = <KEY_VOLUMEDOWN>;
+		};
+
 		wlan {
 			label = "WLAN";
 			gpios = <&gpio4 10 GPIO_ACTIVE_LOW>;
@@ -65,37 +86,10 @@
 			wakeup-source;
 			linux,code = <KEY_PHONE>;
 		};
-
-		vol-up {
-			label = "VOL_UP";
-			gpios = <&gpio1 16 GPIO_ACTIVE_LOW>;
-			wakeup-source;
-			linux,code = <KEY_VOLUMEUP>;
-		};
-
-		vol-down {
-			label = "VOL_DOWN";
-			gpios = <&gpio1 17 GPIO_ACTIVE_LOW>;
-			wakeup-source;
-			linux,code = <KEY_VOLUMEDOWN>;
-		};
-
-		hp-det {
-			label = "HP_DET";
-			gpios = <&gpio3 9 GPIO_ACTIVE_HIGH>;
-			wakeup-source;
-			linux,code = <KEY_HP>;
-		};
 	};
 
 	pwmleds {
 		compatible = "pwm-leds";
-
-		blue {
-			label = "phone:blue:front";
-			max-brightness = <248>;
-			pwms = <&pwm2 0 50000>;
-		};
 
 		red {
 			label = "phone:red:front";
@@ -108,6 +102,12 @@
 			max-brightness = <248>;
 			pwms = <&pwm4 0 50000>;
 		};
+
+		blue {
+			label = "phone:blue:front";
+			max-brightness = <248>;
+			pwms = <&pwm2 0 50000>;
+		};
 	};
 
 	leds {
@@ -116,7 +116,7 @@
 		pinctrl-0 = <&pinctrl_flash>, <&pinctrl_hub_nreset>,
 			<&pinctrl_sd_pwr>, <&pinctrl_charger>
 #ifndef USB_REGULATOR
-				, <&pinctrl_hub_pwr>
+			, <&pinctrl_hub_pwr>
 #endif
 
 #ifdef GPIO_CONTROL
@@ -168,6 +168,18 @@
 		};
 
 #ifdef GPIO_CONTROL
+		bt-reg-on {
+			label = "bt_reg_on";
+			gpios = <&gpio4 29 GPIO_ACTIVE_HIGH>;
+			default-state = "on";
+		};
+
+		flash-en {
+			label = "flash_en";
+			gpios = <&gpio1 23 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+
 		gnss-nreset {
 			label = "gnss_nreset";
 			gpios = <&gpio1 8 GPIO_ACTIVE_HIGH>;
@@ -188,12 +200,6 @@
 		};
 #endif
 
-		flash-en {
-			label = "flash_en";
-			gpios = <&gpio1 23 GPIO_ACTIVE_HIGH>;
-			default-state = "off";
-		};
-
 		wwan-en {
 			label = "wwan_en";
 			gpios = <&gpio3 18 GPIO_ACTIVE_HIGH>;
@@ -203,12 +209,6 @@
 		wifi-en {
 			label = "wifi_en";
 			gpios = <&gpio3 10 GPIO_ACTIVE_HIGH>;
-			default-state = "on";
-		};
-
-		bt-reg-on {
-			label = "bt_reg_on";
-			gpios = <&gpio4 29 GPIO_ACTIVE_HIGH>;
 			default-state = "on";
 		};
 
@@ -528,6 +528,38 @@
 	pinctrl-0 = <&pinctrl_i2c1>;
 	status = "okay";
 
+	typec_pd: usb-pd@3f {
+		compatible = "ti,tps6598x";
+		reg = <0x3f>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&pinctrl_typec>, <&pinctrl_tcpc>;
+		interrupt-parent = <&gpio1>;
+		interrupts = <10 IRQ_TYPE_LEVEL_LOW>;
+
+		connector {
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@0 {
+					reg = <0>;
+
+					usb_con_hs: endpoint {
+						remote-endpoint = <&typec_hs>;
+					};
+				};
+
+				port@1 {
+					reg = <1>;
+
+					usb_con_ss: endpoint {
+						remote-endpoint = <&typec_ss>;
+					};
+				};
+			};
+		};
+	};
+
 	pmic: pmic@4b {
 		compatible = "rohm,bd71837";
 		reg = <0x4b>;
@@ -675,38 +707,6 @@
 		};
 	};
 
-	typec_pd: usb-pd@3f {
-		compatible = "ti,tps6598x";
-		reg = <0x3f>;
-		pinctrl-names = "default";
-		pinctrl-0 = <&pinctrl_typec>, <&pinctrl_tcpc>;
-		interrupt-parent = <&gpio1>;
-		interrupts = <10 IRQ_TYPE_LEVEL_LOW>;
-
-		connector {
-			ports {
-				#address-cells = <1>;
-				#size-cells = <0>;
-
-				port@0 {
-					reg = <0>;
-
-					usb_con_hs: endpoint {
-						remote-endpoint = <&typec_hs>;
-					};
-				};
-
-				port@1 {
-					reg = <1>;
-
-					usb_con_ss: endpoint {
-						remote-endpoint = <&typec_ss>;
-					};
-				};
-			};
-		};
-	};
-
 	rtc@68 {
 		compatible = "microcrystal,rv4162";
 		reg = <0x68>;
@@ -794,21 +794,6 @@
 	pinctrl-0 = <&pinctrl_i2c3>;
 	status = "okay";
 
-	camera1@20 { /* just a placeholder for now */
-		reg = <0x20>;
-		status = "disabled";
-	};
-
-	touchscreen@38 {
-		compatible = "edt,edt-ft5506";
-		reg = <0x38>;
-		interrupt-parent = <&gpio1>;
-		interrupts = <27 IRQ_TYPE_EDGE_FALLING>;
-		irq-gpios = <&gpio1 27 GPIO_ACTIVE_HIGH>;
-		touchscreen-size-x = <720>;
-		touchscreen-size-y = <1440>;
-	};
-
 	codec: wm8962@1a {
 		compatible = "wlf,wm8962";
 		reg = <0x1a>; // 0x4a is the test address
@@ -837,6 +822,11 @@
 		status = "okay";
 	};
 
+	camera1@20 { /* just a placeholder for now */
+		reg = <0x20>;
+		status = "disabled";
+	};
+
 	backlight@36 {
 		compatible = "ti,lm36922";
 		pinctrl-names = "default";
@@ -858,6 +848,15 @@
 		};
 	};
 
+	touchscreen@38 {
+		compatible = "edt,edt-ft5506";
+		reg = <0x38>;
+		interrupt-parent = <&gpio1>;
+		interrupts = <27 IRQ_TYPE_EDGE_FALLING>;
+		irq-gpios = <&gpio1 27 GPIO_ACTIVE_HIGH>;
+		touchscreen-size-x = <720>;
+		touchscreen-size-y = <1440>;
+	};
 };
 
 &i2c4 {
