@@ -11,6 +11,9 @@
  *
  * @ingroup CSI
  */
+
+#define DEBUG
+
 #include <asm/dma.h>
 #include <linux/clk.h>
 #include <linux/dma-mapping.h>
@@ -1406,6 +1409,7 @@ static int mx6s_vidioc_enum_fmt_vid_cap(struct file *file, void  *priv,
 		return -EINVAL;
 	}
 
+	dev_dbg(csi_dev->dev, "found fmt %s %x\n", fmt->name, fmt->pixelformat);
 	strlcpy(f->description, fmt->name, sizeof(f->description));
 	f->pixelformat = fmt->pixelformat;
 
@@ -1423,6 +1427,8 @@ static int mx6s_vidioc_try_fmt_vid_cap(struct file *file, void *priv,
 	};
 	struct mx6s_fmt *fmt;
 	int ret;
+
+	dev_err(csi_dev->dev, "Starting %s.", __func__);
 
 	fmt = format_by_fourcc(f->fmt.pix.pixelformat);
 	if (!fmt) {
@@ -1610,22 +1616,23 @@ static int mx6s_vidioc_g_parm(struct file *file, void *priv,
 	int ret = 0;
 
 	dev_dbg(csi_dev->dev, "Starting %s type=%d\n", __func__, a->type);
+	if (a->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
+		return -EINVAL;
 
-	if (a->type == V4L2_BUF_TYPE_VIDEO_CAPTURE) {
-		memset(a, 0, sizeof(*a));
-		a->type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
-		frame_interval.pad = 0;
-		ret = v4l2_subdev_call(sd, video, g_frame_interval,
-				       &frame_interval);
-		if (!ret) {
-			cparm->timeperframe = frame_interval.interval;
-			cparm->capturemode = V4L2_CAP_TIMEPERFRAME;
-			cparm->capability = V4L2_CAP_TIMEPERFRAME;
-		} else {
-			dev_err(csi_dev->dev, "%s: get frame interval failed %d\n", 
-				__func__, ret);
-			return ret;
-		}
+	memset(a, 0, sizeof(*a));
+	a->type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+	frame_interval.pad = 0;
+	ret = v4l2_subdev_call(sd, video, g_frame_interval,
+			       &frame_interval);
+	if (!ret) {
+		cparm->timeperframe = frame_interval.interval;
+		cparm->capturemode = V4L2_MODE_HIGHQUALITY;
+		cparm->capability = V4L2_CAP_TIMEPERFRAME |
+			V4L2_MODE_HIGHQUALITY;
+	} else {
+		dev_err(csi_dev->dev, "%s: get frame interval failed %d\n",
+			__func__, ret);
+		return ret;
 	}
 
 	return 0;
@@ -1640,21 +1647,22 @@ static int mx6s_vidioc_s_parm(struct file *file, void *priv,
 	struct v4l2_subdev_frame_interval frame_interval;
 	int ret;
 
+	if (a->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
+		return -EINVAL;
+
 	dev_err(csi_dev->dev, "Starting %s type=%d capturemode=%d\n", __func__,
 		a->type,
 		a->parm.capture.capturemode);
 
-	if (a->type == V4L2_BUF_TYPE_VIDEO_CAPTURE &&
-	    a->parm.capture.capturemode == V4L2_CAP_TIMEPERFRAME) {
-		memcpy(&frame_interval.interval, timeperframe,
-		       sizeof(struct v4l2_fract));
-		ret = v4l2_subdev_call(sd, video, s_frame_interval, &frame_interval);
-		if (ret) {
-			dev_err(csi_dev->dev, "%s: set frame interval failed %d\n", 
-				__func__, ret);
-			return ret;
-		}
+	memcpy(&frame_interval.interval, timeperframe,
+	       sizeof(struct v4l2_fract));
+	ret = v4l2_subdev_call(sd, video, s_frame_interval, &frame_interval);
+	if (ret) {
+		dev_err(csi_dev->dev, "%s: set frame interval failed %d\n", 
+			__func__, ret);
+		return ret;
 	}
+
 	return 0;
 }
 
