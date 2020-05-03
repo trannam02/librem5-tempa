@@ -1609,8 +1609,9 @@ static int ov5640_set_fmt(struct v4l2_subdev *sd,
 		sensor->streamcap.capturemode = capturemode;
 		sensor->pix.width = mf->width;
 		sensor->pix.height = mf->height;
-		dev_err(&client->dev, "Set format w=%d h=%d mode=%d\n",
-			mf->width, mf->height, capturemode);
+		dev_err(&client->dev, "Set format w=%d h=%d mode=%d code=0x%x colorspace=0x%x\n",
+			mf->width, mf->height, capturemode,
+			fmt->code, fmt->colorspace);
 		return 0;
 	}
 
@@ -1639,6 +1640,10 @@ static int ov5640_get_fmt(struct v4l2_subdev *sd,
 
 	mf->width	= sensor->pix.width;
 	mf->height	= sensor->pix.height;
+
+	dev_err(&client->dev, "Get format w=%d h=%d code=0x%x colorspace=0x%x\n",
+			mf->width, mf->height,
+			mf->code, mf->colorspace);
 
 	return 0;
 }
@@ -1780,11 +1785,9 @@ static int ov5640_s_stream(struct v4l2_subdev *sd, int enable)
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
 	struct ov5640 *sensor = to_ov5640(client);
 	struct device *dev = &sensor->i2c_client->dev;
-	enum ov5640_frame_rate frame_rate;
-	u32 tgt_fps;	/* target frames per secound */
 	int ret = 0;
 
-	dev_err(dev, "s_stream %s: %d\n", sd->devnode->name, enable);
+	dev_err(dev, "s_stream %s: %d\n", sd->name, enable);
 	if (enable) {
 		OV5640_stream_on(sensor);
 		ret = pm_runtime_get_sync(&client->dev);

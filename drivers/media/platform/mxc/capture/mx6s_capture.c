@@ -369,8 +369,11 @@ struct mx6s_fmt *format_by_fourcc(int fourcc)
 	int i;
 
 	for (i = 0; i < NUM_FORMATS; i++) {
-		if (formats[i].pixelformat == fourcc)
+		if (formats[i].pixelformat == fourcc) {
+			pr_err("%s : found format:'%4.4s'\n", __func__,
+			       (char *)&fourcc);
 			return formats + i;
+		}
 	}
 
 	pr_err("unknown pixelformat:'%4.4s'\n", (char *)&fourcc);
@@ -483,6 +486,8 @@ static void csi_init_interface(struct mx6s_csi_dev *csi_dev)
 static void csi_enable_int(struct mx6s_csi_dev *csi_dev, int arg)
 {
 	unsigned long cr1 = __raw_readl(csi_dev->regbase + CSI_CSICR1);
+
+	dev_err(csi_dev->dev, "%s : starting\n", __func__);
 
 	cr1 |= BIT_SOF_INTEN;
 	cr1 |= BIT_RFF_OR_INT;
@@ -747,14 +752,20 @@ static int mx6s_csi_enable(struct mx6s_csi_dev *csi_dev)
 	unsigned long val;
 	int timeout, timeout2;
 
+	pr_err("%s : starting.\n", __func__);
+
 	csi_dev->skipframe = 0;
 	csisw_reset(csi_dev);
 
-	if (pix->field == V4L2_FIELD_INTERLACED)
+	if (pix->field == V4L2_FIELD_INTERLACED) {
+		pr_err("configuring interlaced.\n");
+
 		csi_tvdec_enable(csi_dev, true);
+	}
 
 	/* For mipi csi input only */
 	if (csi_dev->csi_mipi_mode == true) {
+		pr_err("configuring csi_mipi mode.\n");
 		csi_dmareq_rff_enable(csi_dev);
 		csi_enable_int(csi_dev, 1);
 		csi_enable(csi_dev, 1);
@@ -828,6 +839,7 @@ static int mx6s_configure_csi(struct mx6s_csi_dev *csi_dev)
 	u32 cr1, cr18;
 	u32 width;
 
+	pr_err("%s : starting.\n", __func__);
 	if (pix->field == V4L2_FIELD_INTERLACED) {
 		csi_deinterlace_enable(csi_dev, true);
 		csi_buf_stride_set(csi_dev, csi_dev->pix.width);
@@ -844,6 +856,7 @@ static int mx6s_configure_csi(struct mx6s_csi_dev *csi_dev)
 		break;
 	case V4L2_PIX_FMT_UYVY:
 	case V4L2_PIX_FMT_YUYV:
+		pr_debug("pixelformat: V4L2_PIX_FMT_YUYV\n");
 		if (csi_dev->csi_mipi_mode == true)
 			width = pix->width;
 		else
@@ -891,8 +904,12 @@ static int mx6s_start_streaming(struct vb2_queue *vq, unsigned int count)
 	unsigned long phys;
 	unsigned long flags;
 
+	dev_err(csi_dev->dev,"%s : starting.\n", __func__);
 	if (count < 2)
+	{
+		dev_err(csi_dev->dev,"%s : ENOBUFS\n", __func__);
 		return -ENOBUFS;
+	}
 
 	/*
 	 * I didn't manage to properly enable/disable
@@ -906,8 +923,10 @@ static int mx6s_start_streaming(struct vb2_queue *vq, unsigned int count)
 					PAGE_ALIGN(csi_dev->discard_size),
 					&csi_dev->discard_buffer_dma,
 					GFP_DMA | GFP_KERNEL);
-	if (!csi_dev->discard_buffer)
+	if (!csi_dev->discard_buffer) {
+		dev_err(csi_dev->dev,"%s : ENOMEM\n", __func__);
 		return -ENOMEM;
+	}
 
 	spin_lock_irqsave(&csi_dev->slock, flags);
 
@@ -1011,6 +1030,8 @@ static void mx6s_csi_frame_done(struct mx6s_csi_dev *csi_dev,
 	ibuf = list_first_entry(&csi_dev->active_bufs, struct mx6s_buf_internal,
 			       queue);
 
+	dev_err_once(csi_dev->dev, "%s: starting", __func__);
+
 	if (ibuf->discard) {
 		/*
 		 * Discard buffer must not be returned to user space.
@@ -1096,6 +1117,8 @@ static irqreturn_t mx6s_csi_irq_handler(int irq, void *data)
 	status = csi_read(csi_dev, CSI_CSISR);
 	csi_write(csi_dev, status, CSI_CSISR);
 
+	dev_err_once(csi_dev->dev, "%s: starting 0x%lx\n", __func__, status);
+
 	if (list_empty(&csi_dev->active_bufs)) {
 		dev_warn(csi_dev->dev,
 				"%s: called while active list is empty\n",
@@ -1153,7 +1176,7 @@ static irqreturn_t mx6s_csi_irq_handler(int irq, void *data)
 			else
 				mx6s_csi_frame_done(csi_dev, 0, false);
 		} else
-			pr_warn("skip frame 0\n");
+			pr_err("skip frame 0\n");
 
 	} else if (status & BIT_DMA_TSF_DONE_FB2) {
 		if (csi_dev->nextfb == 1) {
@@ -1162,7 +1185,7 @@ static irqreturn_t mx6s_csi_irq_handler(int irq, void *data)
 			else
 				mx6s_csi_frame_done(csi_dev, 1, false);
 		} else
-			pr_warn("skip frame 1\n");
+			pr_err("skip frame 1\n");
 	}
 
 	spin_unlock(&csi_dev->slock);
@@ -1474,8 +1497,9 @@ static int mx6s_vidioc_s_fmt_vid_cap(struct file *file, void *priv,
 	csi_dev->mbus_code     = csi_dev->fmt->mbus_code;
 	csi_dev->pix           = f->fmt.pix;
 	csi_dev->type          = f->type;
-	dev_dbg(csi_dev->dev, "set to pixelformat '%4.6s'\n",
-			(char *)&csi_dev->fmt->name);
+	dev_err(csi_dev->dev, "set to pixelformat '%4.6s' w=%d h=%d size=%d\n",
+			(char *)&csi_dev->fmt->name, csi_dev->pix.width,
+			csi_dev->pix.height, csi_dev->pix.sizeimage);
 
 	/* Config csi */
 	mx6s_configure_csi(csi_dev);
@@ -1491,6 +1515,10 @@ static int mx6s_vidioc_g_fmt_vid_cap(struct file *file, void *priv,
 	WARN_ON(priv != file->private_data);
 
 	f->fmt.pix = csi_dev->pix;
+
+	dev_err(csi_dev->dev, "get pixelformat '%4.6s' w=%d h=%d size=%d\n",
+			(char *)&csi_dev->fmt->name, f->fmt.pix.width,
+			f->fmt.pix.height, f->fmt.pix.sizeimage);
 
 	return 0;
 }
@@ -1884,6 +1912,8 @@ static int mx6sx_register_subdevs(struct mx6s_csi_dev *csi_dev)
 	if (ret)
 		dev_err(csi_dev->dev,
 					"Error register async notifier regoster\n");
+	else
+		dev_err(csi_dev->dev, "register async notifier success\n");
 
 	return ret;
 }
