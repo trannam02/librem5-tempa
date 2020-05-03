@@ -377,7 +377,10 @@ static int mipi_csi2_get_fmt(struct v4l2_subdev *sd,
 			     struct v4l2_subdev_format *fmt)
 {
 	struct mxc_mipi_csi2_dev *csi2dev = sd_to_mxc_mipi_csi2_dev(sd);
+	struct device *dev = &csi2dev->pdev->dev;
 	struct v4l2_subdev *sensor_sd = csi2dev->sensor_sd;
+
+	dev_err(dev, "%s : starting\n", __func__);
 
 	if (fmt->pad)
 		return -EINVAL;
@@ -390,7 +393,11 @@ static int mipi_csi2_set_fmt(struct v4l2_subdev *sd,
 			     struct v4l2_subdev_format *fmt)
 {
 	struct mxc_mipi_csi2_dev *csi2dev = sd_to_mxc_mipi_csi2_dev(sd);
+	struct device *dev = &csi2dev->pdev->dev;
 	struct v4l2_subdev *sensor_sd = csi2dev->sensor_sd;
+
+	dev_err(dev, "set_fmt w=%d h=%d\n", fmt->format.width,
+		fmt->format.height);
 
 	if (fmt->pad)
 		return -EINVAL;
