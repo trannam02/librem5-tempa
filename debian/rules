@@ -5,6 +5,7 @@ include /usr/share/dpkg/pkg-info.mk
 srctree ?= .
 
 KREL=5.6.0-2-librem5
+KREL_MAJOR=$(shell echo "${KREL}" | sed 's/\([0-9].[0-9]\+\).*/\1/')
 BUILD=$(MAKE) KERNELRELEASE=$(KREL) ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
 
 ifneq (,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
@@ -15,6 +16,7 @@ endif
 debian/control: debian/control.in
 	sed -e 's/\%KREL\%/$(KREL)/g' \
 	    -e 's/\%DEB_SOURCE\%/$(DEB_SOURCE)/g' \
+	    -e 's/\%KREL_MAJOR\%/$(KREL_MAJOR)/g' \
 		debian/control.in > debian/control.tmp
 	mv debian/control.tmp debian/control
 
