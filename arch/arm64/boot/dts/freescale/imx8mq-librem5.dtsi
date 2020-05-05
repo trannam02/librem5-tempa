@@ -1229,6 +1229,12 @@
 		vcc-supply = <&reg_csi_1v8>;
 	};
 
+	/* Samsung S5K3L6XX - 13MP Rear-Facing Camera */
+	camera2@10 {
+		reg = <0x10>;
+		status = "disabled";
+	};
+
 	bat: fuel-gauge@36 {
 		compatible = "maxim,max17055";
 		reg = <0x36>;
