@@ -1,3 +1,12 @@
+linux-librem5 (5.6.13+librem5.1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * debian: add KREL_MAJOR variable to use for text substitutions
+  * hack: irqchip: irq-gic-v3: support mainline atf
+  * include the upstream v5.6.13 stable release
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 18 May 2020 09:16:26 +0200
+
 linux-librem5 (5.6.10+librem5.1) amber-phone; urgency=medium
 
   [ Guido Günther ]
