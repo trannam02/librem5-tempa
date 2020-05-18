@@ -1,3 +1,11 @@
+linux-next-librem5 (5.7.0~rc6+librem5.1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * rebase the l5 tree onto v5.7-rc6
+  * arm64: dts: imx8mq-librem5.dts: devicetree cleanups
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 18 May 2020 09:11:45 +0200
+
 linux-next-librem5 (5.7.0~rc5+librem5.1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
