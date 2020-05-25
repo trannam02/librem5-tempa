@@ -12,7 +12,6 @@
 
 #define GPIO_CONTROL
 #define USB_REGULATOR
-#define USE_LCDIF
 
 / {
 	model = "Purism Librem 5";
@@ -1446,6 +1445,60 @@
 		ti,use-vinmin-threshold = <1>; /* enable VINDPM */
 		ti,vinmin-threshold = <3900000>; /* 3.9V */
 		monitored-battery = <&bat>;
+	};
+};
+
+&lcdif {
+	status = "okay";
+	max-res = <720>, <1440>;
+
+	port@0 {
+		lcdif_mipi_dsi: endpoint {
+			remote-endpoint = <&mipi_dsi_lcdif_in>;
+		};
+	};
+};
+
+&mipi_dsi {
+	status = "okay";
+	panel@0 {
+		compatible = "mantix,mlaf057we51-x";
+		reg = <0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&pinctrl_dsirst>;
+		avdd-supply = <&reg_lcd_avdd>;
+		avee-supply = <&reg_lcd_avee>;
+		vddi-supply = <&reg_lcd_1v8>;
+		backlight = <&backlight_dsi>;
+		reset-gpios = <&gpio1 29 GPIO_ACTIVE_LOW>;
+		tpreset-gpios = <&gpio1 24 GPIO_ACTIVE_LOW>;
+		dsi-bias-gpios = <&gpio1 20 GPIO_ACTIVE_HIGH>;
+		port {
+			panel_in: endpoint {
+				remote-endpoint = <&mipi_dsi_out>;
+			};
+		};
+	};
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		port@0 {
+			#size-cells = <0>;
+			#address-cells = <1>;
+			reg = <0>;
+			mipi_dsi_lcdif_in: endpoint@0 {
+			reg = <0>;
+				remote-endpoint = <&lcdif_mipi_dsi>;
+			};
+		};
+		port@1 {
+			reg = <1>;
+			mipi_dsi_out: endpoint {
+			remote-endpoint = <&panel_in>;
+			};
+		};
 	};
 };
 
