@@ -1,3 +1,16 @@
+linux-next-librem5 (5.7.0~rc7+librem5.1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * rebase the l5 tree onto v5.7-rc7
+  * disable UEFI from kernel config
+  * only build the linux-image binary package from linux-next-librem5
+
+  [ Sebastian Krzyszkowiak ]
+  * librem5_defconfig: Enable CONFIG_SCHED_THERMAL_PRESSURE
+  * redpine: Silence PS request messages
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 28 May 2020 19:58:02 +0200
+
 linux-librem5 (5.6.14+librem5.1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
