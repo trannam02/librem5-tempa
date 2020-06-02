@@ -1,3 +1,19 @@
+linux-librem5 (5.7.0+librem5.1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * rebase the l5 tree onto v5.7
+  * debian/control: make the 5.7 tree the default kernel
+  * librem5_defconfig: Enable support for some USB Ethernet adapters
+  * debian: build libc headers package only for linux-librem5
+
+  [ Kyle Evans ]
+  * arm64: librem5_defconfig: enable NFS_V4_2 & NFS_SWAP
+
+  [ Sebastian Krzyszkowiak ]
+  * librem5_defconfig: Remove CONFIG_RT_GROUP_SCHED
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 02 Jun 2020 19:01:34 +0200
+
 linux-next-librem5 (5.7.0~rc7+librem5.1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
