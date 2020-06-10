@@ -1632,8 +1632,6 @@
 
 &usb_dwc3_1 {
 	dr_mode = "host";
-	snps,dis_u2_susphy_quirk;
-	snps,dis_u3_susphy_quirk;
 	status = "okay";
 };
 
