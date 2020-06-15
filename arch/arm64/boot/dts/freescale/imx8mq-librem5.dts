@@ -38,19 +38,12 @@
 	gpio-keys {
 		compatible = "gpio-keys";
 		pinctrl-names = "default";
-		pinctrl-0 = <&pinctrl_keys>, <&pinctrl_hp>, <&pinctrl_hsw>;
+		pinctrl-0 = <&pinctrl_keys>, <&pinctrl_hsw>;
 
 		camera {
 			label = "CAMERA";
 			gpios = <&gpio4 1 GPIO_ACTIVE_LOW>;
 			linux,code = <KEY_CAMERA>;
-			wakeup-source;
-		};
-
-		hp-det {
-			label = "HP_DET";
-			gpios = <&gpio3 9 GPIO_ACTIVE_HIGH>;
-			linux,code = <KEY_HP>;
 			wakeup-source;
 		};
 
@@ -416,24 +409,28 @@
 
 	sound {
 		compatible = "simple-audio-card";
+		pinctrl-0 = <&pinctrl_hp>;
 		simple-audio-card,name = "wm8962";
 		simple-audio-card,format = "i2s";
 		simple-audio-card,widgets =
-			"Headphone", "Headphone",
+			"Headphone", "Headphones",
 			"Microphone", "Headset Mic",
 			"Microphone", "Digital Mic",
 			"Speaker", "Speaker";
 		simple-audio-card,routing =
-			"Headphone", "HPOUTL",
-			"Headphone", "HPOUTR",
+			"Headphones", "HPOUTL",
+			"Headphones", "HPOUTR",
 			"Speaker", "SPKOUTL",
 			"Speaker", "SPKOUTR",
 			"Headset Mic", "MICBIAS",
 			"IN3R", "Headset Mic",
 			"DMICDAT", "Digital Mic";
+		simple-audio-card,hp-det-gpio = <&gpio3 9 GPIO_ACTIVE_HIGH>;
+
 		simple-audio-card,cpu {
 			sound-dai = <&sai2>;
 		};
+
 		simple-audio-card,codec {
 			sound-dai = <&codec>;
 			clocks = <&clk IMX8MQ_CLK_SAI2_ROOT>;
