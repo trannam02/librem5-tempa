@@ -1427,8 +1427,43 @@
 	max-res = <720>, <1440>;
 
 	port@0 {
-		lcdif_mipi_dsi: endpoint {
-			remote-endpoint = <&mipi_dsi_lcdif_in>;
+		lcdif_dpi_out: endpoint {
+			remote-endpoint = <&dpi_mux_from_lcdif>;
+		};
+	};
+};
+
+&iomuxc_gpr {
+	mipi_mux: mipi-mux {
+		compatible = "mux-input-bridge";
+		mux-controls = <&mux 0>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		status = "okay";
+		default-input = <0>;
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+
+				dpi_mux_from_lcdif: endpoint {
+					remote-endpoint = <&lcdif_dpi_out>;
+				};
+			};
+
+			port@1 { /* dcss */
+				reg = <1>;
+			};
+
+			port@2 {
+				reg = <2>;
+				dpi_mux_out: endpoint {
+					remote-endpoint = <&nwl_dpi_in>;
+				};
+			};
 		};
 	};
 };
@@ -1449,7 +1484,7 @@
 		dsi-bias-gpios = <&gpio1 20 GPIO_ACTIVE_HIGH>;
 		port {
 			panel_in: endpoint {
-				remote-endpoint = <&mipi_dsi_out>;
+				remote-endpoint = <&nwl_dsi_out>;
 			};
 		};
 	};
@@ -1462,14 +1497,14 @@
 			#size-cells = <0>;
 			#address-cells = <1>;
 			reg = <0>;
-			mipi_dsi_lcdif_in: endpoint@0 {
+			nwl_dpi_in: endpoint@0 {
 			reg = <0>;
-				remote-endpoint = <&lcdif_mipi_dsi>;
+				remote-endpoint = <&dpi_mux_out>;
 			};
 		};
 		port@1 {
 			reg = <1>;
-			mipi_dsi_out: endpoint {
+			nwl_dsi_out: endpoint {
 				remote-endpoint = <&panel_in>;
 			};
 		};
