@@ -1,3 +1,20 @@
+linux-librem5 (5.7.5+librem5.1) amber-phone; urgency=medium
+
+  [ Angus Ainslie ]
+  * arm64: dts: imx8mq-librem5: add the cd to usdhc2
+
+  [ Guido Günther ]
+  * librem5: Remove dwc3 phy quirks on usb1
+  * arch: amd64: librem5: Wire up headphone via simple-sound-card
+
+  [ Martin Kepplinger ]
+  * merge v5.7.5 upstream stable release
+
+  [ Sebastian Krzyszkowiak ]
+  * librem5_defconfig: Enable CONFIG_SND_USB_AUDIO
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Fri, 19 Jun 2020 15:05:49 +0200
+
 linux-librem5 (5.7.0+librem5.1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
