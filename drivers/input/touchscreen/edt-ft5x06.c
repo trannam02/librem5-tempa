@@ -194,6 +194,7 @@ static int edt_M06_i2c_read(void *context, const void *reg_buf, size_t reg_size,
 	u8 wlen;
 	u8 wbuf[4], rbuf[3];
 	int ret;
+	int i;
 
 	addr = *((u8 *)reg_buf);
 	wbuf[0] = addr;
@@ -227,6 +228,14 @@ static int edt_M06_i2c_read(void *context, const void *reg_buf, size_t reg_size,
 
 	ret = i2c_transfer(i2c->adapter, xfer, 2);
 	if (ret != 2) {
+		// HACK: empty all slots on error
+		for (i = 0; i < tsdata->max_support_points; i++) {
+			input_mt_slot(tsdata->input, i);
+			input_mt_report_slot_state(tsdata->input, MT_TOOL_FINGER,
+					       false);
+		}
+		input_sync(tsdata->input);
+
 		if (ret < 0)
 			return ret;
 
