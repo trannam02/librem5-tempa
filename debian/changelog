@@ -1,3 +1,14 @@
+linux-librem5 (5.7.7+librem5.1) amber-phone; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * edt-ft5x06: Empty all slots when unable to fetch data
+
+  [ Martin Kepplinger ]
+  * arm64: dts: imx8mq-librem5: add hard wired USB2642 to description
+  * merge the v5.7.7 upstream stable release
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Wed, 01 Jul 2020 21:12:16 +0200
+
 linux-librem5 (5.7.5+librem5.2) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
