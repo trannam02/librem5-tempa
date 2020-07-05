@@ -21,7 +21,7 @@
 		compatible = "led-backlight";
 		leds = <&led_backlight>;
 		brightness-levels = <255>;
-		default-brightness-level = <100>;
+		default-brightness-level = <190>;
 	};
 
 	pmic_osc: clock-pmic {
