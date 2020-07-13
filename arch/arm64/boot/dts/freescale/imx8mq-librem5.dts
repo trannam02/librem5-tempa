@@ -1423,8 +1423,8 @@
 		maxim,rsns-microohm = <5000>;
 	};
 
-	charger@6a { /* bq25895 */
-		compatible = "ti,bq25890";
+	charger@6a {
+		compatible = "ti,bq25895", "ti,bq25890";
 		reg = <0x6a>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&pinctrl_charger_in>;
