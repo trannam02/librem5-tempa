@@ -1431,9 +1431,6 @@
 		interrupt-parent = <&gpio3>;
 		interrupts = <3 IRQ_TYPE_EDGE_FALLING>;
 		phys = <&usb3_phy0>;
-		ti,battery-regulation-voltage = <4192000>; /* uV */
-		ti,charge-current = <1600000>; /* uA */
-		ti,termination-current = <66000>;  /* uA */
 		ti,precharge-current = <130000>; /* uA */
 		ti,minimum-sys-voltage = <3700000>; /* uV */
 		ti,boost-voltage = <5000000>; /* uV */

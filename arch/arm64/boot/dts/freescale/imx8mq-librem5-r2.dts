@@ -11,3 +11,9 @@
 	model = "Purism Librem 5r2";
 	compatible = "purism,librem5r2", "purism,librem5", "fsl,imx8mq";
 };
+
+&bq25895 {
+	ti,battery-regulation-voltage = <4192000>; /* uV */
+	ti,charge-current = <1600000>; /* uA */
+	ti,termination-current = <66000>;  /* uA */
+};
