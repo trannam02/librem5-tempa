@@ -1319,14 +1319,11 @@
 		interrupts = <7 IRQ_TYPE_LEVEL_LOW>;
 	};
 
-	accel-gyro@6a	{
+	accel_gyro: accel-gyro@6a	{
 		compatible = "st,lsm9ds1-imu";
 		reg = <0x6a>;
 		vdd-supply = <&reg_vdd_sen>;
 		vddio-supply = <&reg_vdd_1v8>;
-		mount-matrix =  "1",  "0",  "0",  /* 0 */
-				"0", "-1",  "0",  /* 1 */
-				"0",  "0",  "1";  /* 2 */
 	};
 };
 

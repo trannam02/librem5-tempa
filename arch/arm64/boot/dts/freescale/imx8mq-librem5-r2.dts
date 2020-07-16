@@ -17,3 +17,9 @@
 	ti,charge-current = <1600000>; /* uA */
 	ti,termination-current = <66000>;  /* uA */
 };
+
+&accel_gyro {
+	mount-matrix =  "1",  "0",  "0",
+			"0", "-1",  "0",
+			"0",  "0",  "1";
+};
