@@ -1,3 +1,23 @@
+linux-next-librem5 (5.8.0~rc6+librem5.1) amber-phone; urgency=medium
+
+  [ Angus Ainslie (Purism) ]
+  * arm64: dts: imx8mq-librem5-r3: enable power control for the 8MP camera
+  * arm64: dts: imx8mq-librem5-r3: Connect the SMC_BOOT pin
+  * arm64: dts: imx8mq-librem5: fix the boost current
+  * arm64: dts: imx8mq-librem5: Disable the pull up on CHG_INT
+  * arm64: dts: imx8mq-librem5: correct the input pin definitions
+
+  [ Guido Günther ]
+  * drm/mxsfb: Make supported modifiers explicit
+
+  [ Martin Kepplinger ]
+  * rebase the l5 tree onto v5.8-rc6
+
+  [ Sebastian Krzyszkowiak ]
+  * librem5_defconfig: Enable ZRAM and ZSWAP
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 21 Jul 2020 17:53:35 +0200
+
 linux-librem5 (5.7.9+librem5.1) amber-phone; urgency=medium
 
   [ Guido Günther ]
