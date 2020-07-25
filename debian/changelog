@@ -1,3 +1,24 @@
+linux-librem5 (5.7.10+librem5.1) amber-phone; urgency=medium
+
+  [ Guido Günther ]
+  * debian: Simplify release generation
+  * librem5: Set gpu voltage back to 1.0V
+
+  [ Martin Kepplinger ]
+  * merge the v5.7.10 upstream stable release
+
+  [ Angus Ainslie ]
+  * arm64: dts: imx8mq-librem5-r3: enable power control for the 8MP camera
+  * arm64: dts: imx8mq-librem5-r3: Connect the SMC_BOOT pin
+  * arm64: dts: imx8mq-librem5: fix the boost current
+  * power: supply: max17042_battery: enable vchg configuration
+  * arm64: dts: imx8mq-librem5: Disable the pull up on CHG_INT
+  * power: supply: bq25890_charger: set CONV_RATE
+  * arm64: dts: imx8mq-librem5: set the max17055 charge voltage bit
+  * arm64: dts: imx8mq-librem5: correct the input pin definitions
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Sat, 25 Jul 2020 09:57:09 +0200
+
 linux-librem5 (5.7.9+librem5.1) amber-phone; urgency=medium
 
   [ Guido Günther ]
