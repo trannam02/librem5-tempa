@@ -1,3 +1,17 @@
+linux-next-librem5 (5.8.0~rc7+librem5.1) amber-phone; urgency=medium
+
+  [ Angus Ainslie (Purism) ]
+  * power: supply: max17042_battery: enable vchg configuration
+  * power: supply: bq25890_charger: set CONV_RATE
+  * arm64: dts: imx8mq-librem5: set the max17055 charge voltage bit
+
+  [ Martin Kepplinger ]
+  * rebase the l5 tree onto v5.8-rc7
+  * arm64: dts: imx8mq-librem5-r3: set i2c1 clk freq to 100khz
+  * Revert "librem5: Set gpu voltage back to 1.0V"
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 27 Jul 2020 11:50:23 +0200
+
 linux-librem5 (5.7.10+librem5.1) amber-phone; urgency=medium
 
   [ Guido Günther ]
