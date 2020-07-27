@@ -40,6 +40,10 @@
 	ti,termination-current = <144000>;  /* uA */
 };
 
+&i2c1 {
+	clock-frequency = <100000>;
+};
+
 &iomuxc {
 	pinctrl_r3_camera_pwr: r3camerapwrgrp {
 		fsl,pins = <
