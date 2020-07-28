@@ -35,10 +35,6 @@
 	ti,termination-current = <144000>;  /* uA */
 };
 
-&buck3_reg {
-	rohm,dvs-run-voltage = <1000000>;
-};
-
 &accel_gyro {
 	mount-matrix =  "1",  "0",  "0",
 			"0",  "1",  "0",
