@@ -579,7 +579,7 @@ int asoc_simple_init_jack(struct snd_soc_card *card,
 		sjack->gpio.report	= mask;
 		sjack->gpio.gpio	= det;
 		sjack->gpio.invert	= !!(flags & OF_GPIO_ACTIVE_LOW);
-		sjack->gpio.debounce_time = 150;
+		sjack->gpio.debounce_time = 1000;
 
 		snd_soc_card_jack_new(card, pin_name, mask,
 				      &sjack->jack,
