@@ -1,3 +1,22 @@
+linux-librem5 (5.7.12+librem5.1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * arm64: dts: imx8mq-librem5-r3: remove gpu voltage override
+  * Revert "scsi: sd: add runtime pm to open / release"
+  * scsi: core: add expecting_media_change flag
+  * hack: scsi: sd: set expecting_media_change flag in sd_resume_runtime()
+    (fixes runtime suspend/resume while SD card is mounted)
+  * merge the v5.7.12 upstream stable release
+
+  [ Sebastian Krzyszkowiak ]
+  * Revert "mmc: sdhci-esdhc-imx: clear DMA_SEL when disable DMA mode"
+    (works around mmc0 timeouts during boot)
+
+  [ Alan Stern ]
+  * block: fix runtime pm
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Sun, 02 Aug 2020 13:13:21 +0200
+
 linux-librem5 (5.7.10+librem5.1) amber-phone; urgency=medium
 
   [ Guido Günther ]
