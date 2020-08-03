@@ -1,3 +1,13 @@
+linux-next-librem5 (5.8.0+librem5.1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * rebase the l5 tree onto v5.8
+  * Revert: "arm64: dts: imx8mq-librem5-r3: set i2c1 clk freq to 100khz"
+  * add hack for working around error in rmmod g_multi
+  * fix the scsi expecting_media_change handling
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Sun, 09 Aug 2020 10:51:56 +0200
+
 linux-librem5 (5.7.12+librem5.1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
