@@ -1,3 +1,9 @@
+linux-librem5 (5.7.12+librem5.2) amber-phone; urgency=medium
+
+  * imx8mq-librem5-r3: Set the CPU voltage to 1.0V when running at 1GHz on Dogwood
+
+ -- Sebastian Krzyszkowiak <sebastian.krzyszkowiak@puri.sm>  Tue, 04 Aug 2020 21:01:54 +0200
+
 linux-librem5 (5.7.12+librem5.1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
