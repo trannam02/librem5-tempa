@@ -114,7 +114,6 @@ static void sd_shutdown(struct device *);
 static int sd_suspend_system(struct device *);
 static int sd_suspend_runtime(struct device *);
 static int sd_resume(struct device *);
-static int sd_resume_runtime(struct device *);
 static void sd_rescan(struct device *);
 static blk_status_t sd_init_command(struct scsi_cmnd *SCpnt);
 static void sd_uninit_command(struct scsi_cmnd *SCpnt);
@@ -559,7 +558,7 @@ static const struct dev_pm_ops sd_pm_ops = {
 	.poweroff		= sd_suspend_system,
 	.restore		= sd_resume,
 	.runtime_suspend	= sd_suspend_runtime,
-	.runtime_resume		= sd_resume_runtime,
+	.runtime_resume		= sd_resume,
 };
 
 static struct scsi_driver sd_template = {
@@ -3618,21 +3617,6 @@ static int sd_resume(struct device *dev)
 	if (!ret)
 		opal_unlock_from_suspend(sdkp->opal_dev);
 	return ret;
-}
-
-static int sd_resume_runtime(struct device *dev)
-{
-	struct scsi_disk *sdkp = dev_get_drvdata(dev);
-
-	/* Some SD cardreaders report media change when resuming from suspend
-	 * because they can't keep track during suspend. */
-
-	/* XXX This is not unproblematic though: We won't notice when a card
-	 * was really changed during runtime suspend! We basically rely on users
-	 * to unmount or suspend before doing so. */
-	sdkp->device->expecting_media_change = 1;
-
-	return sd_resume(dev);
 }
 
 /**
