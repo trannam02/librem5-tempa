@@ -553,25 +553,15 @@ int scsi_check_sense(struct scsi_cmnd *scmd)
 		 * information that we should pass up to the upper-level driver
 		 * so that we can deal with it there.
 		 */
-		if (scmd->device->expecting_cc_ua ||
-		    scmd->device->expecting_media_change) {
+		if (scmd->device->expecting_cc_ua) {
 			/*
 			 * Because some device does not queue unit
 			 * attentions correctly, we carefully check
 			 * additional sense code and qualifier so as
-			 * not to squash media change unit attention;
-			 * unless expecting_media_change is set, indicating
-			 * that the media (most likely) didn't change
-			 * but a device only believes so (for example
-			 * because of suspend/resume).
+			 * not to squash media change unit attention.
 			 */
-			if ((sshdr.asc != 0x28 || sshdr.ascq != 0x00) ||
-			    scmd->device->expecting_media_change) {
-				if (scmd->device->expecting_cc_ua)
-					scmd->device->expecting_cc_ua = 0;
-				if (scmd->device->expecting_media_change = 0)
-					scmd->device->expecting_media_change = 0;
-
+			if (sshdr.asc != 0x28 || sshdr.ascq != 0x00) {
+				scmd->device->expecting_cc_ua = 0;
 				return NEEDS_RETRY;
 			}
 		}
