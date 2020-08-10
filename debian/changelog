@@ -1,3 +1,14 @@
+linux-librem5 (5.7.14+librem5.1) amber-phone; urgency=high
+
+  [ Martin Kepplinger ]
+  * [e6d49ae] Revert "hack: scsi: sd: set expecting_media_change flag in
+              sd_resume_runtime()"
+  * [c9c0a69] Revert "scsi: core: add expecting_media_change flag"
+  * [038a741] hack: scsi: add expecting_media_change flag to fix runtime PM
+  * [818e454] Merge tag 'v5.7.14' into stable/5.7.14
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 10 Aug 2020 09:20:08 +0200
+
 linux-librem5 (5.7.12+librem5.2) amber-phone; urgency=medium
 
   * imx8mq-librem5-r3: Set the CPU voltage to 1.0V when running at 1GHz on Dogwood
