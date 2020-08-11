@@ -62,3 +62,6 @@
 	};
 };
 
+&proximity {
+	proximity-near-level = <25>;
+};
