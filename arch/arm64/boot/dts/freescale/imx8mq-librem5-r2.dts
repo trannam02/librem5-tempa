@@ -24,3 +24,6 @@
 	ti,termination-current = <66000>;  /* uA */
 };
 
+&proximity {
+	proximity-near-level = <220>;
+};
