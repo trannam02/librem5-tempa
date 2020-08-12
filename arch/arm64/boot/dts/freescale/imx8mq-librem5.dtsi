@@ -1360,7 +1360,8 @@
 		>;
 	};
 
-	camera1@20 { /* just a placeholder for now */
+	/* SKHynix YACG4D0C9SHC - 8MP Front-Facing Camera */
+	camera1@20 {
 		reg = <0x20>;
 		status = "disabled";
 	};
