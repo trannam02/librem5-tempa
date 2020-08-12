@@ -16,7 +16,7 @@
 
 		camera-pwr {
 			label = "camera_pwr";
-			gpios = <&gpio5 4 GPIO_ACTIVE_LOW>;
+			gpios = <&gpio5 4 GPIO_ACTIVE_HIGH>;
 			default-state = "off";
 		};
 
