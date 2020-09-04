@@ -937,6 +937,8 @@
 
 &mipi_dsi {
 	status = "okay";
+	fsl,clock-drop-level = <25>;
+
 	panel@0 {
 		compatible = "rocktech,jh057n00900";
 		reg = <0>;
