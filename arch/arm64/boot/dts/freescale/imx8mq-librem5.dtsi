@@ -1460,7 +1460,7 @@
 
 &mipi_dsi {
 	status = "okay";
-	fsl,clock-drop-level = <2>;
+	fsl,clock-drop-level = <1>;
 
 	panel@0 {
 		compatible = "mantix,mlaf057we51-x";
