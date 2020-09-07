@@ -8,11 +8,11 @@
 #define _CDN_DP_CORE_H
 
 #include <drm/dp/drm_dp_helper.h>
+#include <drm/bridge/cdns-mhdp.h>
 #include <drm/drm_panel.h>
 #include <drm/drm_probe_helper.h>
 #include <sound/hdmi-codec.h>
 
-#include "cdn-dp-reg.h"
 #include "rockchip_drm_drv.h"
 
 #define MAX_PHY		2
