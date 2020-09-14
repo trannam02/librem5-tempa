@@ -1,3 +1,31 @@
+linux-librem5 (5.7.14+librem5.3) amber-phone; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * [e1d46f5] ASoC: wm8962: Export DAC/ADC monomix switches.
+    This allows solutions like ALSA UCM to utilize hardware mono downmix
+    for cases where mono output to a single speaker is desired only in
+    specific situations (like on a mobile phone).
+  * [72407c8] librem5_defconfig: Enable ashmem and binder for anbox support
+  * [933c5c6] Merge tag 'v5.7.19' into stable/5.7.19.
+    This is the 5.7.19 stable release
+
+  [ Angus Ainslie (Purism) ]
+  * [72fee32] arm64: configs: librem5_defconfig: configure the RFCOMM TTY
+    device.  We need rfcomm tty for the gts1800 test fixture
+
+  [ Guido Günther ]
+  * Backport display subsystem from our 5.9 tree:
+    * [1dad5b9] drm/bridge: nwl-dsi: Add support for video_pll.
+    * [0630123] dt-bindings: display/bridge: nwl-dsi: Document video_pll clock.
+    * [07b0406] drm/bridge: nwl-dsi: Add support for clock-drop-level.
+    * [6d6768f] drm/bridge: nwl-dsi: add support for DCSS.
+    * [9e90f8b] arm64: dts: imx8mq: Add video_pll to DSI host controller.
+    * [eb84570] arm64: dts: librem5-devkit: Set clock drop level.
+    * [982ff56] arm64: dts: librem5: Set clock drop level.
+    * [68f3fbe] Revert "hack: mxsfb: half the pixel clock"
+
+ -- Guido Günther <agx@sigxcpu.org>  Mon, 14 Sep 2020 09:51:20 +0200
+
 linux-librem5 (5.7.14+librem5.2) amber-phone; urgency=medium
 
   [ Guido Günther ]
