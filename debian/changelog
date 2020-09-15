@@ -1,4 +1,4 @@
-linux-librem5 (5.7.14+librem5.3) amber-phone; urgency=medium
+linux-librem5 (5.7.19+librem5.1) amber-phone; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
   * [e1d46f5] ASoC: wm8962: Export DAC/ADC monomix switches.
