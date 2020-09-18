@@ -28,8 +28,9 @@
 struct mantix {
 	struct device *dev;
 	struct drm_panel panel;
-	/* RESX and TP_RSTN */
-	struct gpio_descs *reset_gpios;
+
+	struct gpio_desc *reset_gpio;
+	struct gpio_desc *tp_rstn_gpio;
 
 	struct regulator *avdd;
 	struct regulator *avee;
@@ -135,6 +136,10 @@ static int mantix_unprepare(struct drm_panel *panel)
 {
 	struct mantix *ctx = panel_to_mantix(panel);
 
+	gpiod_set_value_cansleep(ctx->tp_rstn_gpio, 1);
+	usleep_range(5000, 6000);
+	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
+
 	regulator_disable(ctx->avee);
 	regulator_disable(ctx->avdd);
 	/* T11 */
@@ -150,7 +155,6 @@ static int mantix_unprepare(struct drm_panel *panel)
 
 static int mantix_prepare(struct drm_panel *panel)
 {
-	DECLARE_BITMAP(values, BITS_PER_TYPE(0));
 	struct mantix *ctx = panel_to_mantix(panel);
 	int ret;
 
@@ -179,14 +183,10 @@ static int mantix_prepare(struct drm_panel *panel)
 		return ret;
 	}
 
-	/* T3+T5 */
-	usleep_range(10000, 12000);
-	gpiod_set_array_value_cansleep(ctx->reset_gpios->ndescs,
-				       ctx->reset_gpios->desc,
-				       ctx->reset_gpios->info, values);
-	/* Reset 150us + 5ms until operational */
-	usleep_range(5150, 7000);
-
+	/* T3 + T4 + time for voltage to become stable: */
+	usleep_range(6000, 7000);
+	gpiod_set_value_cansleep(ctx->reset_gpio, 0);
+	gpiod_set_value_cansleep(ctx->tp_rstn_gpio, 0);
 	/* T6 */
 	msleep(50);
 
@@ -252,15 +252,16 @@ static int mantix_probe(struct mipi_dsi_device *dsi)
 	if (!ctx)
 		return -ENOMEM;
 
-	ctx->reset_gpios = devm_gpiod_get_array(dev, "reset", GPIOD_OUT_HIGH);
-	if (IS_ERR(ctx->reset_gpios)) {
-		dev_err(dev, "cannot get reset gpios\n");
-		return PTR_ERR(ctx->reset_gpios);
+	ctx->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
+	if (IS_ERR(ctx->reset_gpio)) {
+		dev_err(dev, "cannot get reset gpio\n");
+		return PTR_ERR(ctx->reset_gpio);
 	}
 
-	if (ctx->reset_gpios->ndescs != MANTIX_NUM_RESETS) {
-		dev_err(dev, "Need exactly %d reset-gpios\n", MANTIX_NUM_RESETS);
-		return -EINVAL;
+	ctx->tp_rstn_gpio = devm_gpiod_get(dev, "mantix,tp-rstn", GPIOD_OUT_HIGH);
+	if (IS_ERR(ctx->tp_rstn_gpio)) {
+		dev_err(dev, "cannot get tp-rstn gpio\n");
+		return PTR_ERR(ctx->tp_rstn_gpio);
 	}
 
 	mipi_dsi_set_drvdata(dsi, ctx);
