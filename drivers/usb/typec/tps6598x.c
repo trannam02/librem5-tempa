@@ -172,8 +172,7 @@ static enum power_supply_usb_type tps6598x_psy_usb_types[] = {
 	POWER_SUPPLY_USB_TYPE_PD_PPS,
 };
 
-//static const char *tps6598x_psy_name_prefix = "tps6598x-source-psy-";
-static const char *tps6598x_psy_name_prefix = "tcpm-source-psy-";
+static const char *tps6598x_psy_name_prefix = "tps6598x-source-psy-";
 
 /*
  * Max data bytes for Data1, Data2, and other registers. See ch 1.3.2:
