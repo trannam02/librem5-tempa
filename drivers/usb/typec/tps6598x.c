@@ -576,6 +576,14 @@ static const struct typec_operations tps6598x_ops = {
 	.pr_set = tps6598x_pr_set,
 };
 
+static int
+tps6598x_update_power_status(struct tps6598x *tps)
+{
+	dev_dbg(tps->dev, "Power status update\n");
+	power_supply_changed(tps->psy);
+	return 0;
+}
+
 static irqreturn_t tps6598x_interrupt(int irq, void *data)
 {
 	struct tps6598x *tps = data;
@@ -604,6 +612,9 @@ static irqreturn_t tps6598x_interrupt(int irq, void *data)
                 if (ret)
                         dev_err(tps->dev, "failed to read data status: %d\n", ret);
         }
+
+	if ((event1 | event2) & (TPS_REG_INT_POWER_STATUS_UPDATE | TPS_REG_INT_PD_STATUS_UPDATE))
+		ret = tps6598x_update_power_status(tps);
 
 	/* Handle plug insert or removal */
 	if ((event1 | event2) & TPS_REG_INT_PLUG_EVENT) {
