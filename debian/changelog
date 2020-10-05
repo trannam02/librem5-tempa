@@ -1,3 +1,10 @@
+linux-next-librem5 (5.9.0~rc8+librem5.1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * rebase the l5 tree onto v5.9-rc8
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 05 Oct 2020 11:28:20 +0200
+
 linux-next-librem5 (5.9.0~rc7+librem5.1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
