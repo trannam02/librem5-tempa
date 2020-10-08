@@ -1,3 +1,43 @@
+linux-librem5 (5.7.19+librem5.2) amber-phone; urgency=medium
+
+  [ Lucas Stach ]
+  * drm/etnaviv: always start/stop scheduler in timeout processing.
+    The drm scheduler currently expects that the stop/start sequence is always
+    executed in the timeout handling, as the job at the head of the hardware
+    execution list is always removed from the ring mirror before the driver
+    function is called and only inserted back into the list when starting the
+    scheduler.
+    This adds some unnecessary overhead if the timeout handler determines
+    that the GPU is still executing jobs normally and just wished to extend
+    the timeout, but a better solution requires a major rearchitecture of the
+    scheduler, which is not applicable as a fix.
+    Fixes: 135517d3565b ("drm/scheduler: Avoid accessing freed bad job.")
+    Tested-by: Russell King <rmk+kernel@armlinux.org.uk>
+    (cherry picked from commit 50248a3ec0f5e5debd18033eb2a29f0b793a7000)
+
+  [ Guido Günther ]
+  * arm64: dts: imx8mq-librem5: Don't prefix I2C address with '0'
+    This silences a warning when building dtbs
+  * leds: Add driver for LM3560 LED controller.
+    The IC supports two leds but there's only one mode at a time (torch,
+    flash or privacy indicator mode).
+    There's an additional LED output for an inidicator LED which is
+    currently not supported.
+    TODOs:
+     - support two leds
+     - support strobe gpio
+     - tie into v4l via v4l2_flash
+  * librem5: Enable lm3560 LED flash driver
+  * arm64: dts: imx8mq-librem5: Enable lm3560 LED.
+    This enables torch and flash. We use the chips
+    default values as max for the moment. This can
+    be tweaked furthers as needed.
+    A single pinctrl group is enough and we can drop the regulator
+    since it's in fact a GPIO tied directly to the lm3560.
+    Maximum led current is derived from experiments on dogwood.
+
+ -- Guido Günther <agx@sigxcpu.org>  Thu, 08 Oct 2020 10:20:18 +0200
+
 linux-librem5 (5.7.19+librem5.1) amber-phone; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
