@@ -1,3 +1,19 @@
+linux-next-librem5 (5.9.0+librem5.1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * rebase the l5 tree onto v5.9
+  * configure-in LEDS_LM3692X
+  * enable HDMI on the devkit by default
+    and remove imx8mq-librem5-devkit-dcss-dsi.dts
+
+  [ Guido Günther ]
+  * mantix panel fixes:
+    drm/panel: mantix: Fix panel reset
+    dt-binding: display: Require two resets on mantix panel
+    drm/panel: mantix: Don't dereference NULL mode
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 12 Oct 2020 12:24:09 +0200
+
 linux-librem5 (5.7.19+librem5.2) amber-phone; urgency=medium
 
   [ Lucas Stach ]
