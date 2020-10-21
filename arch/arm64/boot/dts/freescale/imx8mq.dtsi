@@ -249,13 +249,13 @@
 
 			trips {
 				cpu_alert: cpu-alert {
-					temperature = <70000>;
+					temperature = <50000>;
 					hysteresis = <2000>;
 					type = "passive";
 				};
 
 				cpu_hot: cpu-hot {
-					temperature = <75000>;
+					temperature = <60000>;
 					hysteresis = <0>;
 					type = "passive";
 				};
@@ -278,10 +278,10 @@
 				};
 				map1 {
 					trip = <&cpu_hot>;
-					cooling-device = <&{/cpus/cpu@0/thermal-idle} 0 15>,
-						<&{/cpus/cpu@1/thermal-idle} 0 15>,
-						<&{/cpus/cpu@2/thermal-idle} 0 15>,
-						<&{/cpus/cpu@3/thermal-idle} 0 15>;
+					cooling-device = <&{/cpus/cpu@0/thermal-idle} 0 60>,
+						<&{/cpus/cpu@1/thermal-idle} 0 60>,
+						<&{/cpus/cpu@2/thermal-idle} 0 60>,
+						<&{/cpus/cpu@3/thermal-idle} 0 60>;
 				};
 			};
 		};
