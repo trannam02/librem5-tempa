@@ -1347,6 +1347,7 @@
 &mipi_dsi {
 	#address-cells = <1>;
 	#size-cells = <0>;
+	fsl,clock-drop-level = <1>;
 	status = "okay";
 
 	lcd_panel: panel@0 {
@@ -1359,6 +1360,7 @@
 		vddi-supply = <&reg_lcd_1v8>;
 		backlight = <&backlight_dsi>;
 		reset-gpios = <&gpio1 29 GPIO_ACTIVE_LOW>;
+		mantix,tp-rstn-gpios = <&gpio1 24 GPIO_ACTIVE_LOW>;
 
 		port {
 			panel_in: endpoint {
@@ -1370,7 +1372,6 @@
 	ports {
 		port@1 {
 			reg = <1>;
-
 			mipi_dsi_out: endpoint {
 				remote-endpoint = <&panel_in>;
 			};
