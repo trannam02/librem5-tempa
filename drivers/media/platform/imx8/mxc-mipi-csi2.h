@@ -233,6 +233,7 @@ struct mxc_mipi_csi2_dev {
 
 	struct media_pad pads[MXC_MIPI_CSI2_VCX_PADS_NUM];
 	struct v4l2_mbus_framefmt format;
+	struct v4l2_ctrl_handler ctrl_handler;
 
 	void __iomem *csr_regs;
 	void __iomem *base_regs;

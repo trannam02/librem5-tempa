@@ -22,6 +22,7 @@
 #include <linux/slab.h>
 #include <linux/spinlock.h>
 #include <linux/videodev2.h>
+#include <media/v4l2-ctrls.h>
 #include <media/v4l2-fwnode.h>
 #include <media/v4l2-subdev.h>
 #include <media/v4l2-device.h>
@@ -532,13 +533,19 @@ static int subdev_notifier_bound(struct v4l2_async_notifier *notifier,
 				 struct v4l2_async_subdev *asd)
 {
 	struct mxc_mipi_csi2_dev *csi2dev = notifier_to_mipi_dev(notifier);
-
+	int err;
 	/* Find platform data for this sensor subdev */
 	if (csi2dev->asd.match.fwnode == of_fwnode_handle(subdev->dev->of_node))
 		csi2dev->sensor_sd = subdev;
 
 	if (subdev == NULL)
 		return -EINVAL;
+	err = v4l2_ctrl_add_handler(&csi2dev->ctrl_handler,
+				    csi2dev->sensor_sd->ctrl_handler,
+				    NULL, true);
+	if (err)
+		v4l2_err(&csi2dev->v4l2_dev, "Failed to set controls");
+
 
 	v4l2_info(&csi2dev->v4l2_dev, "Registered sensor subdevice: %s\n",
 		  subdev->name);
@@ -643,6 +650,12 @@ static int mipi_csi2_probe(struct platform_device *pdev)
 	csi2dev->sd.flags |= V4L2_SUBDEV_FL_HAS_DEVNODE;
 	csi2dev->sd.dev = &pdev->dev;
 
+	ret = v4l2_ctrl_handler_init(&csi2dev->ctrl_handler, 16);
+	if (ret < 0) {
+		dev_err(&pdev->dev, "%s--Cannot init ctrl handler (%d)\n", __func__, ret);
+		return ret;
+	}
+	csi2dev->sd.ctrl_handler = &csi2dev->ctrl_handler;
 	/* First register a v4l2 device */
 	ret = v4l2_device_register(dev, &csi2dev->v4l2_dev);
 	if (ret) {
