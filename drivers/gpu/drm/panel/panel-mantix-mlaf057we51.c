@@ -21,6 +21,7 @@
 #define DRV_NAME "panel-mantix-mlaf057we51"
 
 /* Manufacturer specific Commands send via DSI */
+#define MANTIX_CMD_SPI_FINISH           0x90
 #define MANTIX_CMD_OTP_STOP_RELOAD_MIPI 0x41
 #define MANTIX_CMD_INT_CANCEL           0x4C
 #define MANTIX_CMD_SPI_FINISH           0x90
