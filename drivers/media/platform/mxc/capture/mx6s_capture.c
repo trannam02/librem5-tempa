@@ -1704,6 +1704,15 @@ static int mx6s_vidioc_queryctrl(struct file *file, void *fh,
 	return v4l2_queryctrl(ctrl_handler, qc);
 }
 
+static int mx6s_vidioc_s_ctrl(struct file *file, void *fh,
+			      struct v4l2_control *a)
+{
+	struct mx6s_csi_dev *csi_dev = video_drvdata(file);
+	struct v4l2_subdev *sd = csi_dev->sd;
+	struct v4l2_ctrl_handler *ctrl_handler = sd->ctrl_handler;
+	return v4l2_s_ctrl(fh, ctrl_handler, a);
+}
+
 static int mx6s_vidioc_enum_framesizes(struct file *file, void *priv,
 					 struct v4l2_frmsizeenum *fsize)
 {
@@ -1796,6 +1805,7 @@ static const struct v4l2_ioctl_ops mx6s_csi_ioctl_ops = {
 	.vidioc_g_parm        = mx6s_vidioc_g_parm,
 	.vidioc_s_parm        = mx6s_vidioc_s_parm,
 	.vidioc_queryctrl	= mx6s_vidioc_queryctrl,
+	.vidioc_s_ctrl		= mx6s_vidioc_s_ctrl,
 	.vidioc_enum_framesizes = mx6s_vidioc_enum_framesizes,
 	.vidioc_enum_frameintervals = mx6s_vidioc_enum_frameintervals,
 };
