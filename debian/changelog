@@ -1,3 +1,20 @@
+linux-next-librem5 (5.9.3+librem5.1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [6f50b10] arm64: dts: imx8mq: cool using cpufreq at 50 and idle injection at 60 deg
+  * [ab67803] arm64: dts: imx8mq: set gpu_alert temp to 65 degrees
+  * [e936003] Merge tag 'v5.9.2' into stable/5.9.2
+  * [f652069] Merge tag 'v5.9.3' into stable/5.9.3
+
+  [ Guido Günther ]
+  * [2b7335a] arm64: dts: Add Librem5 Evergreen
+  * [35cf1a7] arm64: dts: Bump near-level
+  * [23a007d] drm: etnaviv: Add lockdep annotations for context lock
+  * [9e4e864] drm: etnaviv: Unmap gems on gem_close
+  * [ae0de8d] drm/panel: mantix: Tweak init sequence (Closes: #226)
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 03 Nov 2020 12:29:20 +0100
+
 linux-next-librem5 (5.9.1+librem5.1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
