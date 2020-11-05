@@ -1122,6 +1122,7 @@
 				    <&clk IMX8MQ_CLK_DUMMY>;
 				clock-names = "disp-axi", "csi_mclk", "disp_dcic";
 				power-domains = <&pgc_mipi_csi1>;
+				interconnects = <&noc IMX8MQ_ICM_CSI1 &noc IMX8MQ_ICS_DRAM>;
 				status = "disabled";
 			};
 
@@ -1156,6 +1157,7 @@
 				    <&clk IMX8MQ_CLK_DUMMY>;
 				clock-names = "disp-axi", "csi_mclk", "disp_dcic";
 				power-domains = <&pgc_mipi_csi2>;
+				interconnects = <&noc IMX8MQ_ICM_CSI2 &noc IMX8MQ_ICS_DRAM>;
 				status = "disabled";
 			};
 
