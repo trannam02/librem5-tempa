@@ -47,6 +47,7 @@
 #include <media/v4l2-ioctl.h>
 #include <media/videobuf2-core.h>
 #include <media/videobuf2-dma-contig.h>
+#include <linux/interconnect.h>
 
 #define MX6S_CAM_DRV_NAME "mx6s-csi"
 #define MX6S_CAM_VERSION "0.0.1"
@@ -344,6 +345,9 @@ struct mx6s_csi_dev {
 	bool csi_two_8bit_sensor_mode;
 	const struct mx6s_csi_soc *soc;
 	struct mx6s_csi_mux csi_mux;
+
+	struct icc_path			*icc_path;
+	s32				icc_path_bw;
 };
 
 static const struct of_device_id mx6s_csi_dt_ids[];
@@ -1918,6 +1922,31 @@ static int mx6sx_register_subdevs(struct mx6s_csi_dev *csi_dev)
 	return ret;
 }
 
+static int init_icc(struct platform_device *pdev)
+{
+	struct v4l2_device *v4l2_dev = dev_get_drvdata(&pdev->dev);
+	struct mx6s_csi_dev *csi_dev = container_of(v4l2_dev,
+						struct mx6s_csi_dev, v4l2_dev);
+	int ret;
+
+	/* Optional interconnect request */
+	csi_dev->icc_path = of_icc_get(&pdev->dev, NULL);
+	if (IS_ERR(csi_dev->icc_path)) {
+		ret = PTR_ERR(csi_dev->icc_path);
+		if (ret == -EPROBE_DEFER)
+			return ret;
+
+		csi_dev->icc_path = NULL;
+	}
+
+	/* Force DDRC high on imx8mq: */
+	csi_dev->icc_path_bw = 678900;
+
+	icc_set_bw(csi_dev->icc_path, 0, csi_dev->icc_path_bw);
+
+	return 0;
+}
+
 static int mx6s_csi_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
@@ -2036,6 +2065,10 @@ static int mx6s_csi_probe(struct platform_device *pdev)
 
 	mutex_unlock(&csi_dev->lock);
 
+	ret = init_icc(pdev);
+	if (ret)
+		goto err_irq;
+
 	ret = mx6sx_register_subdevs(csi_dev);
 	if (ret < 0)
 		goto err_irq;
@@ -2062,18 +2095,31 @@ static int mx6s_csi_remove(struct platform_device *pdev)
 	v4l2_device_unregister(&csi_dev->v4l2_dev);
 
 	pm_runtime_disable(csi_dev->dev);
+
+	icc_put(csi_dev->icc_path);
+
 	return 0;
 }
 
 static int mx6s_csi_runtime_suspend(struct device *dev)
 {
-	dev_dbg(dev, "csi v4l2 busfreq high release.\n");
+	struct v4l2_device *v4l2_dev = dev_get_drvdata(dev);
+	struct mx6s_csi_dev *csi_dev = container_of(v4l2_dev,
+						struct mx6s_csi_dev, v4l2_dev);
+
+	icc_set_bw(csi_dev->icc_path, 0, 0);
+
 	return 0;
 }
 
 static int mx6s_csi_runtime_resume(struct device *dev)
 {
-	dev_dbg(dev, "csi v4l2 busfreq high request.\n");
+	struct v4l2_device *v4l2_dev = dev_get_drvdata(dev);
+	struct mx6s_csi_dev *csi_dev = container_of(v4l2_dev,
+						struct mx6s_csi_dev, v4l2_dev);
+
+	icc_set_bw(csi_dev->icc_path, 0, csi_dev->icc_path_bw);
+
 	return 0;
 }
 
