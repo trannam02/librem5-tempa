@@ -1,3 +1,20 @@
+linux-librem5 (5.9.5+librem5.1) amber-phone; urgency=medium
+
+  [ Guido Günther ]
+  * [b7b79cc] librem5: Build in lcd backlight helper (Closes: #229)
+  * [ebfc304] dt-bindings: vendor-prefixes: Add ys vendor prefix
+  * [248580c] drm/panel: mantix: Allow to specify default mode for different panels
+  * [6d9728a] drm/panel: mantix: Support panel from Shenzhen Yashi Changhua Intelligent Technology Co
+  * [dce9ff3] dt-binding: display: mantix: Add compatible for panel from YS
+  * [7414852] arm64: dts: librem5: Add label for the LCD panel
+  * [3296a59] arm64: dts: librem5r4: Use concrete panel type
+
+  [ Martin Kepplinger ]
+  * [91a92cb] arm64: dts: imx8mq-librem5-r2: set nearlevel to 120
+  * [c9a4147] Merge tag 'v5.9.5' into stable/5.9.5
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 05 Nov 2020 17:03:22 +0100
+
 linux-next-librem5 (5.9.3+librem5.1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
