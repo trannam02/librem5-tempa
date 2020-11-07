@@ -1313,6 +1313,7 @@
 		maxim,over-heat-temp = <700>;
 		maxim,over-volt = <4500>;
 		maxim,rsns-microohm = <5000>;
+		maxim,termination-current = <160000>;
 		maxim,vchg-4V2;
 	};
 
