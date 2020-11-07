@@ -525,6 +525,8 @@ void etnaviv_gem_close_object(struct drm_gem_object *obj, struct drm_file *unuse
 		return;
 
 	WARN_ON(is_active(etnaviv_obj));
+	if (is_active(etnaviv_obj))
+	    return;
 
 	/*
 	 * userspace wants to release the handle so we need to remove
