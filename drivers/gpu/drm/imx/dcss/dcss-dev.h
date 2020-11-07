@@ -8,6 +8,7 @@
 
 #include <drm/drm_fourcc.h>
 #include <drm/drm_plane.h>
+#include <linux/interconnect.h>
 #include <linux/io.h>
 #include <linux/pm.h>
 #include <video/videomode.h>
@@ -87,6 +88,8 @@ struct dcss_dev {
 	struct clk *pll_phy_ref_clk;
 
 	bool hdmi_output;
+	struct icc_path *icc_path;
+	u32 icc_peak_bw;
 
 	void (*disable_callback)(void *data);
 	struct completion disable_completion;
