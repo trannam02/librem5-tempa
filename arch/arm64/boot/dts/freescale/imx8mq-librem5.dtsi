@@ -1384,8 +1384,8 @@
 	};
 
 	/* Samsung S5K3L6XX - 13MP Rear-Facing Camera */
-	camera2: camera2@10 {
-		reg = <0x10>;
+	camera2: camera2@2d {
+		reg = <0x2d>;
 		status = "disabled";
 	};
 
