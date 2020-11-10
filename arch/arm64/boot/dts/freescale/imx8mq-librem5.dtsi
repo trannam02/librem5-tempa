@@ -1332,7 +1332,7 @@
 	};
 
 	/* SKHynix YACG4D0C9SHC - 8MP Front-Facing Camera */
-	camera1@20 {
+	camera1: camera1@20 {
 		reg = <0x20>;
 		status = "disabled";
 	};
@@ -1384,7 +1384,7 @@
 	};
 
 	/* Samsung S5K3L6XX - 13MP Rear-Facing Camera */
-	camera2@10 {
+	camera2: camera2@10 {
 		reg = <0x10>;
 		status = "disabled";
 	};
