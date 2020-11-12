@@ -244,6 +244,7 @@ struct mxc_mipi_csi2_dev {
 	struct clk *clk_core;
 	struct clk *clk_esc;
 	struct clk *clk_pxl;
+	struct clk *clk_clko2;
 
 	struct csis_hw_reset		hw_reset;
 	struct csis_phy_gpr		phy_gpr;

@@ -249,6 +249,12 @@ static int mipi_csi2_clk_init(struct mxc_mipi_csi2_dev *csi2dev)
 		return PTR_ERR(csi2dev->clk_pxl);
 	}
 
+	csi2dev->clk_clko2 = devm_clk_get(dev, "clk_clko2");
+	if (IS_ERR(csi2dev->clk_clko2)) {
+		dev_err(dev, "failed to get clko2 clk\n");
+		return PTR_ERR(csi2dev->clk_clko2);
+	}
+
 	return 0;
 }
 
@@ -272,6 +278,11 @@ static int mipi_csi2_clk_enable(struct mxc_mipi_csi2_dev *csi2dev)
 		dev_err(dev, "%s, prepare clk_pxl error\n", __func__);
 		return ret;
 	}
+	ret = clk_prepare_enable(csi2dev->clk_clko2);
+	if (ret < 0) {
+		dev_err(dev, "%s, pre clk_clko2 error\n", __func__);
+		return ret;
+	}
 	return ret;
 }
 
@@ -280,6 +291,7 @@ static void mipi_csi2_clk_disable(struct mxc_mipi_csi2_dev *csi2dev)
 	clk_disable_unprepare(csi2dev->clk_core);
 	clk_disable_unprepare(csi2dev->clk_esc);
 	clk_disable_unprepare(csi2dev->clk_pxl);
+	clk_disable_unprepare(csi2dev->clk_clko2);
 }
 
 static int mipi_csi2_open(struct v4l2_subdev *sd, struct v4l2_subdev_fh *fh)
