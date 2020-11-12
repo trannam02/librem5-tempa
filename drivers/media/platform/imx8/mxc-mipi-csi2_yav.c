@@ -669,6 +669,9 @@ static int mipi_csi2_probe(struct platform_device *pdev)
 	pm_runtime_enable(&pdev->dev);
 	mipi_csi2_clk_disable(csi2dev);
 
+	/* XXX enable runtime pm when drivers can resume it */
+	pm_runtime_forbid(&pdev->dev);
+
 	return 0;
 
 e_clkdis:
