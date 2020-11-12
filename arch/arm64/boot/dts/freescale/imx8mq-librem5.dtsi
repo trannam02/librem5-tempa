@@ -1461,6 +1461,7 @@
 		ti,boost-max-current = <500000>; /* uA */
 		ti,use-vinmin-threshold = <1>; /* enable VINDPM */
 		ti,vinmin-threshold = <3900000>; /* uV */
+		ti,auto_dpdm_disable;
 		monitored-battery = <&bat>;
 		power-supplies = <&tps65982>;
 		otg-gpios = <&gpio3 4 GPIO_ACTIVE_HIGH>;
