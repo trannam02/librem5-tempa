@@ -1,3 +1,48 @@
+linux-librem5 (5.9.8+librem5.1) amber-phone; urgency=high
+
+  [ Sebastian Krzyszkowiak ]
+  * [0120d40] imx8mq-librem5-r4: Drop workaround for hangs from i2c0
+  * [baa7c22] librem5_defconfig: Enable more networking and crypto related options
+  * [8c3750c] librem5_defconfig: Enable more dm and fs related options
+  * [c6dfab5] librem5_defconfig: Enable more USB related options
+  * [f3a1606] librem5_defconfig: Enable SELinux
+  * [451fe3e] librem5_defconfig: Enable CONFIG_MODVERSIONS
+  * [17cf5ba] power: supply: bq25890: Use the correct range for IILIM register
+
+  [ Martin Kepplinger ]
+  * [f5ec677] staging: media: imx: Split config option in 2
+  * [d9ea9f5] librem5_defconfig: enable VIDEO_IMX7_CSI
+  * [ed1b00e] media: platform: enable the imx8 capture driver
+  * [35f8e32] librem5_defconfig: enable IMX8_MIPI_CSI2_YAV and IMX8_JPEG
+  * [2424c82] librem5_defconfig: enable the OV5640 camera driver
+  * [b0eb67f] arm64: dts: imx8mq-librem5: split pinctrl csi1 and csi2
+  * [2138c56] arm64: dts: imx8mq-librem5: add labels to camera nodes
+  * [d0cf6aa] arm64: dts: imx8mx-librem5: fix camera2 i2c address
+  * [197c208] arm64: dts: imx8mq-librem5-r3: add reg_camera1_pwr_en
+  * [c5bea02] arm64: dts: imx8mq-librem5: add reg_camera_pwr_en
+  * [d056ab5] arm64: dts: imx8mq-librem5-r4: add reg_camera1_pwr_en
+  * [cccf8da] arm64: dts: imx8mq-librem5: add optional cam dts descriptions
+  * [ffb833b] hack: media: imx8: mxc-mipi-csi2_yav: disable runtime pm
+  * [0b4a993] Merge tag 'v5.9.8' into stable/5.9.8
+
+  [ Guido Günther ]
+  * [ec7a640] arm64: dts: imx8mq: Add csi aliases
+  * [6b87021] media: imx8: mxc-mipi-csi2_yav: add clko2
+  * [3602972] drm: mhdp: Include platform-device.h
+  * [af7784b] drm: etnaviv: HACK: Don't try to unmap active objects
+  * [2860ae9] drm/imx: dcss: Add interconnect support
+  * [b7f1d13] arm64/dts: imx8mq: Add interconnect for DCSS
+
+  [ Angus Ainslie ]
+  * [6da6c97] arm64: dts: imx8mq: add the csi devices
+  * [8d93a2c] media: platform: imx8: add mipi-csi2 driver
+  * [233402e] include: linux: video2dev: add V4L2_PIX_FMT_YUV24 video type
+  * [219699d] arm64: dts: imx8mq-librem5-devkit: add the camera
+  * [e519065] media: mxc: Drop v4l subdev g_parm modifications
+  * [bb584c2] media: imx8: mxc-mipi-csi2_yav: use the correct sub device
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Fri, 13 Nov 2020 08:57:39 +0100
+
 linux-librem5 (5.9.5+librem5.1) amber-phone; urgency=medium
 
   [ Guido Günther ]
