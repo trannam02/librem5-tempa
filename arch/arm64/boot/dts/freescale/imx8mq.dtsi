@@ -1114,13 +1114,13 @@
 			};
 
 			csi1_bridge: csi1_bridge@30a90000 {
-				compatible = "fsl,imx7-csi";
+				compatible = "fsl,imx8mq-csi", "fsl,imx6s-csi";
 				reg = <0x30a90000 0x10000>;
 				interrupts = <GIC_SPI 42 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&clk IMX8MQ_CLK_DUMMY>,
 				    <&clk IMX8MQ_CLK_CSI1_ROOT>,
 				    <&clk IMX8MQ_CLK_DUMMY>;
-				clock-names = "disp-axi", "mclk", "disp_dcic";
+				clock-names = "disp-axi", "csi_mclk", "disp_dcic";
 				power-domains = <&pgc_mipi_csi1>;
 				status = "disabled";
 			};
@@ -1148,7 +1148,7 @@
 			};
 
 			csi2_bridge: csi2_bridge@30b80000 {
-				compatible = "fsl,imx7-csi";
+				compatible = "fsl,imx8mq-csi", "fsl,imx6s-csi";
 				reg = <0x30b80000 0x10000>;
 				interrupts = <GIC_SPI 43 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&clk IMX8MQ_CLK_DUMMY>,
