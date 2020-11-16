@@ -61,7 +61,7 @@
 };
 
 &proximity {
-	proximity-near-level = <300>;
+	proximity-near-level = <10>;
 };
 
 &lcd_panel {
