@@ -17,6 +17,8 @@
 #include <linux/of_gpio.h>
 #include <linux/of_graph.h>
 #include <linux/regulator/consumer.h>
+#include <linux/pm_runtime.h>
+#include <linux/pm.h>
 #include <linux/slab.h>
 
 #include <media/media-entity.h>
@@ -1287,6 +1289,9 @@ static int s5k5baf_set_power(struct v4l2_subdev *sd, int on)
 		ret = s5k5baf_power_on(state); // TODO: test this
 		if (ret < 0)
 			goto out;
+
+		/* TODO runtime pm or remove the s_power callback */
+
 		// load global register set
 		//ret = s5k3l6_hw_set_video_bus(state);
 		if (ret < 0)
@@ -1322,6 +1327,7 @@ static void s5k3l6_hw_set_stream(struct s5k5baf *state, int enable)
 static int s5k5baf_s_stream(struct v4l2_subdev *sd, int on)
 {
 	struct s5k5baf *state = to_s5k5baf(sd);
+	struct i2c_client *c = v4l2_get_subdevdata(&state->sd);
 	int ret = 0;
 
 	mutex_lock(&state->lock);
@@ -1332,6 +1338,14 @@ static int s5k5baf_s_stream(struct v4l2_subdev *sd, int on)
 	}
 
 	if (on) {
+		ret = pm_runtime_get_sync(&c->dev);
+		if (ret < 0) {
+			dev_err(&c->dev, "%s: pm_runtime_get failed: %d\n",
+				__func__, ret);
+			pm_runtime_put_noidle(&c->dev);
+			goto out;
+		}
+
 		//ret = s5k5baf_hw_set_crop_rects(state);
 		s5k3l6_hw_set_config(state);
 		if (ret < 0)
@@ -1339,6 +1353,8 @@ static int s5k5baf_s_stream(struct v4l2_subdev *sd, int on)
 		s5k3l6_hw_set_stream(state, 1);
 	} else {
 		s5k3l6_hw_set_stream(state, 0);;
+		pm_runtime_mark_last_busy(&c->dev);
+		pm_runtime_put_autosuspend(&c->dev);
 	}
 	ret = s5k5baf_clear_error(state);
 	if (!ret)
@@ -1392,6 +1408,7 @@ static int s5k5baf_s_frame_interval(struct v4l2_subdev *sd,
 {
 	struct s5k5baf *state = to_s5k5baf(sd);
 
+	/* TODO runtime pm */
 	mutex_lock(&state->lock);
 	s5k5baf_set_frame_interval(state, fi);
 	mutex_unlock(&state->lock);
@@ -1753,11 +1770,20 @@ static int s5k5baf_s_ctrl(struct v4l2_ctrl *ctrl)
 {
 	struct v4l2_subdev *sd = ctrl_to_sd(ctrl);
 	struct s5k5baf *state = to_s5k5baf(sd);
+	struct i2c_client *c = v4l2_get_subdevdata(&state->sd);
 	int ret;
 
 	v4l2_dbg(1, debug, sd, "ctrl: %s, value: %d\n", ctrl->name, ctrl->val);
 
 	mutex_lock(&state->lock);
+
+	ret = pm_runtime_get_sync(&c->dev);
+	if (ret < 0) {
+		dev_err(&c->dev, "%s: pm_runtime_get failed: %d\n",
+			__func__, ret);
+		pm_runtime_put_noidle(&c->dev);
+		return ret;
+	}
 
 	if (state->power == 0)
 		goto unlock;
@@ -1824,6 +1850,10 @@ static int s5k5baf_s_ctrl(struct v4l2_ctrl *ctrl)
 	}
 unlock:
 	ret = s5k5baf_clear_error(state);
+
+	pm_runtime_mark_last_busy(&c->dev);
+	pm_runtime_put_autosuspend(&c->dev);
+
 	mutex_unlock(&state->lock);
 	return ret;
 }
@@ -1997,6 +2027,40 @@ static const struct v4l2_subdev_ops s5k5baf_subdev_ops = {
 	.pad = &s5k5baf_pad_ops,
 	.video = &s5k5baf_video_ops,
 };
+
+static int __maybe_unused s5k3l6_suspend(struct device *dev)
+{
+	struct i2c_client *client = to_i2c_client(dev);
+	struct v4l2_subdev *sd = i2c_get_clientdata(client);
+	struct s5k5baf *state = to_s5k5baf(sd);
+
+	dev_dbg(dev, "%s\n", __func__);
+
+	if (state->streaming)
+		s5k3l6_hw_set_stream(state, 0);
+
+	s5k5baf_power_off(state);
+
+	return 0;
+}
+
+static int __maybe_unused s5k3l6_resume(struct device *dev)
+{
+	struct i2c_client *client = to_i2c_client(dev);
+	struct v4l2_subdev *sd = i2c_get_clientdata(client);
+	struct s5k5baf *state = to_s5k5baf(sd);
+	int ret;
+
+	dev_dbg(dev, "%s\n", __func__);
+
+	ret = s5k5baf_power_on(state);
+	msleep(500);
+
+	if (state->streaming)
+		s5k3l6_hw_set_stream(state, 1);
+
+	return 0;
+}
 
 static int s5k5baf_configure_gpios(struct s5k5baf *state)
 {
@@ -2232,12 +2296,6 @@ static int s5k5baf_probe(struct i2c_client *c)
 		dev_info(&c->dev, "revision number: 0x%X\n", test);
 	}
 
-#if 0
-	s5k5baf_power_off(state);
-	if (ret < 0)
-		goto err_me;
-#endif
-
 	ret = s5k5baf_initialize_ctrls(state);
 	if (ret < 0)
 		goto err_me;
@@ -2245,6 +2303,11 @@ static int s5k5baf_probe(struct i2c_client *c)
 	ret = v4l2_async_register_subdev(&state->sd);
 	if (ret < 0)
 		goto err_ctrl;
+
+	pm_runtime_set_active(&c->dev);
+	pm_runtime_enable(&c->dev);
+	pm_runtime_set_autosuspend_delay(&c->dev, 3000);
+	pm_runtime_use_autosuspend(&c->dev);
 
 	return 0;
 
@@ -2269,8 +2332,14 @@ static int s5k5baf_remove(struct i2c_client *c)
 	v4l2_device_unregister_subdev(sd);
 	media_entity_cleanup(&sd->entity);
 
+	pm_runtime_disable(&c->dev);
+	pm_runtime_set_suspended(&c->dev);
+	pm_runtime_put_noidle(&c->dev);
+
 	return 0;
 }
+
+UNIVERSAL_DEV_PM_OPS(s5k3l6_pm_ops, s5k3l6_suspend, s5k3l6_resume, NULL);
 
 static const struct i2c_device_id s5k5baf_id[] = {
 	{ S5K5BAF_DRIVER_NAME, 0 },
@@ -2286,6 +2355,7 @@ MODULE_DEVICE_TABLE(of, s5k5baf_of_match);
 
 static struct i2c_driver s5k5baf_i2c_driver = {
 	.driver = {
+		.pm = &s5k3l6_pm_ops,
 		.of_match_table = s5k5baf_of_match,
 		.name = S5K5BAF_DRIVER_NAME
 	},
