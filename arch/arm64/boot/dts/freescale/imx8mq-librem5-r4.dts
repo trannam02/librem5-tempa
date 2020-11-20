@@ -49,6 +49,10 @@
 	ti,termination-current = <144000>;  /* uA */
 };
 
+&camera1 {
+	vdd1-supply = <&reg_camera1_pwr_en>;
+};
+
 /delete-node/ &dcss_dsi_out;
 /delete-node/ &mipi_dsi_dcss_in;
 &dcss {
