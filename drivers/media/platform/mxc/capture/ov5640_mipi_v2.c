@@ -28,6 +28,8 @@
 #include <linux/of_gpio.h>
 #include <linux/pinctrl/consumer.h>
 #include <linux/regulator/consumer.h>
+#include <linux/pm_runtime.h>
+#include <linux/pm.h>
 #include <linux/v4l2-mediabus.h>
 #include <media/v4l2-device.h>
 #include <media/v4l2-ctrls.h>
@@ -430,6 +432,8 @@ static int ov5640_remove(struct i2c_client *client);
 
 static s32 ov5640_read_reg(struct ov5640 *sensor, u16 reg, u8 *val);
 static s32 ov5640_write_reg(struct ov5640 *sensor, u16 reg, u8 val);
+static int __maybe_unused ov5640_suspend(struct device *dev);
+static int __maybe_unused ov5640_resume(struct device *dev);
 #ifdef CONFIG_OF
 static const struct of_device_id ov5640_mipi_v2_of_match[] = {
 	{ .compatible = "ovti,ov5640_mipi",
@@ -447,6 +451,8 @@ static const struct i2c_device_id ov5640_id[] = {
 
 MODULE_DEVICE_TABLE(i2c, ov5640_id);
 
+UNIVERSAL_DEV_PM_OPS(ov5640_pm_ops, ov5640_suspend, ov5640_resume, NULL);
+
 static struct i2c_driver ov5640_i2c_driver = {
 	.driver = {
 		  .owner = THIS_MODULE,
@@ -454,6 +460,7 @@ static struct i2c_driver ov5640_i2c_driver = {
 #ifdef CONFIG_OF
 		  .of_match_table = of_match_ptr(ov5640_mipi_v2_of_match),
 #endif
+		  .pm = &ov5640_pm_ops,
 		  },
 	.probe  = ov5640_probe,
 	.remove = ov5640_remove,
@@ -1086,6 +1093,14 @@ static int ov5640_change_mode_exposure_calc(struct ov5640 *sensor,
 		pModeSetting == NULL || ArySize == 0)
 		return -EINVAL;
 
+	retval = pm_runtime_get_sync(&sensor->i2c_client->dev);
+	if (retval < 0) {
+		dev_err(&sensor->i2c_client->dev, "%s: pm_runtime_get fail: %d\n",
+			__func__, retval);
+		pm_runtime_put_noidle(&sensor->i2c_client->dev);
+		return retval;
+	}
+
 	/* auto focus */
 	/* OV5640_auto_focus();//if no af function, just skip it */
 
@@ -1181,6 +1196,8 @@ static int ov5640_change_mode_exposure_calc(struct ov5640 *sensor,
 	OV5640_set_shutter(sensor, cap_shutter);
 
 err:
+	pm_runtime_mark_last_busy(&sensor->i2c_client->dev);
+	pm_runtime_put_autosuspend(&sensor->i2c_client->dev);
 	return retval;
 }
 
@@ -1212,6 +1229,14 @@ static int ov5640_change_mode_direct(struct ov5640 *sensor,
 		pModeSetting == NULL || ArySize == 0)
 		return -EINVAL;
 
+	retval = pm_runtime_get_sync(&sensor->i2c_client->dev);
+	if (retval < 0) {
+		dev_err(&sensor->i2c_client->dev, "%s: pm_runtime_get fail: %d\n",
+			__func__, retval);
+		pm_runtime_put_noidle(&sensor->i2c_client->dev);
+		return retval;
+	}
+
 	/* turn off AE/AG */
 	OV5640_turn_on_AE_AG(sensor, 0);
 
@@ -1225,6 +1250,8 @@ static int ov5640_change_mode_direct(struct ov5640 *sensor,
 	OV5640_turn_on_AE_AG(sensor, 1);
 
 err:
+	pm_runtime_mark_last_busy(&sensor->i2c_client->dev);
+	pm_runtime_put_autosuspend(&sensor->i2c_client->dev);
 	return retval;
 }
 
@@ -1245,6 +1272,14 @@ static int ov5640_init_mode(struct ov5640 *sensor,
 		&& (mode != ov5640_mode_INIT)) {
 		dev_err(dev, "Wrong ov5640 mode detected!\n");
 		return -1;
+	}
+
+	retval = pm_runtime_get_sync(dev);
+	if (retval < 0) {
+		dev_err(dev, "%s: pm_runtime_get fail: %d\n",
+			__func__, retval);
+		pm_runtime_put_noidle(dev);
+		return retval;
 	}
 
 	dn_mode = ov5640_mode_info_data[frame_rate][mode].dn_mode;
@@ -1296,6 +1331,8 @@ static int ov5640_init_mode(struct ov5640 *sensor,
 	msleep(msec_wait4stable);
 
 err:
+	pm_runtime_mark_last_busy(dev);
+	pm_runtime_put_autosuspend(dev);
 	return retval;
 }
 
@@ -1750,9 +1787,16 @@ static int ov5640_s_stream(struct v4l2_subdev *sd, int enable)
 	dev_err(dev, "s_stream %s: %d\n", sd->devnode->name, enable);
 	if (enable) {
 		OV5640_stream_on(sensor);
-	}
-	else
+		ret = pm_runtime_get_sync(&client->dev);
+		if (ret < 0) {
+			pm_runtime_put_noidle(&client->dev);
+			return ret;
+		}
+	} else {
 		OV5640_stream_off(sensor);
+		pm_runtime_mark_last_busy(&client->dev);
+		pm_runtime_put_autosuspend(&client->dev);
+	}
 	return ret;
 }
 
@@ -1796,6 +1840,37 @@ static void ov5640_adjust_setting_20mhz(void)
 	for (i = 0; i < array_size; i++, regsetting++)
 		if (regsetting->u16RegAddr == 0x3037)
 			regsetting->u8Val = 0x17;
+}
+
+static int __maybe_unused ov5640_suspend(struct device *dev)
+{
+	struct i2c_client *client = to_i2c_client(dev);
+	struct ov5640 *sensor = to_ov5640(client);
+
+	dev_dbg(dev, "%s\n", __func__);
+
+	ov5640_power_down(sensor, 1);
+	clk_disable_unprepare(sensor->sensor_clk);
+
+	return 0;
+}
+
+static int __maybe_unused ov5640_resume(struct device *dev)
+{
+	struct i2c_client *client = to_i2c_client(dev);
+	struct ov5640 *sensor = to_ov5640(client);
+	int ret;
+
+	dev_dbg(dev, "%s\n", __func__);
+
+	ret = clk_prepare_enable(sensor->sensor_clk);
+	if (ret < 0)
+		return ret;
+
+	ov5640_power_down(sensor, 0);
+	msleep(100);
+
+	return 0;
 }
 
 /*!
@@ -1923,6 +1998,19 @@ static int ov5640_probe(struct i2c_client *client,
 		return -ENODEV;
 	}
 
+	v4l2_i2c_subdev_init(&sensor->subdev, client, &ov5640_subdev_ops);
+
+	sensor->subdev.grp_id = 678;
+	retval = v4l2_async_register_subdev(&sensor->subdev);
+	if (retval < 0)
+		dev_err(&client->dev, "Async register failed, ret=%d\n",
+			retval);
+
+	pm_runtime_set_active(&client->dev);
+	pm_runtime_enable(&client->dev);
+
+	pm_runtime_set_autosuspend_delay(&client->dev, 3000);
+	pm_runtime_use_autosuspend(&client->dev);
 
 	retval = init_device(sensor);
 	if (retval < 0) {
@@ -1933,16 +2021,9 @@ static int ov5640_probe(struct i2c_client *client,
 		return retval;
 	}
 
-	v4l2_i2c_subdev_init(&sensor->subdev, client, &ov5640_subdev_ops);
-
-	sensor->subdev.grp_id = 678;
-	retval = v4l2_async_register_subdev(&sensor->subdev);
-	if (retval < 0)
-		dev_err(&client->dev, "Async register failed, ret=%d\n",
-			retval);
-
 	OV5640_stream_off(sensor);
 	dev_info(dev, "Camera is found\n");
+
 	return retval;
 }
 
