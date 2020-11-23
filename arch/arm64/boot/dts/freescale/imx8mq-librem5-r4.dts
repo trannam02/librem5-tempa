@@ -39,6 +39,10 @@
 			"0",  "0", "-1";
 };
 
+&bat {
+	maxim,rsns-microohm = <1667>;
+};
+
 &bq25895 {
 	ti,battery-regulation-voltage = <4200000>; /* uV */
 	ti,charge-current = <1500000>; /* uA */
