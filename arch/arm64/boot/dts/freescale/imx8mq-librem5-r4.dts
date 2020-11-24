@@ -49,7 +49,7 @@
 	ti,termination-current = <144000>;  /* uA */
 };
 
-&camera1 {
+&camera_front {
 	vdd1-supply = <&reg_camera1_pwr_en>;
 };
 
