@@ -1,3 +1,77 @@
+linux-librem5 (5.9.11+librem5.1) amber-phone; urgency=medium
+
+  [ Guido Günther ]
+  * [66a3d4a] arm64: dts: librem5-r4: Adjust near level
+  * [d642355] usb: typec: tps6598x: Add more register definitions
+  * [26da8d0] usb: typec: tps6598x: Add debugfs
+  * [9050e30] usb: typec: tps6589x: Handle DP alt mode changes via extcon
+  * [7e2a5a9] drm: cadence/mhdp: Add runtime pm stubs
+  * [970806d] drm: cadence/mhdp: Wire up extcon
+  * [57012b3] drm: cadence/mhdp: Don't power on phy before alt mode got negotiated
+  * [6eb651d] arm64: dtbs: librem5: Connect extcon
+  * [25c600f] arm64: dts: librem5: Drop separte DP device tree
+  * [881a096] arm64: dts: librem5r4: Set sense resistor value
+  * [18cf9a2] media: mxc-csi: Fail on inexistent alias
+  * [44ea1ef] drm/bridge: cadence: Fix typo in debug message
+  * [0253a2a] power: bq25890: Add of_node to power supply config
+  * [2490023] power: bq25890: Disable OTG and enable charging when power is supplied.
+  * [7fae627] usb: typec: tps6598x: Notify about power status changes
+  * [a87c302] arm64: dts: librem5: Add usb-c chip as supplier for the charger
+  * [16e8405] arm64: dts: librem5: Add OTG pin to charger
+
+  [ Laurentiu Palcu ]
+  * [9fa3d2b] MLK-24608: drm/imx/dcss: disallow certain modes
+
+  [ Sandor Yu ]
+  * [9b9aabd] LF-1512: drm: cdns mhdp: avoid potentially overflowing
+
+  [ Martin Kepplinger ]
+  * [b956ff5] arm64: dts: librem5: remove cam.dts
+  * [6c0226a] Revert "hack: media: imx8: mxc-mipi-csi2_yav: disable runtime pm"
+  * [a04a822] arm64: dts: imx8mq-librem5-devkit: describe nxp camera driver
+  * [732467a] arm64: dts: imx8mq-librem5-devkit: fix mipi csi nodes
+  * [f135c54] librem5_defconfig: enable mxc/mx8 csi capture drivers
+  * [93163da] media: mxc: ov5640_mipi_v2: add runtime pm
+  * [fd0821f] TODO media: i2c: add a driver for the s5k3l6xx camera
+  * [513e012] librem5_defconfig: enable HI846 and S5K3L6XX camera drivers
+  * [2550ccd] hack: media: mxc: mx6s_capture: add imx8mq interconnect bandwith requests
+  * [42ead02] hack: arm64: dts: imx8mq: change to nxp csi driver
+  * [6164f10] hack: arm64: dts: imx8mq: add CSI1 and CSI2 interconnect description
+  * [e01a09d] arm64: dts: imx8mq-librem5: add csi descriptions
+  * [8981c28] TODO: arm64: dts: imx8mq-librem5: add the camera descriptions
+  * [5aadba4] arm64: dts: imx8mq-librem5-r4: add vdd1 to camera1
+  * [c8a0cff] arm64: dts: imx8mq-librem5-r3: add vdd1 to camera1
+  * [7dd27b1] arm64: dts: imx8mq-librem5-r2: correct i2c reg for camera2
+  * [b0262bb] arm64: dts: imx8mq-librem5: use more specific camera node labels
+  * [1f25d93] s5k3l6: add runtime pm
+  * [9bbed76] Merge tag 'v5.9.11' into stable/5.9.11
+
+  [ Angus Ainslie ]
+  * [ed8f567] media: platform: mxc: capture: add the mxc capture driver
+  * [2ea1bd1] media: platform: enable the mxc capture drivers
+  * [34c8bd2] media: platform: exynos4-is: anable the exynos image sensors on mcx
+  * [9455e0b] arm64: dts: imx8mq-librem5-devkit: enable clocks for ov5640 device
+  * [e41e0ba] media: platform: mxc: ov5640_mipi_v2: update to the new_dummy_driver interface
+  * [a7dc17d] media: platform: mxc: ov5640_mipi_v2: Make failure messages more explicit
+  * [67eb359] media: mxc: drop v4l2 subdev g_parm modifications
+  * [d96e9f7] media: mxc: mx6s_capture: pass the correct pad
+  * [7f7ace2] media: mxc: ov5640_mipi_v2: calculate the frame_interval
+  * [cb3f703] media: mxc: ov5640_mipi_v2: setup the driver in set_fmt
+  * [85b30e6] media: mxc: mx6s_capture: enable debugging
+  * [74f4093] media: mxc: mx6s_capture: assign all of the pix attributes
+  * [60e7d52] media: mxc: capture: HACK add some debugging
+  * [0bf95e4] media: imx8: mxc-mipi-csi2_yav: HACK add some debugging
+  * [abc7490] usb: typec: tps6598x: use the correct name
+  * [90d682c] TODO media: i2c: hi846: add a hi846 driver
+  * [d3d7d61] arm64: dts: librem5: Enable USB role switch
+
+  [ Dorota Czaplejewicz ]
+  * [5afc9c8] media: mxc: mx6s_capture: add queryctl
+  * [84cb0e9] media: imx8: mxc-mipi-csi2_yav: Add controls to mipi
+  * [7405782] media: mxc: mx6s_capture: Add set_ctrl
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Wed, 25 Nov 2020 17:51:17 +0100
+
 linux-librem5 (5.9.8+librem5.1) amber-phone; urgency=high
 
   [ Sebastian Krzyszkowiak ]
