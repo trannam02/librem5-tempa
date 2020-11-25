@@ -18,10 +18,17 @@
 #include <media/v4l2-fwnode.h>
 
 #define HI846_LINK_FREQ_437MHZ		437000000ULL
+
+#define HI846_MEDIA_BUS_FORMAT		MEDIA_BUS_FMT_UYVY8_2X8
+//#define HI846_MEDIA_BUS_FORMAT		MEDIA_BUS_FMT_SBGGR8_1X8
+//#define HI846_MEDIA_BUS_FORMAT		MEDIA_BUS_FMT_SGRBG10_1X10
+
+#define HI846_LINE_LENGTH		3800
+
 #define HI846_DATA_LANES		4
 #define HI846_RGB_DEPTH			10
 
-#define DEFAULT_FPS			15
+#define DEFAULT_FPS			90
 
 #define HI846_REG_CHIP_ID_L		0x0f16
 #define HI846_REG_CHIP_ID_H		0x0f17
@@ -63,6 +70,16 @@ enum {
 	HI846_LINK_FREQ_437MHZ_INDEX,
 };
 
+struct hi846_reg {
+	u16 address;
+	u16 val;
+};
+
+struct hi846_reg_list {
+	u32 num_of_regs;
+	const struct hi846_reg *regs;
+};
+
 /* hi846_res */
 struct hi846_mode {
 	/* Frame width in pixels */
@@ -72,10 +89,41 @@ struct hi846_mode {
 	u32 height;
 
 	/* Link frequency needed for this resolution */
-	u32 link_freq_index;
+	u32 link_freq;
+
+	u16 fps;
+
+	u16 frame_len;
+
+	const struct hi846_reg_list reg_list;
 };
 
 #define to_hi846(_sd) container_of(_sd, struct hi846, sd)
+
+static const struct hi846_reg hi846_init_regs[] = {
+//#include "hi846_init_android_patch.txt"
+#include "hi846_init_android_github1.txt"
+};
+
+static const struct hi846_reg mode_640x480_regs[] = {
+/* 2lane */
+#include "hi846_640_android_patch.txt"
+};
+
+static const struct hi846_reg mode_1280x720_regs[] = {
+//#include "hi846_1280_android_patch.txt"
+#include "hi846_1280_android_github1.txt"
+};
+
+static const struct hi846_reg mode_1632x1224_regs[] = {
+//#include "hi846_1632_android_patch.txt"
+#include "hi846_1632_android_github1.txt"
+};
+
+static const struct hi846_reg mode_3264x2448_regs[] = {
+//#include "hi846_3264_android_patch.txt"
+#include "hi846_3264_android_github1.txt"
+};
 
 static const char * const hi846_test_pattern_menu[] = {
 	"Disabled",
@@ -94,14 +142,56 @@ static const s64 link_freq_menu_items[] = {
 	HI846_LINK_FREQ_437MHZ,
 };
 
+static const struct hi846_reg_list hi846_init_regs_list = {
+	.num_of_regs = ARRAY_SIZE(hi846_init_regs),
+	.regs = hi846_init_regs,
+};
+
 /* hi846_valid_res */
 static const struct hi846_mode supported_modes[] = {
 	{
+		.width = 640,
+		.height = 480,
+		.link_freq = 80000000,
+		.fps = 120,
+		.frame_len = 631,
+		.reg_list = {
+			.num_of_regs = ARRAY_SIZE(mode_640x480_regs),
+			.regs = mode_640x480_regs,
+		},
+	},
+	{
+		.width = 1280,
+		.height = 720,
+		.link_freq = 200000000,
+		.fps = 90,
+		.frame_len = 842,
+		.reg_list = {
+			.num_of_regs = ARRAY_SIZE(mode_1280x720_regs),
+			.regs = mode_1280x720_regs,
+		},
+	},
+	{
 		.width = 1632,
-		//.width = 3264,
 		.height = 1224,
-		//.height = 2448,
-		.link_freq_index = HI846_LINK_FREQ_437MHZ_INDEX,
+		.link_freq = 200000000,
+		.fps = 30,
+		.frame_len = 2526,
+		.reg_list = {
+			.num_of_regs = ARRAY_SIZE(mode_1632x1224_regs),
+			.regs = mode_1632x1224_regs,
+		},
+	},
+	{
+		.width = 3264,
+		.height = 2448,
+		.link_freq = 300000000,
+		.fps = 30,
+		.frame_len = 2526,
+		.reg_list = {
+			.num_of_regs = ARRAY_SIZE(mode_3264x2448_regs),
+			.regs = mode_3264x2448_regs,
+		},
 	}
 };
 
@@ -147,7 +237,7 @@ struct hi846 {
 };
 
 static struct hi846_datafmt hi846_colour_fmts[] = {
-	{MEDIA_BUS_FMT_UYVY8_2X8, V4L2_COLORSPACE_JPEG},
+	{HI846_MEDIA_BUS_FORMAT, V4L2_COLORSPACE_JPEG},
 };
 
 static struct hi846_datafmt *hi846_find_datafmt(u32 code)
@@ -212,6 +302,44 @@ static int hi846_read_reg(struct hi846 *hi846, u16 reg, u8 *val)
 	return 0;
 }
 
+static int hi556_write_reg(struct hi846 *hi846, u16 reg, u16 len, u32 val)
+{
+	struct i2c_client *client = v4l2_get_subdevdata(&hi846->sd);
+	u8 buf[6];
+
+	if (len > 4)
+		return -EINVAL;
+
+	put_unaligned_be16(reg, buf);
+	put_unaligned_be32(val << 8 * (4 - len), buf + 2);
+	if (i2c_master_send(client, buf, len + 2) != len + 2)
+		return -EIO;
+
+	return 0;
+}
+
+static int hi556_write_reg_list(struct hi846 *hi846,
+				const struct hi846_reg_list *r_list)
+{
+	struct i2c_client *client = v4l2_get_subdevdata(&hi846->sd);
+	unsigned int i;
+	int ret;
+
+	for (i = 0; i < r_list->num_of_regs; i++) {
+		ret = hi556_write_reg(hi846, r_list->regs[i].address,
+				      2,
+				      r_list->regs[i].val);
+		if (ret) {
+			dev_err_ratelimited(&client->dev,
+					    "failed to write reg 0x%4.4x. error = %d",
+					    r_list->regs[i].address, ret);
+			return ret;
+		}
+	}
+
+	return 0;
+}
+
 static int hi846_write_reg(struct hi846 *hi846, u16 reg, u8 val)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&hi846->sd);
@@ -220,7 +348,7 @@ static int hi846_write_reg(struct hi846 *hi846, u16 reg, u8 val)
 
 	struct i2c_msg msg[] = {
 		{ .addr = client->addr, .flags = 0,
-		  .len = 3, .buf = buf },
+		  .len = ARRAY_SIZE(buf), .buf = buf },
 	};
 
 	ret = i2c_transfer(client->adapter, msg, ARRAY_SIZE(msg));
@@ -230,446 +358,6 @@ static int hi846_write_reg(struct hi846 *hi846, u16 reg, u8 val)
 	}
 
 	return 0;
-}
-
-static int hi846_undoc_init_sequence_1(struct hi846 *hi846)
-{
-	struct i2c_client *client = v4l2_get_subdevdata(&hi846->sd);
-	int i, ret;
-	u8 seq[488] = { 0x98, 0x7a, 0x00, 0xff, 0x00, 0x47, 0x3f, 0xff,
-		0x3f, 0xff, 0xc2, 0x16, 0x12, 0x92, 0xc0, 0x1a, /* 0x200e */
-		0x40, 0x3d, 0x00, 0x0e, 0x40, 0x3e, 0x0b, 0x80, /* 0x2016 */
-		0x40, 0x3f, 0x82, 0xae, 0x12, 0x92, 0xc0, 0x0c, /* 0x201e */
-		0x41, 0x30, 0x43, 0xe2, 0x01, 0x80, 0x41, 0x30, /* 0x2026 */
-		0x74, 0x00, 0x50, 0x00, 0x02, 0x53, 0x0a, 0xd1, /* 0x202e */
-		0x23, 0x60, 0x00, 0x09, 0x50, 0x20, 0x00, 0x0b, /* 0x2036 */
-		0x00, 0x02, 0x00, 0x44, 0x00, 0x16, 0x17, 0x92, /* 0x203e */
-		0x70, 0x02, 0x15, 0x4f, 0x00, 0xd5, 0x00, 0x0b, /* 0x2046 */
-		0x00, 0x19, 0x16, 0x98, 0x00, 0x0e, 0x09, 0x9a, /* 0x204e */
-		0x00, 0x58, 0x70, 0x00, 0x17, 0x99, 0x03, 0x10, /* 0x2056 */
-		0x03, 0xc3, 0x00, 0x4c, 0x06, 0x4a, 0x00, 0x01, /* 0x205e */
-		0x00, 0x07, 0x0b, 0xc7, 0x00, 0x55, 0x70, 0x00, /* 0x2066 */
-		0x15, 0x50, 0x15, 0x8a, 0x00, 0x04, 0x14, 0x88, /* 0x206e */
-		0x70, 0x10, 0x15, 0x08, 0x00, 0x04, 0x00, 0x16, /* 0x2076 */
-		0x03, 0xd5, 0x00, 0x55, 0x08, 0xca, 0x20, 0x19, /* 0x207e */
-		0x00, 0x07, 0x70, 0x57, 0x0f, 0xc7, 0x50, 0x41, /* 0x2086 */
-		0x12, 0xc8, 0x50, 0x60, 0x50, 0x80, 0x20, 0x84, /* 0x208e */
-		0x12, 0xc8, 0x78, 0x00, 0x08, 0x02, 0x04, 0x0f, /* 0x2096 */
-		0x10, 0x07, 0x08, 0x03, 0x08, 0x0b, 0x38, 0x03, /* 0x209e */
-		0x08, 0x07, 0x04, 0x04, 0x04, 0x00, 0xff, 0xff, /* 0x20a6 */
-		0xf0, 0xb2, 0xff, 0xef, 0x0a, 0x84, 0x12, 0x92, /* 0x20ae */
-		0xc0, 0x2e, 0x41, 0x30, 0xf0, 0xb2, 0xff, 0xbf, /* 0x20b6 */
-		0x20, 0x04, 0x40, 0x3f, 0x00, 0xc3, 0x4f, 0xe2, /* 0x20be */
-		0x83, 0x18, 0x43, 0xcf, 0x00, 0x00, 0x93, 0x82, /* 0x20c6 */
-		0xc3, 0x14, 0x20, 0x03, 0x12, 0xb0, 0xca, 0xb0, /* 0x20ce */
-		0x41, 0x30, 0x12, 0xb0, 0xc9, 0x0a, 0x41, 0x30, /* 0x20d6 */
-		0x42, 0xd2, 0x83, 0x18, 0x00, 0xc3, 0x93, 0x82, /* 0x20de */
-		0xc3, 0x14, 0x20, 0x09, 0x12, 0x0b, 0x12, 0x0a, /* 0x20e6 */
-		0x12, 0x09, 0x12, 0x08, 0x12, 0x07, 0x12, 0x06, /* 0x20ee */
-		0x40, 0x30, 0xc1, 0x5e, 0x41, 0x30, 0x12, 0x92, /* 0x20f6 */
-		0xc0, 0x08, 0x41, 0x30, 0x42, 0xd2, 0x82, 0xa1, /* 0x20fe */
-		0x00, 0xc2, 0x12, 0x92, 0xc0, 0x40, 0x41, 0x30, /* 0x2106 */
-		0x12, 0x92, 0xc0, 0x06, 0x42, 0xa2, 0x73, 0x24, /* 0x210e */
-		0x93, 0x82, 0xc3, 0x14, 0x20, 0x11, 0x42, 0x5f, /* 0x2116 */
-		0x82, 0xa1, 0xf2, 0x5f, 0x00, 0xc1, 0xf3, 0x5f, /* 0x211e */
-		0x24, 0x06, 0x42, 0x5f, 0x00, 0xc0, 0xf3, 0x7f, /* 0x2126 */
-		0x52, 0x2f, 0x4f, 0x82, 0x73, 0x24, 0x42, 0x5f, /* 0x212e */
-		0x82, 0xd4, 0xf3, 0x5f, 0x4f, 0xc2, 0x01, 0xb3, /* 0x2136 */
-		0x93, 0xc2, 0x82, 0x9f, 0x24, 0x21, 0x40, 0x3e, /* 0x213e */
-		0xff, 0xfe, 0x40, 0xb2, 0xec, 0x78, 0x83, 0x1c, /* 0x2146 */
-		0x40, 0xb2, 0xec, 0x78, 0x83, 0x1e, 0x40, 0xb2, /* 0x214e */
-		0xec, 0x78, 0x83, 0x20, 0xb3, 0xd2, 0x00, 0x8c, /* 0x2156 */
-		0x24, 0x05, 0x4e, 0x0f, 0x50, 0x3f, 0xff, 0xd8, /* 0x215e */
-		0x4f, 0x82, 0x83, 0x1c, 0x90, 0xf2, 0x00, 0x03, /* 0x2166 */
-		0x00, 0x8c, 0x24, 0x01, 0x41, 0x30, 0x42, 0x1f, /* 0x216e */
-		0x83, 0x1c, 0x5e, 0x0f, 0x4f, 0x82, 0x83, 0x1e, /* 0x2176 */
-		0x5e, 0x0f, 0x4f, 0x82, 0x83, 0x20, 0x3f, 0xf6, /* 0x217e */
-		0x43, 0x2e, 0x3f, 0xdf, 0x42, 0x1f, 0x71, 0x00, /* 0x2186 */
-		0x4f, 0x0e, 0x50, 0x3e, 0xff, 0xd8, 0x4e, 0x82, /* 0x218e */
-		0x7a, 0x04, 0x42, 0x1e, 0x83, 0x1c, 0x5f, 0x0e, /* 0x2196 */
-		0x4e, 0x82, 0x7a, 0x06, 0x0b, 0x00, 0x73, 0x04, /* 0x219e */
-		0x00, 0x50, 0x40, 0xb2, 0xd0, 0x81, 0x0b, 0x88, /* 0x21a6 */
-		0x42, 0x1e, 0x83, 0x1e, 0x5f, 0x0e, 0x4e, 0x82, /* 0x21ae */
-		0x7a, 0x0e, 0x52, 0x1f, 0x83, 0x20, 0x4f, 0x82, /* 0x21b6 */
-		0x7a, 0x10, 0x0b, 0x00, 0x73, 0x04, 0x00, 0x7a, /* 0x21be */
-		0x40, 0xb2, 0x00, 0x81, 0x0b, 0x88, 0x43, 0x92, /* 0x21c6 */
-		0x7a, 0x0a, 0x08, 0x00, 0x7a, 0x0c, 0x0b, 0x00, /* 0x21ce */
-		0x73, 0x04, 0x02, 0x2b, 0x40, 0xb2, 0xd0, 0x81, /* 0x21d6 */
-		0x0b, 0x88, 0x0b, 0x00, 0x73, 0x04, 0x02, 0x55, /* 0x21de */
-		0x40, 0xb2, 0x00, 0x81, 0x0b, 0x88, 0x41, 0x30 /* 0x21e6 */
-		};
-
-	for (i = 0; i < ARRAY_SIZE(seq); i++) {
-		ret = hi846_write_reg(hi846, i + 8192, seq[i]); /* i+0x2000 */
-		if (ret) {
-			dev_err(&client->dev, "init failed\n");
-			return ret;
-		}
-	}
-
-	return 0;
-}
-
-static int hi846_sensor_init(struct hi846 *hi846)
-{
-	int ret;
-
-	ret = hi846_undoc_init_sequence_1(hi846);
-
-	ret = hi846_write_reg(hi846, 0x23fe, 0xc0);
-	ret = hi846_write_reg(hi846, 0x23ff, 0x56);
-	ret = hi846_write_reg(hi846, 0x3232, 0xfc);
-	ret = hi846_write_reg(hi846, 0x3233, 0x22);
-	ret = hi846_write_reg(hi846, 0x3236, 0xfc);
-	ret = hi846_write_reg(hi846, 0x3237, 0x22);
-	ret = hi846_write_reg(hi846, 0x3238, 0xfc);
-	ret = hi846_write_reg(hi846, 0x3239, 0xfc);
-	ret = hi846_write_reg(hi846, 0x323a, 0xfd);
-	ret = hi846_write_reg(hi846, 0x323b, 0x84);
-	ret = hi846_write_reg(hi846, 0x323c, 0xfd);
-	ret = hi846_write_reg(hi846, 0x323d, 0x08);
-	ret = hi846_write_reg(hi846, 0x3246, 0xfc);
-	ret = hi846_write_reg(hi846, 0x3247, 0xd8);
-	ret = hi846_write_reg(hi846, 0x3248, 0xfc);
-	ret = hi846_write_reg(hi846, 0x3249, 0xa8);
-	ret = hi846_write_reg(hi846, 0x324e, 0xfc);
-	ret = hi846_write_reg(hi846, 0x324f, 0xb4);
-	ret = hi846_write_reg(hi846, 0x326a, 0x83);
-	ret = hi846_write_reg(hi846, 0x326b, 0x02);
-	ret = hi846_write_reg(hi846, 0x326c, 0x83);
-	ret = hi846_write_reg(hi846, 0x326d, 0x0a);
-	ret = hi846_write_reg(hi846, 0x326e, 0x00);
-	ret = hi846_write_reg(hi846, 0x326f, 0x00);
-/* 0x32ca .. < 0x3318 */
-	ret = hi846_write_reg(hi846, 0x32ca, 0xfc);
-	ret = hi846_write_reg(hi846, 0x32cb, 0x28);
-	ret = hi846_write_reg(hi846, 0x32cc, 0xc3);
-	ret = hi846_write_reg(hi846, 0x32cd, 0xbc);
-	ret = hi846_write_reg(hi846, 0x32ce, 0xc3);
-	ret = hi846_write_reg(hi846, 0x32cf, 0x4c);
-	ret = hi846_write_reg(hi846, 0x32d0, 0xc3);
-	ret = hi846_write_reg(hi846, 0x32d1, 0x5a);
-	ret = hi846_write_reg(hi846, 0x32d2, 0xc3);
-	ret = hi846_write_reg(hi846, 0x32d3, 0x68);
-	ret = hi846_write_reg(hi846, 0x32d4, 0xc3);
-	ret = hi846_write_reg(hi846, 0x32d5, 0x76);
-	ret = hi846_write_reg(hi846, 0x32d6, 0xc3);
-	ret = hi846_write_reg(hi846, 0x32d7, 0xc2);
-	ret = hi846_write_reg(hi846, 0x32d8, 0xc3);
-	ret = hi846_write_reg(hi846, 0x32d9, 0xe6);
-	ret = hi846_write_reg(hi846, 0x32da, 0x00);
-	ret = hi846_write_reg(hi846, 0x32db, 0x03);
-	ret = hi846_write_reg(hi846, 0x32dc, 0x00);
-	ret = hi846_write_reg(hi846, 0x32dd, 0x03);
-	ret = hi846_write_reg(hi846, 0x32de, 0x00);
-	ret = hi846_write_reg(hi846, 0x32df, 0xc7);
-	ret = hi846_write_reg(hi846, 0x32e0, 0x00);
-	ret = hi846_write_reg(hi846, 0x32e1, 0x31);
-	ret = hi846_write_reg(hi846, 0x32e2, 0x00);
-	ret = hi846_write_reg(hi846, 0x32e3, 0x31);
-	ret = hi846_write_reg(hi846, 0x32e4, 0x00);
-	ret = hi846_write_reg(hi846, 0x32e5, 0x31);
-	ret = hi846_write_reg(hi846, 0x32e6, 0xfc);
-	ret = hi846_write_reg(hi846, 0x32e7, 0x28);
-	ret = hi846_write_reg(hi846, 0x32e8, 0xc3);
-	ret = hi846_write_reg(hi846, 0x32e9, 0xbc);
-	ret = hi846_write_reg(hi846, 0x32ea, 0xc3);
-	ret = hi846_write_reg(hi846, 0x32eb, 0x84);
-	ret = hi846_write_reg(hi846, 0x32ec, 0xc3);
-	ret = hi846_write_reg(hi846, 0x32ed, 0x92);
-	ret = hi846_write_reg(hi846, 0x32ee, 0xc3);
-	ret = hi846_write_reg(hi846, 0x32ef, 0xa0);
-	ret = hi846_write_reg(hi846, 0x32f0, 0xc3);
-	ret = hi846_write_reg(hi846, 0x32f1, 0xae);
-	ret = hi846_write_reg(hi846, 0x32f2, 0xc3);
-	ret = hi846_write_reg(hi846, 0x32f3, 0xc4);
-	ret = hi846_write_reg(hi846, 0x32f4, 0xc3);
-	ret = hi846_write_reg(hi846, 0x32f5, 0xe6);
-	ret = hi846_write_reg(hi846, 0x32f6, 0x00);
-	ret = hi846_write_reg(hi846, 0x32f7, 0x03);
-	ret = hi846_write_reg(hi846, 0x32f8, 0x00);
-	ret = hi846_write_reg(hi846, 0x32f9, 0x03);
-	ret = hi846_write_reg(hi846, 0x32fa, 0x00);
-	ret = hi846_write_reg(hi846, 0x32fb, 0xc7);
-	ret = hi846_write_reg(hi846, 0x32fc, 0x00);
-	ret = hi846_write_reg(hi846, 0x32fd, 0x31);
-	ret = hi846_write_reg(hi846, 0x32fe, 0x00);
-	ret = hi846_write_reg(hi846, 0x32ff, 0x31);
-	ret = hi846_write_reg(hi846, 0x3300, 0x00);
-	ret = hi846_write_reg(hi846, 0x3301, 0x31);
-	ret = hi846_write_reg(hi846, 0x3302, 0x82);
-	ret = hi846_write_reg(hi846, 0x3303, 0xca);
-	ret = hi846_write_reg(hi846, 0x3304, 0xc1);
-	ret = hi846_write_reg(hi846, 0x3305, 0x64);
-	ret = hi846_write_reg(hi846, 0x3306, 0x82);
-	ret = hi846_write_reg(hi846, 0x3307, 0xe6);
-	ret = hi846_write_reg(hi846, 0x3308, 0xc1);
-	ret = hi846_write_reg(hi846, 0x3309, 0x9c);
-	ret = hi846_write_reg(hi846, 0x330a, 0x00);
-	ret = hi846_write_reg(hi846, 0x330b, 0x1f);
-	ret = hi846_write_reg(hi846, 0x330c, 0x00);
-	ret = hi846_write_reg(hi846, 0x330d, 0x1a);
-	ret = hi846_write_reg(hi846, 0x330e, 0x00);
-	ret = hi846_write_reg(hi846, 0x330f, 0x34);
-	ret = hi846_write_reg(hi846, 0x3310, 0x00);
-	ret = hi846_write_reg(hi846, 0x3311, 0x00);
-	ret = hi846_write_reg(hi846, 0x3312, 0x00);
-	ret = hi846_write_reg(hi846, 0x3313, 0x00);
-	ret = hi846_write_reg(hi846, 0x3314, 0xfc);
-	ret = hi846_write_reg(hi846, 0x3315, 0x94);
-	ret = hi846_write_reg(hi846, 0x3316, 0xc3);
-	ret = hi846_write_reg(hi846, 0x3317, 0xd8);
-
-	ret = hi846_write_reg(hi846, HI846_REG_MODE_SELECT, 0x00);
-	ret = hi846_write_reg(hi846, 0x0e05, 0x12);
-
-	ret = hi846_write_reg(hi846, 0x005c, 0x21);
-
-	ret = hi846_write_reg(hi846, 0x0007, 0xde);
-
-	ret = hi846_write_reg(hi846, 0x000d, 0x22);
-
-	ret = hi846_write_reg(hi846, 0x0a24, 0x00);
-
-	ret = hi846_write_reg(hi846, 0x0074, 0x09);
-	ret = hi846_write_reg(hi846, 0x0075, 0xd8);
-
-	ret = hi846_write_reg(hi846, 0x051e, 0x00);
-
-	ret = hi846_write_reg(hi846, 0x0200, 0x04);
-
-	ret = hi846_write_reg(hi846, 0x0a0d, 0x10);
-
-	ret = hi846_write_reg(hi846, 0x0a1f, 0xcf);
-
-	ret = hi846_write_reg(hi846, 0x0403, 0x10);
-
-	ret = hi846_write_reg(hi846, 0x0405, 0xf4);
-
-	ret = hi846_write_reg(hi846, 0x0408, 0x00);
-	ret = hi846_write_reg(hi846, 0x0409, 0x00);
-
-	ret = hi846_write_reg(hi846, 0x0411, 0x8d);
-
-	ret = hi846_write_reg(hi846, 0x0413, 0x1a);
-
-	ret = hi846_write_reg(hi846, 0x0414, 0x86);
-	ret = hi846_write_reg(hi846, 0x0415, 0x4c);
-
-	return ret;
-}
-
-/*
- * Image size      : 3264x2448
- * MCLK/PCLK       : 24MHz /288Mhz
- * MIPI speed(Mbps): 720Mbps x 4Lane
- * Frame Length    : 2526
- * Line Length     : 3800
- * Max Fps         : 30.00fps
- * Pixel order     : Green 1st (=GB)
- * X/Y-flip        : X-flip
- */
-static int hi846_capture_setting_normal_video(struct hi846 *hi846)
-{
-	int ret;
-
-	/* add for OTP */
-	ret = hi846_write_reg(hi846, 0x021d, 0x03);
-
-	ret = hi846_write_reg(hi846, 0x0a05, 0x5a);
-
-	ret = hi846_write_reg(hi846, 0x0b02, 0xe0);
-	ret = hi846_write_reg(hi846, 0x0b03, 0x4d);
-
-	ret = hi846_write_reg(hi846, 0x0b10, 0x68);
-	ret = hi846_write_reg(hi846, 0x0b11, 0x21);
-
-	ret = hi846_write_reg(hi846, 0x0b12, 0x01);
-	ret = hi846_write_reg(hi846, 0x0b13, 0x20);
-
-	ret = hi846_write_reg(hi846, 0x0b15, 0x01);
-
-	ret = hi846_write_reg(hi846, 0x2008, 0x38);
-	ret = hi846_write_reg(hi846, 0x2009, 0xfd);
-
-	ret = hi846_write_reg(hi846, 0x326e, 0x00);
-	ret = hi846_write_reg(hi846, 0x326f, 0x00);
-
-	/* MIPI 4lane 720Mbps */
-	ret = hi846_write_reg(hi846, 0x0900, 0x03);
-
-	ret = hi846_write_reg(hi846, 0x0903, 0x19);
-
-	ret = hi846_write_reg(hi846, 0x0918, 0x04);
-
-	ret = hi846_write_reg(hi846, 0x090d, 0x27);
-
-	ret = hi846_write_reg(hi846, 0x090f, 0x59);
-
-	ret = hi846_write_reg(hi846, 0x0955, 0x89);
-
-	ret = hi846_write_reg(hi846, 0x0958, 0xca);
-
-	ret = hi846_write_reg(hi846, 0x095a, 0x92);
-	ret = hi846_write_reg(hi846, 0x095b, 0x40);
-
-	return ret;
-}
-
-/*
- * Image size	  : 3264x2448
- * MCLK/PCLK	  : 24MHz /288Mhz
- * MIPI speed(Mbps): 720Mbps x 4Lane
- * Frame Length	  : 5052
- * Line Length 	  : 3800
- * Max Fps 	  : 15.0fps
- * Pixel order 	  : Green 1st (=GB)
- * X/Y-flip        : X-flip
- * BLC offset	    : 64code
- */
-static int hi846_capture_setting_normal_video_2(struct hi846 *hi846)
-{
-	int ret;
-
-	ret = hi846_write_reg(hi846, 0x0006, 0x13);
-	ret = hi846_write_reg(hi846, 0x0007, 0xbc);
-
-	ret = hi846_write_reg(hi846, 0x000d, 0x22);
-	ret = hi846_write_reg(hi846, 0x0a23, 0x00);
-
-	ret = hi846_write_reg(hi846, 0x0074, 0x13);
-	ret = hi846_write_reg(hi846, 0x0075, 0xb6);
-
-	/* add for OTP */
-	ret = hi846_write_reg(hi846, 0x021c, 0x00);
-	ret = hi846_write_reg(hi846, 0x021d, 0x03);
-
-	ret = hi846_write_reg(hi846, 0x0a05, 0x5a);
-
-	ret = hi846_write_reg(hi846, 0x0b02, 0xe0);
-	ret = hi846_write_reg(hi846, 0x0b03, 0x4d);
-	ret = hi846_write_reg(hi846, 0x0b10, 0x68);
-	ret = hi846_write_reg(hi846, 0x0b11, 0x21);
-	ret = hi846_write_reg(hi846, 0x0b12, 0x01);
-	ret = hi846_write_reg(hi846, 0x0b13, 0x20);
-	ret = hi846_write_reg(hi846, 0x0b14, 0x00);
-	ret = hi846_write_reg(hi846, 0x0b15, 0x01);
-	ret = hi846_write_reg(hi846, 0x2008, 0x38);
-	ret = hi846_write_reg(hi846, 0x2009, 0xfd);
-	ret = hi846_write_reg(hi846, 0x326e, 0x00);
-	ret = hi846_write_reg(hi846, 0x326f, 0x00);
-
-	ret = hi846_write_reg(hi846, 0x090d, 0x27);
-	ret = hi846_write_reg(hi846, 0x090f, 0x59);
-	ret = hi846_write_reg(hi846, 0x0955, 0x89);
-	ret = hi846_write_reg(hi846, 0x0958, 0xca);
-	ret = hi846_write_reg(hi846, 0x095a, 0x92);
-	ret = hi846_write_reg(hi846, 0x095b, 0x40);
-
-	return ret;
-}
-
-/*
- * Image size	  : 2632x1224
- * MCLK/PCLK	  : 24MHz /288Mhz
- * MIPI speed(Mbps): 360Mbps x 4Lane
- * Frame Length	  : 2526
- * Line Length 	  : 3800
- * Max Fps 	  : 30.0fps
- * Pixel order 	  : Green 1st (=GB)
- * X/Y-flip        : X-flip
- * BLC offset	    : 64code
- */
-static int hi846_capture_setting_preview_video(struct hi846 *hi846)
-{
-	int ret;
-
-	/* ignoring defaults here */
-	ret = hi846_write_reg(hi846, 0x002e, 0x33);
-	ret = hi846_write_reg(hi846, 0x002f, 0x11);
-	ret = hi846_write_reg(hi846, 0x0032, 0x33);
-	ret = hi846_write_reg(hi846, 0x0033, 0x11);
-	ret = hi846_write_reg(hi846, 0x0026, 0x00);
-	ret = hi846_write_reg(hi846, 0x0027, 0x40);
-	ret = hi846_write_reg(hi846, 0x002c, 0x09);
-	ret = hi846_write_reg(hi846, 0x002d, 0xcf);
-	ret = hi846_write_reg(hi846, 0x005c, 0x42);
-	ret = hi846_write_reg(hi846, 0x005d, 0x02);
-	ret = hi846_write_reg(hi846, 0x0006, 0x09);
-	ret = hi846_write_reg(hi846, 0x0007, 0xde);
-	ret = hi846_write_reg(hi846, 0x0008, 0x0e);
-	ret = hi846_write_reg(hi846, 0x0009, 0xd8);
-	ret = hi846_write_reg(hi846, 0x000c, 0x01);
-	ret = hi846_write_reg(hi846, 0x000d, 0x22);
-	ret = hi846_write_reg(hi846, 0x0a22, 0x01);
-	ret = hi846_write_reg(hi846, 0x0a23, 0x00);
-	ret = hi846_write_reg(hi846, 0x0a24, 0x00);
-	ret = hi846_write_reg(hi846, 0x0a25, 0x00);
-	ret = hi846_write_reg(hi846, 0x0804, 0x00);
-	ret = hi846_write_reg(hi846, 0x0805, 0x00);
-	ret = hi846_write_reg(hi846, 0x0a12, 0x06);
-	ret = hi846_write_reg(hi846, 0x0a13, 0x60);
-	ret = hi846_write_reg(hi846, 0x0a14, 0x04);
-	ret = hi846_write_reg(hi846, 0x0a15, 0xc8);
-	ret = hi846_write_reg(hi846, 0x0074, 0x09);
-	ret = hi846_write_reg(hi846, 0x0075, 0xd8);
-	ret = hi846_write_reg(hi846, 0x0a04, 0x01);
-	ret = hi846_write_reg(hi846, 0x0a05, 0x00);
-	/* add for OTP */
-	ret = hi846_write_reg(hi846, 0x021c, 0x00);
-	ret = hi846_write_reg(hi846, 0x021d, 0x03);
-	ret = hi846_write_reg(hi846, 0x021e, 0x02);
-	ret = hi846_write_reg(hi846, 0x021f, 0x35);
-	/* add for OTP */
-	ret = hi846_write_reg(hi846, 0x0418, 0x00);
-	ret = hi846_write_reg(hi846, 0x0419, 0x00);
-	ret = hi846_write_reg(hi846, 0x0b02, 0xe0);
-	ret = hi846_write_reg(hi846, 0x0b03, 0x4d);
-	ret = hi846_write_reg(hi846, 0x0b10, 0x6c);
-	ret = hi846_write_reg(hi846, 0x0b11, 0x21);
-	ret = hi846_write_reg(hi846, 0x0b12, 0x01);
-	ret = hi846_write_reg(hi846, 0x0b13, 0x20);
-	ret = hi846_write_reg(hi846, 0x0b14, 0x00);
-	ret = hi846_write_reg(hi846, 0x0b15, 0x05);
-	ret = hi846_write_reg(hi846, 0x2008, 0x38);
-	ret = hi846_write_reg(hi846, 0x2009, 0xfd);
-	ret = hi846_write_reg(hi846, 0x326e, 0x00);
-	ret = hi846_write_reg(hi846, 0x326f, 0x00);
-	/* mipi 4 lane 360 Mbps */
-	ret = hi846_write_reg(hi846, 0x0900, 0x03);
-	ret = hi846_write_reg(hi846, 0x0901, 0x00);
-	ret = hi846_write_reg(hi846, 0x0902, 0xc3);
-	ret = hi846_write_reg(hi846, 0x0903, 0x19);
-	ret = hi846_write_reg(hi846, 0x0914, 0xc1);
-	ret = hi846_write_reg(hi846, 0x0915, 0x05);
-	ret = hi846_write_reg(hi846, 0x0916, 0x03);
-	ret = hi846_write_reg(hi846, 0x0917, 0x0c);
-	ret = hi846_write_reg(hi846, 0x0918, 0x03);
-	ret = hi846_write_reg(hi846, 0x0919, 0x04);
-	ret = hi846_write_reg(hi846, 0x091a, 0x07);
-	ret = hi846_write_reg(hi846, 0x091b, 0x08);
-	ret = hi846_write_reg(hi846, 0x091c, 0x0b);
-	ret = hi846_write_reg(hi846, 0x091d, 0x04);
-	ret = hi846_write_reg(hi846, 0x091e, 0x05);
-	ret = hi846_write_reg(hi846, 0x091f, 0x00);
-	ret = hi846_write_reg(hi846, 0x090c, 0x02);
-	ret = hi846_write_reg(hi846, 0x090d, 0x08);
-	ret = hi846_write_reg(hi846, 0x090e, 0x00);
-	ret = hi846_write_reg(hi846, 0x090f, 0x1c);
-	ret = hi846_write_reg(hi846, 0x0954, 0x00);
-	ret = hi846_write_reg(hi846, 0x0955, 0x89);
-	ret = hi846_write_reg(hi846, 0x0956, 0x00);
-	ret = hi846_write_reg(hi846, 0x0957, 0x00);
-	ret = hi846_write_reg(hi846, 0x0958, 0xca);
-	ret = hi846_write_reg(hi846, 0x0959, 0x80);
-	ret = hi846_write_reg(hi846, 0x095a, 0x92);
-	ret = hi846_write_reg(hi846, 0x095b, 0x40);
-	ret = hi846_write_reg(hi846, 0x0f2a, 0x49);
-	ret = hi846_write_reg(hi846, 0x0f2b, 0x24);
-	ret = hi846_write_reg(hi846, 0x004c, 0x01);
-	ret = hi846_write_reg(hi846, 0x004d, 0x00);
-
-	return ret;
 }
 
 static int hi846_update_digital_gain(struct hi846 *hi846, u16 d_gain)
@@ -814,16 +502,6 @@ static int hi846_init_controls(struct hi846 *hi846)
 	return 0;
 }
 
-static void hi846_assign_pad_format(const struct hi846_mode *mode,
-				    struct v4l2_mbus_framefmt *fmt)
-{
-	fmt->width = mode->width;
-	fmt->height = mode->height;
-	//fmt->code = MEDIA_BUS_FMT_SGRBG10_1X10;
-	fmt->code = MEDIA_BUS_FMT_UYVY8_2X8;
-	fmt->field = V4L2_FIELD_NONE;
-}
-
 static int hi846_start_streaming(struct hi846 *hi846)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&hi846->sd);
@@ -859,9 +537,9 @@ static int hi846_start_streaming(struct hi846 *hi846)
 		return ret;
 	}
 
-	mdelay(1);
+	mdelay(10);
 
-dev_err(&client->dev, "%s: STARTED\n", __func__);
+	dev_dbg(&client->dev, "%s: STARTED\n", __func__);
 	return 0;
 }
 
@@ -869,7 +547,7 @@ static void hi846_stop_streaming(struct hi846 *hi846)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&hi846->sd);
 
-dev_err(&client->dev, "%s\n", __func__);
+	dev_dbg(&client->dev, "%s\n", __func__);
 
 	if (hi846_write_reg(hi846, HI846_REG_MODE_SELECT, HI846_MODE_STANDBY))
 		dev_err(&client->dev, "failed to stop stream");
@@ -881,7 +559,7 @@ static int hi846_set_stream(struct v4l2_subdev *sd, int enable)
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
 	int ret = 0;
 
-dev_err(&client->dev, "%s\n", __func__);
+	dev_dbg(&client->dev, "%s\n", __func__);
 
 	if (hi846->streaming == enable)
 		return 0;
@@ -931,7 +609,7 @@ static int __maybe_unused hi846_suspend(struct device *dev)
 	struct v4l2_subdev *sd = i2c_get_clientdata(client);
 	struct hi846 *hi846 = to_hi846(sd);
 
-dev_err(dev, "%s\n", __func__);
+	dev_dbg(dev, "%s\n", __func__);
 
 	//mutex_lock(&hi846->mutex);
 	if (hi846->streaming)
@@ -954,7 +632,7 @@ static int __maybe_unused hi846_resume(struct device *dev)
 	struct hi846 *hi846 = to_hi846(sd);
 	int ret;
 
-dev_err(dev, "%s\n", __func__);
+	dev_dbg(dev, "%s\n", __func__);
 
 	ret = hi846_regulator_enable(hi846);
 	if (ret) {
@@ -1000,7 +678,7 @@ static int hi846_set_frame_interval(struct v4l2_subdev *sd,
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
 	struct v4l2_fract *timeperframe = &f_interval->interval;
 
-dev_err(&client->dev, "starting %s\n", __func__);
+	dev_dbg(&client->dev, "starting %s\n", __func__);
 
 	if ((timeperframe->numerator == 0) ||
 	    (timeperframe->denominator == 0)) {
@@ -1008,6 +686,8 @@ dev_err(&client->dev, "starting %s\n", __func__);
 		timeperframe->numerator = 1;
 	}
 
+	dev_dbg(&client->dev, "timepreframe %d/%d\n",
+		timeperframe->numerator, timeperframe->denominator);
 	hi846->streamcap.timeperframe = f_interval->interval;
 
 	return 0;
@@ -1019,7 +699,7 @@ static int hi846_get_frame_interval(struct v4l2_subdev *sd,
 	struct hi846 *hi846 = to_hi846(sd);
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
 
-dev_err(&client->dev, "starting %s\n", __func__);
+	dev_dbg(&client->dev, "starting %s\n", __func__);
 
 	memset(f_interval, 0, sizeof(*f_interval));
 	f_interval->interval = hi846->streamcap.timeperframe;
@@ -1032,17 +712,15 @@ static int hi846_set_format(struct v4l2_subdev *sd,
 			    struct v4l2_subdev_format *format)
 {
 	struct hi846 *hi846 = to_hi846(sd);
-	const struct hi846_mode *mode;
 	struct v4l2_mbus_framefmt *mf = &format->format;
 	struct v4l2_fract *timeperframe = &hi846->streamcap.timeperframe;
-	s32 vblank_def, h_blank;
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
 	struct hi846_datafmt *fmt = hi846_find_datafmt(mf->code);
 	int capturemode;
 	u32 tgt_fps;
 	int ret;
 
-	dev_err(&client->dev, "starting %s\n", __func__);
+	dev_dbg(&client->dev, "starting %s\n", __func__);
 	if (!fmt) {
 		mf->code = hi846_colour_fmts[0].code;
 		mf->colorspace = hi846_colour_fmts[0].colorspace;
@@ -1057,7 +735,8 @@ static int hi846_set_format(struct v4l2_subdev *sd,
 	hi846->fmt = fmt;
 
 	capturemode = get_capturemode(mf->width, mf->height);
-	dev_err(&client->dev, "%s: found mode %d: %dx%d\n", __func__, capturemode, mf->width, mf->height);
+
+	dev_dbg(&client->dev, "%s: found mode %d: %dx%d\n", __func__, capturemode, mf->width, mf->height);
 
 	if (capturemode < 0) {
 		dev_err(&client->dev, "%s: capturemode: %d wrong\n", __func__, capturemode);
@@ -1065,27 +744,12 @@ static int hi846_set_format(struct v4l2_subdev *sd,
 	}
 
 	tgt_fps = timeperframe->denominator / timeperframe->numerator;
-	dev_err(&client->dev, "%s: target fps: %d\n", __func__, tgt_fps);
+	dev_dbg(&client->dev, "%s: target fps: %d\n", __func__, tgt_fps);
 
-#if 0
-	mode = v4l2_find_nearest_size(supported_modes,
+	hi846->cur_mode = v4l2_find_nearest_size(supported_modes,
 				      ARRAY_SIZE(supported_modes), width,
-				      height, fmt->format.width,
-				      fmt->format.height);
-
-	mutex_lock(&hi846->mutex);
-	hi846_assign_pad_format(mode, &fmt->format);
-	if (fmt->which == V4L2_SUBDEV_FORMAT_TRY) {
-		*v4l2_subdev_get_try_format(sd, cfg, fmt->pad) = fmt->format;
-	} else {
-		hi846->cur_mode = mode;
-		__v4l2_ctrl_s_ctrl(hi846->link_freq, mode->link_freq_index);
-		__v4l2_ctrl_s_ctrl_int64(hi846->pixel_rate,
-					 to_pixel_rate(mode->link_freq_index));
-	}
-
-	mutex_unlock(&hi846->mutex);
-#endif
+				      height, mf->width,
+				      mf->height);
 
 	ret = pm_runtime_get_sync(&client->dev);
 	if (ret < 0) {
@@ -1095,7 +759,19 @@ static int hi846_set_format(struct v4l2_subdev *sd,
 		return ret;
 	}
 
-	hi846_capture_setting_preview_video(hi846);
+	dev_dbg(&client->dev, "writing regs:\n");
+	ret = hi556_write_reg_list(hi846, &hi846_init_regs_list);
+	if (ret) {
+		dev_err(&client->dev, "failed to set plls: %d\n", ret);
+		return ret;
+	}
+
+	ret = hi556_write_reg_list(hi846, &hi846->cur_mode->reg_list);
+	if (ret) {
+		dev_err(&client->dev, "failed to set mode: %d\n", ret);
+		return ret;
+	}
+
 #if 0
 	if (tgt_fps == 15)
 		hi846_capture_setting_normal_video_2(hi846);
@@ -1110,7 +786,7 @@ static int hi846_set_format(struct v4l2_subdev *sd,
 	hi846->streamcap.capturemode = capturemode;
 	hi846->pix.width = mf->width;
 	hi846->pix.height = mf->height;
-	dev_err(&client->dev, "Set format w=%d h=%d mode=%d code=0x%x colorspace=0x%x\n",
+	dev_dbg(&client->dev, "Set format w=%d h=%d mode=%d code=0x%x colorspace=0x%x\n",
 		mf->width, mf->height, capturemode,
 		fmt->code, fmt->colorspace);
 
@@ -1126,20 +802,21 @@ static int hi846_get_format(struct v4l2_subdev *sd,
 {
 	struct hi846 *hi846 = to_hi846(sd);
 	struct v4l2_mbus_framefmt *mf = &format->format;
+	struct i2c_client *client = v4l2_get_subdevdata(sd);
 
 	if (format->pad)
 		return -EINVAL;
 
-pr_err("hi846: starting %s\n", __func__);
+	dev_dbg(&client->dev, "hi846: starting %s\n", __func__);
 
 	mutex_lock(&hi846->mutex);
-	mf->code        = MEDIA_BUS_FMT_UYVY8_2X8;
+	mf->code        = HI846_MEDIA_BUS_FORMAT;
 	mf->colorspace  = V4L2_COLORSPACE_JPEG;
 	mf->field       = V4L2_FIELD_NONE;
 	mf->width       = hi846->cur_mode->width;
 	mf->height      = hi846->cur_mode->height;
 	mutex_unlock(&hi846->mutex);
-pr_err("Get format w=%d h=%d code=0x%x colorspace=0x%x\n",
+	dev_dbg(&client->dev, "Get format w=%d h=%d code=0x%x colorspace=0x%x\n",
                         mf->width, mf->height,
                         mf->code, mf->colorspace);
 
@@ -1161,12 +838,15 @@ static int hi846_enum_frame_size(struct v4l2_subdev *sd,
 				 struct v4l2_subdev_pad_config *cfg,
 				 struct v4l2_subdev_frame_size_enum *fse)
 {
-pr_err("hi846: starting: %s\n", __func__);
+	struct i2c_client *client = v4l2_get_subdevdata(sd);
+
+	dev_dbg(&client->dev,
+		"hi846: %s frame size index: %d\n", __func__, fse->index);
+
 	if (fse->index >= ARRAY_SIZE(supported_modes))
 		return -EINVAL;
 
-	//if (fse->code != MEDIA_BUS_FMT_SGRBG10_1X10)
-	if (fse->code != MEDIA_BUS_FMT_UYVY8_2X8)
+	if (fse->code != HI846_MEDIA_BUS_FORMAT)
 		return -EINVAL;
 
 	fse->min_width = supported_modes[fse->index].width;
@@ -1174,30 +854,28 @@ pr_err("hi846: starting: %s\n", __func__);
 	fse->min_height = supported_modes[fse->index].height;
 	fse->max_height = fse->min_height;
 
-pr_err("hi846: %s: max width: %d max height: %d\n", __func__,
+	dev_dbg(&client->dev,
+		"hi846: %s: max width: %d max height: %d\n", __func__,
 	fse->max_width, fse->max_height);
 
 	return 0;
 }
 
-static int hi846_open(struct v4l2_subdev *sd, struct v4l2_subdev_fh *fh)
+static int hi846_enum_frame_intervals(struct v4l2_subdev *sd,
+				 struct v4l2_subdev_pad_config *cfg,
+				 struct v4l2_subdev_frame_interval_enum *fie)
 {
-	struct hi846 *hi846 = to_hi846(sd);
+	struct i2c_client *client = v4l2_get_subdevdata(sd);
+	struct device *dev = &client->dev;
 
-pr_err("hi846: %s\n", __func__);
+	dev_dbg(dev, "starting %s index %d\n", __func__, fie->index);
 
-	mutex_lock(&hi846->mutex);
+	if (fie->index >= ARRAY_SIZE(supported_modes))
+		return -EINVAL;
 
-	hi846_assign_pad_format(&supported_modes[0],
-				v4l2_subdev_get_try_format(sd, fh->pad, 0));
-	mutex_unlock(&hi846->mutex);
-
-	return 0;
-}
-
-static int hi846_close(struct v4l2_subdev *sd, struct v4l2_subdev_fh *fh)
-{
-pr_err("hi846: %s\n", __func__);
+	fie->interval.numerator = 1;
+/* TODO FIXME for index 1?*/
+	fie->interval.denominator = 90;
 
 	return 0;
 }
@@ -1209,24 +887,16 @@ static const struct v4l2_subdev_video_ops hi846_video_ops = {
 };
 
 static const struct v4l2_subdev_pad_ops hi846_pad_ops = {
+	.enum_frame_size = hi846_enum_frame_size,
+	.enum_frame_interval = hi846_enum_frame_intervals,
+	.enum_mbus_code = hi846_enum_mbus_code,
 	.set_fmt = hi846_set_format,
 	.get_fmt = hi846_get_format,
-	.enum_mbus_code = hi846_enum_mbus_code,
-	.enum_frame_size = hi846_enum_frame_size,
 };
 
 static const struct v4l2_subdev_ops hi846_subdev_ops = {
 	.video = &hi846_video_ops,
 	.pad = &hi846_pad_ops,
-};
-
-static const struct media_entity_operations hi846_subdev_entity_ops = {
-	.link_validate = v4l2_subdev_link_validate,
-};
-
-static const struct v4l2_subdev_internal_ops hi846_internal_ops = {
-	.open = hi846_open,
-	.close = hi846_close,
 };
 
 static void hi846_gpio_assert(struct hi846 *hi846, int id)
@@ -1238,6 +908,7 @@ static void hi846_gpio_assert(struct hi846 *hi846, int id)
 	gpio_set_value(gpio->gpio, gpio->level);
 }
 
+#if 0
 static void hi846_gpio_deassert(struct hi846 *hi846, int id)
 {
 	struct hi846_gpio *gpio = &hi846->gpios[id];
@@ -1246,6 +917,7 @@ static void hi846_gpio_deassert(struct hi846 *hi846, int id)
 
 	gpio_set_value(gpio->gpio, !gpio->level);
 }
+#endif
 
 static int hi846_parse_gpios(struct hi846_gpio *gpios, struct device *dev)
 {
@@ -1322,7 +994,7 @@ static int hi846_check_hwcfg(struct device *dev)
 	if (ret)
 		return ret;
 
-	if (bus_cfg.bus.mipi_csi2.num_data_lanes != 4) {
+	if (bus_cfg.bus.mipi_csi2.num_data_lanes != HI846_DATA_LANES) {
 		dev_err(dev, "number of CSI2 data lanes %d is not supported",
 			bus_cfg.bus.mipi_csi2.num_data_lanes);
 		ret = -EINVAL;
@@ -1362,7 +1034,6 @@ static int hi846_remove(struct i2c_client *client)
 	struct hi846 *hi846 = to_hi846(sd);
 
 	v4l2_async_unregister_subdev(sd);
-	media_entity_cleanup(&sd->entity);
 	v4l2_ctrl_handler_free(sd->ctrl_handler);
 	pm_runtime_disable(&client->dev);
 	pm_runtime_set_suspended(&client->dev);
@@ -1425,11 +1096,6 @@ static int hi846_probe(struct i2c_client *client)
 
 	msleep(500);
 
-	hi846->pix.pixelformat = V4L2_PIX_FMT_UYVY;
-	hi846->pix.width = 1632;
-	//hi846->pix.width = 3264;
-	hi846->pix.height = 1224;
-	//hi846->pix.height = 2448;
 	hi846->streamcap.capability = V4L2_MODE_HIGHQUALITY |
 					V4L2_CAP_TIMEPERFRAME;
 	hi846->streamcap.capturemode = 0;
@@ -1453,16 +1119,7 @@ static int hi846_probe(struct i2c_client *client)
 		goto probe_error_v4l2_ctrl_handler_free;
 	}
 
-	hi846->sd.internal_ops = &hi846_internal_ops;
-	hi846->sd.flags |= V4L2_SUBDEV_FL_HAS_DEVNODE;
-	hi846->sd.entity.ops = &hi846_subdev_entity_ops;
-	hi846->sd.entity.function = MEDIA_ENT_F_CAM_SENSOR;
 	hi846->pad.flags = MEDIA_PAD_FL_SOURCE;
-	ret = media_entity_pads_init(&hi846->sd.entity, 1, &hi846->pad);
-	if (ret) {
-		dev_err(&client->dev, "failed to init entity pads: %d", ret);
-		goto probe_error_v4l2_ctrl_handler_free;
-	}
 
 	ret = v4l2_async_register_subdev_sensor_common(&hi846->sd);
 	if (ret < 0) {
@@ -1470,13 +1127,6 @@ static int hi846_probe(struct i2c_client *client)
 			ret);
 		goto probe_error_media_entity_cleanup;
 	}
-
-	dev_err(&client->dev, "init:\n");
-	hi846_sensor_init(hi846);
-
-	dev_err(&client->dev, "video setting now\n");
-	//hi846_capture_setting_normal_video_2(hi846);
-	hi846_capture_setting_preview_video(hi846);
 
 	pm_runtime_set_active(&client->dev);
 	pm_runtime_enable(&client->dev);
@@ -1487,7 +1137,6 @@ static int hi846_probe(struct i2c_client *client)
 	return 0;
 
 probe_error_media_entity_cleanup:
-	media_entity_cleanup(&hi846->sd.entity);
 
 probe_error_v4l2_ctrl_handler_free:
 	v4l2_ctrl_handler_free(hi846->sd.ctrl_handler);
