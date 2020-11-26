@@ -12,8 +12,6 @@
  * @ingroup CSI
  */
 
-#define DEBUG
-
 #include <asm/dma.h>
 #include <linux/clk.h>
 #include <linux/dma-mapping.h>
@@ -1034,7 +1032,7 @@ static void mx6s_csi_frame_done(struct mx6s_csi_dev *csi_dev,
 	ibuf = list_first_entry(&csi_dev->active_bufs, struct mx6s_buf_internal,
 			       queue);
 
-	dev_err_once(csi_dev->dev, "%s: starting", __func__);
+	dev_dbg(csi_dev->dev, "%s: starting", __func__);
 
 	if (ibuf->discard) {
 		/*
@@ -1075,6 +1073,8 @@ static void mx6s_csi_frame_done(struct mx6s_csi_dev *csi_dev,
 
 	csi_dev->frame_count++;
 	csi_dev->nextfb = (bufnum == 0 ? 1 : 0);
+
+	dev_dbg(csi_dev->dev, "frame count: %d\n", csi_dev->frame_count);
 
 	/* Config discard buffer to active_bufs */
 	if (list_empty(&csi_dev->capture)) {
@@ -1121,7 +1121,7 @@ static irqreturn_t mx6s_csi_irq_handler(int irq, void *data)
 	status = csi_read(csi_dev, CSI_CSISR);
 	csi_write(csi_dev, status, CSI_CSISR);
 
-	dev_err_once(csi_dev->dev, "%s: starting 0x%lx\n", __func__, status);
+	dev_dbg(csi_dev->dev, "%s: starting 0x%lx\n", __func__, status);
 
 	if (list_empty(&csi_dev->active_bufs)) {
 		dev_warn(csi_dev->dev,
@@ -1174,19 +1174,23 @@ static irqreturn_t mx6s_csi_irq_handler(int irq, void *data)
 		 * PDM TKT230775 */
 		pr_debug("Skip two frames\n");
 	} else if (status & BIT_DMA_TSF_DONE_FB1) {
+		dev_dbg(csi_dev->dev, "BIT_DMA_TSF_DONE_FB1\n");
 		if (csi_dev->nextfb == 0) {
-			if (csi_dev->skipframe > 0)
+			if (csi_dev->skipframe > 0) {
+				dev_dbg(csi_dev->dev, "skipping 1 due to DMA\n");
 				csi_dev->skipframe--;
-			else
+			} else
 				mx6s_csi_frame_done(csi_dev, 0, false);
 		} else
 			pr_err("skip frame 0\n");
 
 	} else if (status & BIT_DMA_TSF_DONE_FB2) {
+		dev_dbg(csi_dev->dev, "BIT_DMA_TSF_DONE_FB2\n");
 		if (csi_dev->nextfb == 1) {
-			if (csi_dev->skipframe > 0)
+			if (csi_dev->skipframe > 0) {
+				dev_dbg(csi_dev->dev, "skipping 2 due to DMA\n");
 				csi_dev->skipframe--;
-			else
+			} else
 				mx6s_csi_frame_done(csi_dev, 1, false);
 		} else
 			pr_err("skip frame 1\n");
