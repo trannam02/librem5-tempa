@@ -1639,7 +1639,6 @@ static int mx6s_vidioc_g_parm(struct file *file, void *priv,
 {
 	struct mx6s_csi_dev *csi_dev = video_drvdata(file);
 	struct v4l2_subdev *sd = csi_dev->sd;
-	struct v4l2_fract *timeperframe = &a->parm.capture.timeperframe;
 	struct v4l2_subdev_frame_interval frame_interval;
         struct v4l2_captureparm *cparm = &a->parm.capture;
 	int ret = 0;
