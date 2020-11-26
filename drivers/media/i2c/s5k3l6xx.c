@@ -77,12 +77,6 @@ module_param(debug, int, 0644);
 #define S5K5BAF_DEF_NUM_LANES		1
 
 /*
- * Register interface pages (the most significant word of the address)
- */
-#define PAGE_IF_HW			0xd000
-#define PAGE_IF_SW			0x7000
-
-/*
  * H/W register Interface (PAGE_IF_HW)
  */
 #define REG_SW_LOAD_COMPLETE		0x0014
@@ -698,68 +692,6 @@ static void s5k5baf_write(struct s5k5baf *state, u16 addr, u8 val)
 	s5k5baf_i2c_write(state, addr, val);
 }
 
-static void s5k5baf_write_arr_seq(struct s5k5baf *state, u16 addr,
-				  u16 count, const u16 *seq)
-{
-	struct i2c_client *c = v4l2_get_subdevdata(&state->sd);
-	__be16 buf[65];
-
-	s5k5baf_i2c_write(state, REG_CMDWR_ADDR, addr);
-	if (state->error)
-		return;
-
-	v4l2_dbg(3, debug, c, "i2c_write_seq(count=%d): %*ph\n", count,
-		 min(2 * count, 64), seq);
-
-	buf[0] = cpu_to_be16(REG_CMD_BUF);
-
-	while (count > 0) {
-		int n = min_t(int, count, ARRAY_SIZE(buf) - 1);
-		int ret, i;
-
-		for (i = 1; i <= n; ++i)
-			buf[i] = cpu_to_be16(*seq++);
-
-		i *= 2;
-		ret = i2c_master_send(c, (char *)buf, i);
-		if (ret != i) {
-			v4l2_err(c, "i2c_write_seq: error during transfer (%d)\n", ret);
-			state->error = ret;
-			break;
-		}
-
-		count -= n;
-	}
-}
-
-#define s5k5baf_write_seq(state, addr, seq...) \
-	s5k5baf_write_arr_seq(state, addr, sizeof((char[]){ seq }), \
-			      (const u16 []){ seq });
-
-/* add items count at the beginning of the list */
-#define NSEQ(seq...) sizeof((char[]){ seq }), seq
-
-/*
- * s5k5baf_write_nseq() - Writes sequences of values to sensor memory via i2c
- * @nseq: sequence of u16 words in format:
- *	(N, address, value[1]...value[N-1])*,0
- * Ex.:
- *	u16 seq[] = { NSEQ(0x4000, 1, 1), NSEQ(0x4010, 640, 480), 0 };
- *	ret = s5k5baf_write_nseq(c, seq);
- */
-static void s5k5baf_write_nseq(struct s5k5baf *state, const u16 *nseq)
-{
-	int count;
-
-	while ((count = *nseq++)) {
-		u16 addr = *nseq++;
-		--count;
-
-		s5k5baf_write_arr_seq(state, addr, count, nseq);
-		nseq += count;
-	}
-}
-
 static void s5k5baf_synchronize(struct s5k5baf *state, int timeout, u16 addr)
 {
 	unsigned long end = jiffies + msecs_to_jiffies(timeout);
@@ -777,82 +709,9 @@ static void s5k5baf_synchronize(struct s5k5baf *state, int timeout, u16 addr)
 	state->error = -ETIMEDOUT;
 }
 
-static u16 *s5k5baf_fw_get_seq(struct s5k5baf *state, u16 seq_id)
-{
-	struct s5k5baf_fw *fw = state->fw;
-	u16 *data;
-	int i;
-
-	if (fw == NULL)
-		return NULL;
-
-	data = fw->data + 2 * fw->count;
-
-	for (i = 0; i < fw->count; ++i) {
-		if (fw->seq[i].id == seq_id)
-			return data + fw->seq[i].offset;
-	}
-
-	return NULL;
-}
-
-static void s5k5baf_hw_patch(struct s5k5baf *state)
-{
-	u16 *seq = s5k5baf_fw_get_seq(state, S5K5BAF_FW_ID_PATCH);
-
-	if (seq)
-		s5k5baf_write_nseq(state, seq);
-}
-
-static void s5k5baf_hw_set_clocks(struct s5k5baf *state)
-{
-	unsigned long mclk = state->mclk_frequency / 1000;
-	u16 status;
-	static const u16 nseq_clk_cfg[] = {
-		NSEQ(REG_I_USE_NPVI_CLOCKS,
-		  NPVI_CLOCKS, NMIPI_CLOCKS, 0,
-		  SCLK_PVI_FREQ / 4, PCLK_MIN_FREQ / 4, PCLK_MAX_FREQ / 4,
-		  SCLK_MIPI_FREQ / 4, PCLK_MIN_FREQ / 4, PCLK_MAX_FREQ / 4),
-		NSEQ(REG_I_USE_REGS_API, 1),
-		0
-	};
-
-	s5k5baf_write_seq(state, REG_I_INCLK_FREQ_L, mclk & 0xffff, mclk >> 16);
-	s5k5baf_write_nseq(state, nseq_clk_cfg);
-
-	s5k5baf_synchronize(state, 250, REG_I_INIT_PARAMS_UPDATED);
-	status = s5k5baf_read(state, REG_I_ERROR_INFO);
-	if (!state->error && status) {
-		v4l2_err(&state->sd, "error configuring PLL (%d)\n", status);
-		state->error = -EINVAL;
-	}
-}
-
 static void s5k3l6_hw_set_clocks(struct s5k5baf *state) {
 	const struct s5k3l6_frame *frame = &s5k3l6_frames[state->frame_fmt_idx];
 	s5k3l6_submit_regs(state, frame->pllregs, frame->pllregcount);
-}
-
-/* set custom color correction matrices for various illuminations */
-static void s5k5baf_hw_set_ccm(struct s5k5baf *state)
-{
-	u16 *seq = s5k5baf_fw_get_seq(state, S5K5BAF_FW_ID_CCM);
-
-	if (seq)
-		s5k5baf_write_nseq(state, seq);
-}
-
-/* CIS sensor tuning, based on undocumented android driver code */
-static void s5k5baf_hw_set_cis(struct s5k5baf *state)
-{
-	u16 *seq = s5k5baf_fw_get_seq(state, S5K5BAF_FW_ID_CIS);
-
-	if (!seq)
-		return;
-
-	s5k5baf_i2c_write(state, REG_CMDWR_PAGE, PAGE_IF_HW);
-	s5k5baf_write_nseq(state, seq);
-	s5k5baf_i2c_write(state, REG_CMDWR_PAGE, PAGE_IF_SW);
 }
 
 static void s5k3l6_hw_set_cis(struct s5k5baf *state) {
@@ -866,105 +725,6 @@ static void s5k5baf_hw_sync_cfg(struct s5k5baf *state)
 		s5k5baf_write(state, REG_G_PREV_CFG_BYPASS_CHANGED, 1);
 	}
 	s5k5baf_synchronize(state, 500, REG_G_NEW_CFG_SYNC);
-}
-/* Set horizontal and vertical image flipping */
-static void s5k5baf_hw_set_mirror(struct s5k5baf *state)
-{
-	u16 flip = state->ctrls.vflip->val | (state->ctrls.vflip->val << 1);
-
-	s5k5baf_write(state, REG_P_PREV_MIRROR(0), flip);
-	if (state->streaming)
-		s5k5baf_hw_sync_cfg(state);
-}
-
-static void s5k5baf_hw_set_alg(struct s5k5baf *state, u16 alg, bool enable)
-{
-	u16 cur_alg, new_alg;
-
-	if (!state->valid_auto_alg)
-		cur_alg = s5k5baf_read(state, REG_DBG_AUTOALG_EN);
-	else
-		cur_alg = state->auto_alg;
-
-	new_alg = enable ? (cur_alg | alg) : (cur_alg & ~alg);
-
-	if (new_alg != cur_alg)
-		s5k5baf_write(state, REG_DBG_AUTOALG_EN, new_alg);
-
-	if (state->error)
-		return;
-
-	state->valid_auto_alg = 1;
-	state->auto_alg = new_alg;
-}
-
-/* Configure auto/manual white balance and R/G/B gains */
-static void s5k5baf_hw_set_awb(struct s5k5baf *state, int awb)
-{
-	struct s5k5baf_ctrls *ctrls = &state->ctrls;
-
-	if (!awb)
-		s5k5baf_write_seq(state, REG_SF_RGAIN,
-				  ctrls->gain_red->val, 1,
-				  S5K5BAF_GAIN_GREEN_DEF, 1,
-				  ctrls->gain_blue->val, 1,
-				  1);
-
-	s5k5baf_hw_set_alg(state, AALG_WB_EN, awb);
-}
-
-/* Program FW with exposure time, 'exposure' in us units */
-static void s5k5baf_hw_set_user_exposure(struct s5k5baf *state, int exposure)
-{
-	unsigned int time = exposure / 10;
-
-	s5k5baf_write_seq(state, REG_SF_USR_EXPOSURE_L,
-			  time & 0xffff, time >> 16, 1);
-}
-
-static void s5k5baf_hw_set_user_gain(struct s5k5baf *state, int gain)
-{
-	s5k5baf_write_seq(state, REG_SF_USR_TOT_GAIN, gain, 1);
-}
-
-/* Set auto/manual exposure and total gain */
-static void s5k5baf_hw_set_auto_exposure(struct s5k5baf *state, int value)
-{
-	if (value == V4L2_EXPOSURE_AUTO) {
-		s5k5baf_hw_set_alg(state, AALG_AE_EN | AALG_DIVLEI_EN, true);
-	} else {
-		unsigned int exp_time = state->ctrls.exposure->val;
-
-		s5k5baf_hw_set_user_exposure(state, exp_time);
-		s5k5baf_hw_set_user_gain(state, state->ctrls.gain->val);
-		s5k5baf_hw_set_alg(state, AALG_AE_EN | AALG_DIVLEI_EN, false);
-	}
-}
-
-static void s5k5baf_hw_set_anti_flicker(struct s5k5baf *state, int v)
-{
-	if (v == V4L2_CID_POWER_LINE_FREQUENCY_AUTO) {
-		s5k5baf_hw_set_alg(state, AALG_FLICKER_EN, true);
-	} else {
-		/* The V4L2_CID_LINE_FREQUENCY control values match
-		 * the register values */
-		s5k5baf_write_seq(state, REG_SF_FLICKER_QUANT, v, 1);
-		s5k5baf_hw_set_alg(state, AALG_FLICKER_EN, false);
-	}
-}
-
-static void s5k5baf_hw_set_colorfx(struct s5k5baf *state, int val)
-{
-	static const u16 colorfx[] = {
-		[V4L2_COLORFX_NONE] = 0,
-		[V4L2_COLORFX_BW] = 1,
-		[V4L2_COLORFX_NEGATIVE] = 2,
-		[V4L2_COLORFX_SEPIA] = 3,
-		[V4L2_COLORFX_SKY_BLUE] = 4,
-		[V4L2_COLORFX_SKETCH] = 5,
-	};
-
-	s5k5baf_write(state, REG_G_SPEC_EFFECTS, colorfx[val]);
 }
 
 static int s5k3l6_find_pixfmt(struct v4l2_mbus_framefmt *mf)
@@ -989,180 +749,18 @@ static int s5k5baf_clear_error(struct s5k5baf *state)
 	return ret;
 }
 
-static int s5k5baf_hw_set_video_bus(struct s5k5baf *state)
-{
-	u16 en_pkts;
-
-	if (state->bus_type == V4L2_MBUS_CSI2_DPHY)
-		en_pkts = EN_PACKETS_CSI2;
-	else
-		en_pkts = 0;
-
-	s5k5baf_write_seq(state, REG_OIF_EN_MIPI_LANES,
-			  state->nlanes, en_pkts, 1);
-
-	return s5k5baf_clear_error(state);
-}
-
+/*
 static int s5k3l6_hw_set_video_bus(struct s5k5baf *state)
 {
 	s5k3l6_submit_regs(state, sensor_3l6_setfile_A_Global,
 			   ARRAY_SIZE(sensor_3l6_setfile_A_Global) / 3);
 
 	return s5k5baf_clear_error(state);
-}
+}*/
 
-static u16 s5k5baf_get_cfg_error(struct s5k5baf *state)
-{
-	u16 err = s5k5baf_read(state, REG_G_PREV_CFG_ERROR);
-	if (err)
-		s5k5baf_write(state, REG_G_PREV_CFG_ERROR, 0);
-	return err;
-}
-
-static void s5k5baf_hw_set_fiv(struct s5k5baf *state, u16 fiv)
-{
-	s5k5baf_write(state, REG_P_MAX_FR_TIME(0), fiv);
-	s5k5baf_hw_sync_cfg(state);
-}
-
-static void s5k5baf_hw_find_min_fiv(struct s5k5baf *state)
-{
-	u16 err, fiv;
-	int n;
-
-	fiv = s5k5baf_read(state,  REG_G_ACTUAL_P_FR_TIME);
-	if (state->error)
-		return;
-
-	for (n = 5; n > 0; --n) {
-		s5k5baf_hw_set_fiv(state, fiv);
-		err = s5k5baf_get_cfg_error(state);
-		if (state->error)
-			return;
-		switch (err) {
-		case CFG_ERROR_RANGE:
-			++fiv;
-			break;
-		case 0:
-			state->fiv = fiv;
-			v4l2_info(&state->sd,
-				  "found valid frame interval: %d00us\n", fiv);
-			return;
-		default:
-			v4l2_err(&state->sd,
-				 "error setting frame interval: %d\n", err);
-			state->error = -EINVAL;
-		}
-	}
-	v4l2_err(&state->sd, "cannot find correct frame interval\n");
-	state->error = -ERANGE;
-}
-
-static void s5k5baf_hw_validate_cfg(struct s5k5baf *state)
-{
-	u16 err;
-
-	err = s5k5baf_get_cfg_error(state);
-	if (state->error)
-		return;
-
-	switch (err) {
-	case 0:
-		state->apply_cfg = 1;
-		return;
-	case CFG_ERROR_RANGE:
-		s5k5baf_hw_find_min_fiv(state);
-		if (!state->error)
-			state->apply_cfg = 1;
-		return;
-	default:
-		v4l2_err(&state->sd,
-			 "error setting format: %d\n", err);
-		state->error = -EINVAL;
-	}
-}
-
-static void s5k5baf_rescale(struct v4l2_rect *r, const struct v4l2_rect *v,
-			    const struct v4l2_rect *n,
-			    const struct v4l2_rect *d)
-{
-	r->left = v->left * n->width / d->width;
-	r->top = v->top * n->height / d->height;
-	r->width = v->width * n->width / d->width;
-	r->height = v->height * n->height / d->height;
-}
-
-static int s5k5baf_hw_set_crop_rects(struct s5k5baf *state)
-{
-	struct v4l2_rect *p, r;
-	u16 err;
-	int ret;
-
-	p = &state->crop_sink;
-	s5k5baf_write_seq(state, REG_G_PREVREQ_IN_WIDTH, p->width, p->height,
-			  p->left, p->top);
-
-	s5k5baf_rescale(&r, &state->crop_source, &state->crop_sink,
-			&state->compose);
-	s5k5baf_write_seq(state, REG_G_PREVZOOM_IN_WIDTH, r.width, r.height,
-			  r.left, r.top);
-
-	s5k5baf_synchronize(state, 500, REG_G_INPUTS_CHANGE_REQ);
-	s5k5baf_synchronize(state, 500, REG_G_PREV_CFG_BYPASS_CHANGED);
-	err = s5k5baf_get_cfg_error(state);
-	ret = s5k5baf_clear_error(state);
-	if (ret < 0)
-		return ret;
-
-	switch (err) {
-	case 0:
-		break;
-	case CFG_ERROR_RANGE:
-		/* retry crop with frame interval set to max */
-		s5k5baf_hw_set_fiv(state, S5K5BAF_MAX_FR_TIME);
-		err = s5k5baf_get_cfg_error(state);
-		ret = s5k5baf_clear_error(state);
-		if (ret < 0)
-			return ret;
-		if (err) {
-			v4l2_err(&state->sd,
-				 "crop error on max frame interval: %d\n", err);
-			state->error = -EINVAL;
-		}
-		s5k5baf_hw_set_fiv(state, state->req_fiv);
-		s5k5baf_hw_validate_cfg(state);
-		break;
-	default:
-		v4l2_err(&state->sd, "crop error: %d\n", err);
-		return -EINVAL;
-	}
-
-	if (!state->apply_cfg)
-		return 0;
-
-	p = &state->crop_source;
-	s5k5baf_write_seq(state, REG_P_OUT_WIDTH(0), p->width, p->height);
-	s5k5baf_hw_set_fiv(state, state->req_fiv);
-	s5k5baf_hw_validate_cfg(state);
-
-	return s5k5baf_clear_error(state);
-}
-
-static void s5k5baf_hw_set_config(struct s5k5baf *state)
-{
-	u16 reg_fmt = s5k5baf_formats[state->frame_fmt_idx].reg_p_fmt;
-	struct v4l2_rect *r = &state->crop_source;
-
-	s5k5baf_write_seq(state, REG_P_OUT_WIDTH(0),
-			  r->width, r->height, reg_fmt,
-			  PCLK_MAX_FREQ >> 2, PCLK_MIN_FREQ >> 2,
-			  PVI_MASK_MIPI, CLK_MIPI_INDEX,
-			  FR_RATE_FIXED, FR_RATE_Q_DYNAMIC,
-			  state->req_fiv, S5K5BAF_MIN_FR_TIME);
-	s5k5baf_hw_sync_cfg(state);
-	s5k5baf_hw_validate_cfg(state);
-}
+static const u16 setstream[] = {
+	S5K3L6_REG_DATA_FORMAT, S5K3L6_DATA_FORMAT_RAW8, 2,
+};
 
 static void s5k3l6_hw_set_config(struct s5k5baf *state) {
 	const struct s5k3l6_frame *frame_fmt = &s5k3l6_frames[state->frame_fmt_idx];
@@ -1170,18 +768,7 @@ static void s5k3l6_hw_set_config(struct s5k5baf *state) {
 
 	// This may mess up PLL settings...
 	// If the above already enabled streaming (setfile A), we're also in trouble.
-	const u16 setstream[] = {
-		S5K3L6_REG_DATA_FORMAT, S5K3L6_DATA_FORMAT_RAW8, 2,
-	};
 	s5k3l6_submit_regs(state, setstream, ARRAY_SIZE(setstream) / 3);
-}
-
-static void s5k5baf_hw_set_test_pattern(struct s5k5baf *state, int id)
-{
-	s5k5baf_i2c_write(state, REG_PATTERN_WIDTH, 800);
-	s5k5baf_i2c_write(state, REG_PATTERN_HEIGHT, 511);
-	s5k5baf_i2c_write(state, REG_PATTERN_PARAM, 0);
-	s5k5baf_i2c_write(state, REG_PATTERN_SET, id);
 }
 
 static void s5k3l6_hw_set_test_pattern(struct s5k5baf *state, int id)
@@ -1264,14 +851,6 @@ static int s5k5baf_power_off(struct s5k5baf *state)
 /*
  * V4L2 subdev core and video operations
  */
-
-static void s5k5baf_initialize_data(struct s5k5baf *state)
-{
-	state->frame_fmt_idx = 0;
-	state->req_fiv = 10000 / 15;
-	state->fiv = state->req_fiv;
-	state->valid_auto_alg = 0;
-}
 
 static int s5k5baf_set_power(struct v4l2_subdev *sd, int on)
 {
@@ -1366,77 +945,9 @@ out:
 	return ret;
 }
 
-static int s5k5baf_g_frame_interval(struct v4l2_subdev *sd,
-				   struct v4l2_subdev_frame_interval *fi)
-{
-	struct s5k5baf *state = to_s5k5baf(sd);
-
-	mutex_lock(&state->lock);
-	fi->interval.numerator = state->fiv;
-	fi->interval.denominator = 10000;
-	mutex_unlock(&state->lock);
-
-	return 0;
-}
-
-static void s5k5baf_set_frame_interval(struct s5k5baf *state,
-				       struct v4l2_subdev_frame_interval *fi)
-{
-	struct v4l2_fract *i = &fi->interval;
-
-	if (fi->interval.denominator == 0)
-		state->req_fiv = S5K5BAF_MAX_FR_TIME;
-	else
-		state->req_fiv = clamp_t(u32,
-					 i->numerator * 10000 / i->denominator,
-					 S5K5BAF_MIN_FR_TIME,
-					 S5K5BAF_MAX_FR_TIME);
-
-	state->fiv = state->req_fiv;
-	if (state->apply_cfg) {
-		s5k5baf_hw_set_fiv(state, state->req_fiv);
-		s5k5baf_hw_validate_cfg(state);
-	}
-	*i = (struct v4l2_fract){ state->fiv, 10000 };
-	if (state->fiv == state->req_fiv)
-		v4l2_info(&state->sd, "frame interval changed to %d00us\n",
-			  state->fiv);
-}
-
-static int s5k5baf_s_frame_interval(struct v4l2_subdev *sd,
-				   struct v4l2_subdev_frame_interval *fi)
-{
-	struct s5k5baf *state = to_s5k5baf(sd);
-
-	/* TODO runtime pm */
-	mutex_lock(&state->lock);
-	s5k5baf_set_frame_interval(state, fi);
-	mutex_unlock(&state->lock);
-	return 0;
-}
-
 /*
  * V4L2 subdev pad level and video operations
  */
-static int s5k5baf_enum_frame_interval(struct v4l2_subdev *sd,
-			      struct v4l2_subdev_pad_config *cfg,
-			      struct v4l2_subdev_frame_interval_enum *fie)
-{
-	if (fie->index > S5K5BAF_MAX_FR_TIME - S5K5BAF_MIN_FR_TIME ||
-	    fie->pad != PAD_CIS)
-		return -EINVAL;
-
-	v4l_bound_align_image(&fie->width, S5K5BAF_WIN_WIDTH_MIN,
-			      S5K5BAF_CIS_WIDTH, 1,
-			      &fie->height, S5K5BAF_WIN_HEIGHT_MIN,
-			      S5K5BAF_CIS_HEIGHT, 1, 0);
-
-	fie->interval.numerator = S5K5BAF_MIN_FR_TIME + fie->index;
-	fie->interval.denominator = 10000;
-
-	return 0;
-}
-
 static int s5k5baf_enum_mbus_code(struct v4l2_subdev *sd,
 				 struct v4l2_subdev_pad_config *cfg,
 				 struct v4l2_subdev_mbus_code_enum *code)
@@ -1563,179 +1074,6 @@ static int s5k5baf_set_fmt(struct v4l2_subdev *sd, struct v4l2_subdev_pad_config
 }
 
 enum selection_rect { R_CIS, R_CROP_SINK, R_COMPOSE, R_CROP_SOURCE, R_INVALID };
-
-static enum selection_rect s5k5baf_get_sel_rect(u32 pad, u32 target)
-{
-	switch (target) {
-	case V4L2_SEL_TGT_CROP_BOUNDS:
-		return pad ? R_COMPOSE : R_CIS;
-	case V4L2_SEL_TGT_CROP:
-		return pad ? R_CROP_SOURCE : R_CROP_SINK;
-	case V4L2_SEL_TGT_COMPOSE_BOUNDS:
-		return pad ? R_INVALID : R_CROP_SINK;
-	case V4L2_SEL_TGT_COMPOSE:
-		return pad ? R_INVALID : R_COMPOSE;
-	default:
-		return R_INVALID;
-	}
-}
-
-static int s5k5baf_is_bound_target(u32 target)
-{
-	return target == V4L2_SEL_TGT_CROP_BOUNDS ||
-		target == V4L2_SEL_TGT_COMPOSE_BOUNDS;
-}
-
-static int s5k5baf_get_selection(struct v4l2_subdev *sd,
-				 struct v4l2_subdev_pad_config *cfg,
-				 struct v4l2_subdev_selection *sel)
-{
-	enum selection_rect rtype;
-	struct s5k5baf *state = to_s5k5baf(sd);
-
-	rtype = s5k5baf_get_sel_rect(sel->pad, sel->target);
-
-	switch (rtype) {
-	case R_INVALID:
-		return -EINVAL;
-	case R_CIS:
-		sel->r = s5k5baf_cis_rect;
-		return 0;
-	default:
-		break;
-	}
-
-	if (sel->which == V4L2_SUBDEV_FORMAT_TRY) {
-		if (rtype == R_COMPOSE)
-			sel->r = *v4l2_subdev_get_try_compose(sd, cfg, sel->pad);
-		else
-			sel->r = *v4l2_subdev_get_try_crop(sd, cfg, sel->pad);
-		return 0;
-	}
-
-	mutex_lock(&state->lock);
-	switch (rtype) {
-	case R_CROP_SINK:
-		sel->r = state->crop_sink;
-		break;
-	case R_COMPOSE:
-		sel->r = state->compose;
-		break;
-	case R_CROP_SOURCE:
-		sel->r = state->crop_source;
-		break;
-	default:
-		break;
-	}
-	if (s5k5baf_is_bound_target(sel->target)) {
-		sel->r.left = 0;
-		sel->r.top = 0;
-	}
-	mutex_unlock(&state->lock);
-
-	return 0;
-}
-
-/* bounds range [start, start+len) to [0, max) and aligns to 2 */
-static void s5k5baf_bound_range(u32 *start, u32 *len, u32 max)
-{
-	if (*len > max)
-		*len = max;
-	if (*start + *len > max)
-		*start = max - *len;
-	*start &= ~1;
-	*len &= ~1;
-	if (*len < S5K5BAF_WIN_WIDTH_MIN)
-		*len = S5K5BAF_WIN_WIDTH_MIN;
-}
-
-static void s5k5baf_bound_rect(struct v4l2_rect *r, u32 width, u32 height)
-{
-	s5k5baf_bound_range(&r->left, &r->width, width);
-	s5k5baf_bound_range(&r->top, &r->height, height);
-}
-
-static void s5k5baf_set_rect_and_adjust(struct v4l2_rect **rects,
-					enum selection_rect first,
-					struct v4l2_rect *v)
-{
-	struct v4l2_rect *r, *br;
-	enum selection_rect i = first;
-
-	*rects[first] = *v;
-	do {
-		r = rects[i];
-		br = rects[i - 1];
-		s5k5baf_bound_rect(r, br->width, br->height);
-	} while (++i != R_INVALID);
-	*v = *rects[first];
-}
-
-static bool s5k5baf_cmp_rect(const struct v4l2_rect *r1,
-			     const struct v4l2_rect *r2)
-{
-	return !memcmp(r1, r2, sizeof(*r1));
-}
-
-static int s5k5baf_set_selection(struct v4l2_subdev *sd,
-				 struct v4l2_subdev_pad_config *cfg,
-				 struct v4l2_subdev_selection *sel)
-{
-	static enum selection_rect rtype;
-	struct s5k5baf *state = to_s5k5baf(sd);
-	struct v4l2_rect **rects;
-	int ret = 0;
-
-	rtype = s5k5baf_get_sel_rect(sel->pad, sel->target);
-	if (rtype == R_INVALID || s5k5baf_is_bound_target(sel->target))
-		return -EINVAL;
-
-	/* allow only scaling on compose */
-	if (rtype == R_COMPOSE) {
-		sel->r.left = 0;
-		sel->r.top = 0;
-	}
-
-	if (sel->which == V4L2_SUBDEV_FORMAT_TRY) {
-		rects = (struct v4l2_rect * []) {
-				&s5k5baf_cis_rect,
-				v4l2_subdev_get_try_crop(sd, cfg, PAD_CIS),
-				v4l2_subdev_get_try_compose(sd, cfg, PAD_CIS),
-				v4l2_subdev_get_try_crop(sd, cfg, PAD_OUT)
-			};
-		s5k5baf_set_rect_and_adjust(rects, rtype, &sel->r);
-		return 0;
-	}
-
-	rects = (struct v4l2_rect * []) {
-			&s5k5baf_cis_rect,
-			&state->crop_sink,
-			&state->compose,
-			&state->crop_source
-		};
-	mutex_lock(&state->lock);
-	if (state->streaming) {
-		/* adjust sel->r to avoid output resolution change */
-		if (rtype < R_CROP_SOURCE) {
-			if (sel->r.width < state->crop_source.width)
-				sel->r.width = state->crop_source.width;
-			if (sel->r.height < state->crop_source.height)
-				sel->r.height = state->crop_source.height;
-		} else {
-			sel->r.width = state->crop_source.width;
-			sel->r.height = state->crop_source.height;
-		}
-	}
-	s5k5baf_set_rect_and_adjust(rects, rtype, &sel->r);
-	if (!s5k5baf_cmp_rect(&state->crop_sink, &s5k5baf_cis_rect) ||
-	    !s5k5baf_cmp_rect(&state->compose, &s5k5baf_cis_rect))
-		state->apply_crop = 1;
-	if (state->streaming)
-		ret = s5k5baf_hw_set_crop_rects(state);
-	mutex_unlock(&state->lock);
-
-	return ret;
-}
 
 static const struct v4l2_subdev_pad_ops s5k5baf_cis_pad_ops = {
 	.enum_mbus_code		= s5k5baf_enum_mbus_code,
@@ -1909,10 +1247,10 @@ static int s5k5baf_initialize_ctrls(struct s5k5baf *state)
 	ctrls->auto_exp = v4l2_ctrl_new_std_menu(hdl, ops,
 				V4L2_CID_EXPOSURE_AUTO,
 				V4L2_EXPOSURE_MANUAL, 0, V4L2_EXPOSURE_AUTO);
-	/* Exposure time: x 1 us *
+	// Exposure time: x 1 us
 	ctrls->exposure = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_EXPOSURE,
 					    0, 6000000U, 1, 100000U);
-	/* Total gain: 256 <=> 1x *
+	// Total gain: 256 <=> 1x
 	ctrls->gain = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_GAIN,
 					0, 256, 1, 256);
 	v4l2_ctrl_auto_cluster(3, &ctrls->auto_exp, 0, false);
@@ -1978,29 +1316,6 @@ static int s5k5baf_open(struct v4l2_subdev *sd, struct v4l2_subdev_fh *fh)
 	*v4l2_subdev_get_try_crop(sd, fh->pad, PAD_OUT) = s5k5baf_cis_rect;
 
 	return 0;
-}
-
-static int s5k5baf_registered(struct v4l2_subdev *sd)
-{
-	struct s5k5baf *state = to_s5k5baf(sd);
-	int ret;
-
-	ret = v4l2_device_register_subdev(sd->v4l2_dev, &state->cis_sd);
-	if (ret < 0)
-		v4l2_err(sd, "failed to register subdev %s\n",
-			 state->cis_sd.name);
-	else
-		ret = media_create_pad_link(&state->cis_sd.entity, PAD_CIS,
-					       &state->sd.entity, PAD_CIS,
-					       MEDIA_LNK_FL_IMMUTABLE |
-					       MEDIA_LNK_FL_ENABLED);
-	return ret;
-}
-
-static void s5k5baf_unregistered(struct v4l2_subdev *sd)
-{
-	struct s5k5baf *state = to_s5k5baf(sd);
-	v4l2_device_unregister_subdev(&state->cis_sd);
 }
 
 static const struct v4l2_subdev_ops s5k5baf_cis_subdev_ops = {
@@ -2186,9 +1501,6 @@ static int s5k5baf_configure_subdevs(struct s5k5baf *state,
 		 i2c_adapter_id(c->adapter), c->addr);
 	v4l2_err(sd, "probe i2c %px", (void*)c);
 
-	struct i2c_client *cd = v4l2_get_subdevdata(&state->sd);
-	v4l2_err(sd, "get i2c %px", (void*)cd);
-
 	sd->internal_ops = &s5k5baf_subdev_internal_ops;
 	sd->flags |= V4L2_SUBDEV_FL_HAS_DEVNODE;
 
@@ -2200,7 +1512,7 @@ static int s5k5baf_configure_subdevs(struct s5k5baf *state,
 		return 0;
 
 	//media_entity_cleanup(&state->cis_sd.entity);
-err:
+//err:
 	dev_err(&c->dev, "cannot init media entity %s\n", sd->name);
 	return ret;
 }
