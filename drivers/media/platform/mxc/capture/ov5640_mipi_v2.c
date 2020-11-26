@@ -719,6 +719,7 @@ static void OV5640_stream_off(struct ov5640 *sensor)
 
 static int OV5640_get_sysclk(struct ov5640 *sensor)
 {
+	int sclk_rdiv_map[] = {1, 2, 4, 8};
 	 /* calculate sysclk */
 	int xvclk = sensor->mclk / 10000;
 	int temp1, temp2;
@@ -727,8 +728,6 @@ static int OV5640_get_sysclk(struct ov5640 *sensor)
 	u8 temp;
 
 	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
-
-	int sclk_rdiv_map[] = {1, 2, 4, 8};
 
 	temp1 = ov5640_read_reg(sensor, 0x3034, &temp);
 	temp2 = temp1 & 0x0f;
