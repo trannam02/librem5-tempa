@@ -1,3 +1,18 @@
+linux-librem5 (5.9.12+librem5.1) amber-phone; urgency=high
+
+  [ Dorota Czaplejewicz ]
+  * [1c6b602] s5k3l6: Remove warnings
+  * [970befe] mx6s_capture: Remove unused variable
+  * [b05dd13] ov5640: Fix mixed code and data
+
+  [ Martin Kepplinger ]
+  * [6cce902] media: mxc: mx6s_capture: add irq debugging
+  * [750d08b] media: hi846: fix debugging and some driver additions
+  * [4b8f133] media: s5k3l6xx: comment out unused function
+  * [9999e06] Merge tag 'v5.9.12' into stable/5.9.12
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Wed, 02 Dec 2020 13:28:06 +0100
+
 linux-librem5 (5.9.11+librem5.1) amber-phone; urgency=medium
 
   [ Guido Günther ]
