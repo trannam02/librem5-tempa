@@ -1,3 +1,9 @@
+linux-librem5 (5.9.12+librem5.1.pureos0) byzantium; urgency=medium
+
+  * Upload to byzantium
+
+ -- Guido Günther <agx@sigxcpu.org>  Sat, 05 Dec 2020 19:31:02 +0100
+
 linux-librem5 (5.9.12+librem5.1) amber-phone; urgency=high
 
   [ Dorota Czaplejewicz ]
