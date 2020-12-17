@@ -692,6 +692,7 @@ static void s5k5baf_write(struct s5k5baf *state, u16 addr, u8 val)
 	s5k5baf_i2c_write(state, addr, val);
 }
 
+#if 0
 static void s5k5baf_synchronize(struct s5k5baf *state, int timeout, u16 addr)
 {
 	unsigned long end = jiffies + msecs_to_jiffies(timeout);
@@ -708,6 +709,7 @@ static void s5k5baf_synchronize(struct s5k5baf *state, int timeout, u16 addr)
 	v4l2_err(&state->sd, "timeout on register synchronize (%#x)\n", addr);
 	state->error = -ETIMEDOUT;
 }
+#endif
 
 static void s5k3l6_hw_set_clocks(struct s5k5baf *state) {
 	const struct s5k3l6_frame *frame = &s5k3l6_frames[state->frame_fmt_idx];
