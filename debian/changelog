@@ -1,3 +1,29 @@
+linux-librem5 (5.9.15+librem5.1) amber-phone; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * [0d31dfc] d/control: Add "Provides: wireguard-modules" to kernel package
+  * [d94dfe0] librem5_defconfig: Set schedutil cpufreq governor to be the default
+
+  [ Guido Günther ]
+  * [ed273b4] regulators: bd718x7: Add enable times
+  * [3209ca6] arm64: dts: librem5-devkit: Don't mark buck3 as always on
+  * [66d3f24] arm64: dts: librem5: Don't mark buck3 as always on
+  * [d9e1e71] gitlab-ci: Use Werror for the cross build
+  * [40ccecb] leds: lm3692x: Use lookup table for exponential brightness
+  * [c687818] arm64: dts: imx8-librem5-r4: Fix alphabetic ordering
+  * [9947592] arm64: dts: imx8mq-librem5-r4: Allow for higher backlight current
+
+  [ Martin Kepplinger ]
+  * [b4be99f] media: s5k3l6xx: comment out unused function
+  * [1819da1] Merge tag 'v5.9.15' into stable/5.9.15
+
+  [ Marek Vasut ]
+  * [4c889ec] rsi: Move card interrupt handling to RX thread
+  * [d45793c] rsi: Fix TX EAPOL packet handling against iwlwifi AP
+  * [b9bb9ea] redpine: Move card interrupt handling to RX thread
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 21 Dec 2020 14:45:54 +0100
+
 linux-librem5 (5.9.12+librem5.1) amber-phone; urgency=high
 
   [ Dorota Czaplejewicz ]
