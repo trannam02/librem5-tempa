@@ -53,6 +53,10 @@
 	ti,charge-current = <1500000>; /* uA */
 };
 
+&buck3_reg {
+	regulator-always-on;
+};
+
 &camera_front {
 	vdd1-supply = <&reg_camera1_pwr_en>;
 };
