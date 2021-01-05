@@ -48,6 +48,10 @@
 	ti,charge-current = <1500000>; /* uA */
 };
 
+&buck3_reg {
+	regulator-always-on;
+};
+
 /delete-node/ &dcss_dsi_out;
 /delete-node/ &mipi_dsi_dcss_in;
 &dcss {
