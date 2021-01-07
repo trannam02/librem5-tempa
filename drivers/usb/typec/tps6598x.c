@@ -6,8 +6,11 @@
  * Author: Heikki Krogerus <heikki.krogerus@linux.intel.com>
  */
 
+#include <linux/debugfs.h>
 #include <linux/i2c.h>
 #include <linux/acpi.h>
+#include <linux/extcon.h>
+#include <linux/extcon-provider.h>
 #include <linux/module.h>
 #include <linux/power_supply.h>
 #include <linux/regmap.h>
@@ -18,6 +21,7 @@
 /* Register offsets */
 #define TPS_REG_VID			0x00
 #define TPS_REG_MODE			0x03
+#define TPS_REG_CUSTUSE			0x06
 #define TPS_REG_CMD1			0x08
 #define TPS_REG_DATA1			0x09
 #define TPS_REG_INT_EVENT1		0x14
@@ -29,10 +33,36 @@
 #define TPS_REG_STATUS			0x1a
 #define TPS_REG_SYSTEM_CONF		0x28
 #define TPS_REG_CTRL_CONF		0x29
+#define TPS_REG_ACTIVE_CONTRACT		0x34
 #define TPS_REG_POWER_STATUS		0x3f
+#define TPS_REG_PD_STATUS		0x40
 #define TPS_REG_RX_IDENTITY_SOP		0x48
+#define TPS_REG_DP_SID_CONFIG		0x51
+#define TPS_REG_DP_SID_STATUS		0x58
+#define TPS_REG_DATA_STATUS		0x5F
 
 /* TPS_REG_INT_* bits */
+#define TPS_REG_INT_USER_VID_ALT_MODE_OTHER_VDM		BIT(27+32)
+#define TPS_REG_INT_USER_VID_ALT_MODE_ATTN_VDM		BIT(26+32)
+#define TPS_REG_INT_USER_VID_ALT_MODE_EXIT		BIT(25+32)
+#define TPS_REG_INT_USER_VID_ALT_MODE_ENTERED		BIT(24+32)
+#define TPS_REG_INT_EXIT_MODES_COMPLETE			BIT(20+32)
+#define TPS_REG_INT_DISCOVER_MODES_COMPLETE		BIT(19+32)
+#define TPS_REG_INT_VDM_MSG_SENT			BIT(18+32)
+#define TPS_REG_INT_VDM_ENTERED_MODE			BIT(17+32)
+#define TPS_REG_INT_ERROR_UNABLE_TO_SOURCE		BIT(14+32)
+#define TPS_REG_INT_ERROR_MESSAGE_DATA			BIT(7+32)
+#define TPS_REG_INT_ERROR_PROTOCOL_ERROR		BIT(6+32)
+#define TPS_REG_INT_ERROR_GET_CAP_MESSAGE		BIT(4+32)
+#define TPS_REG_INT_ERROR_POWER_EVENT_OCCURED		BIT(3+32)
+#define TPS_REG_INT_ERROR_CAN_PROVIDE_PWR_LATER		BIT(2+32)
+#define TPS_REG_INT_ERROR_CANNOT_PROVIDE_PWR		BIT(1+32)
+#define TPS_REG_INT_PD_STATUS_UPDATE			BIT(27)
+#define TPS_REG_INT_STATUS_UPDATE			BIT(26)
+#define TPS_REG_INT_DATA_STATUS_UPDATE			BIT(25)
+#define TPS_REG_INT_POWER_STATUS_UPDATE			BIT(24)
+#define TPS_REG_INT_VDM_RECEIVED			BIT(11)
+#define TPS_REG_INT_ATTENTION_RECEIVED			BIT(10)
 #define TPS_REG_INT_PLUG_EVENT		BIT(3)
 
 /* TPS_REG_STATUS bits */
@@ -59,6 +89,25 @@ enum {
 #define TPS_POWER_STATUS_CONNECTION	BIT(0)
 #define TPS_POWER_STATUS_SOURCESINK	BIT(1)
 #define TPS_POWER_STATUS_PWROPMODE(p)	(((p) & GENMASK(3, 2)) >> 2)
+
+/* TPS_REG_PD_STATUS bits */
+#define TPS_PD_STATUS_PLUG(p)			((p) & GENMASK(1, 0))
+#define TPS_PD_STATUS_CC_PULL_UP(p)		(((p) & GENMASK(3, 2)) >> 2)
+#define TPS_PD_STATUS_PORT_TYPE(p)		(((p) & GENMASK(5, 4)) >> 4)
+#define TPS_PD_STATUS_ROLE			BIT(6)
+#define TPS_PD_STATUS_SOFT_RESET_DETAILS(p)	(((p) & GENMASK(12, 8)) >> 8)
+#define TPS_PD_STATUS_HARD_RESET_DETAILS(p)	(((p) & GENMASK(21, 16)) >> 16)
+
+/* TPS_REG_DATA_STATUS bits */
+#define TPS_DATA_STATUS_DATA_CONNECTION      BIT(0)
+#define TPS_DATA_STATUS_DATA_ORIENTATION     BIT(1)
+#define TPS_DATA_STATUS_ACTIVE_CABLE         BIT(2)
+#define TPS_DATA_STATUS_USB2_CONNECTION      BIT(4)
+#define TPS_DATA_STATUS_USB3_CONNECTION      BIT(5)
+#define TPS_DATA_STATUS_USB3_SPEED           BIT(6)
+#define TPS_DATA_STATUS_USB_DATA_ROLE        BIT(7)
+#define TPS_DATA_STATUS_DP_CONNECTION        BIT(8)
+#define TPS_DATA_STATUS_DP_SINK              BIT(9)
 
 /* TPS_REG_RX_IDENTITY_SOP */
 struct tps6598x_rx_identity_reg {
@@ -103,6 +152,12 @@ struct tps6598x {
 	struct power_supply *psy;
 	struct power_supply_desc psy_desc;
 	enum power_supply_usb_type usb_type;
+
+	bool dp;
+	struct extcon_dev *extcon;
+#ifdef CONFIG_DEBUG_FS
+	struct dentry *dentry;
+#endif
 };
 
 static enum power_supply_property tps6598x_psy_props[] = {
@@ -175,6 +230,12 @@ static inline int tps6598x_read64(struct tps6598x *tps, u8 reg, u64 *val)
 	return tps6598x_block_read(tps, reg, val, sizeof(u64));
 }
 
+static inline int tps6598x_read_4cc(struct tps6598x *tps, u8 reg, char *val)
+{
+	val[4] = '\0';
+	return tps6598x_block_read(tps, reg, val, 4);
+}
+
 static inline int tps6598x_write16(struct tps6598x *tps, u8 reg, u16 val)
 {
 	return tps6598x_block_write(tps, reg, &val, sizeof(u16));
@@ -228,6 +289,79 @@ static void tps6598x_set_data_role(struct tps6598x *tps,
 	typec_set_data_role(tps->port, role);
 }
 
+#ifdef CONFIG_DEBUG_FS
+static struct dentry *rootdir;
+
+static int tps6598x_debug_mode_show(struct seq_file *s, void *v)
+{
+	struct tps6598x *tps = (struct tps6598x *)s->private;
+	char mode[5];
+	int ret;
+
+	union {
+		u8 status[17];
+		u64 mode;
+	} dp_status;
+
+	u64 mode64;
+
+	mutex_lock(&tps->lock);
+	ret = tps6598x_read_4cc(tps, TPS_REG_MODE, mode);
+	if (ret)
+		goto out_unlock;
+
+	seq_printf(s, "         mode: %s\n", mode);
+
+	ret =  tps6598x_block_read(tps, TPS_REG_CUSTUSE, &mode64, 8);
+	if (ret)
+		goto out_unlock;
+	seq_printf(s, " customer use: 0x%016llx\n", mode64);
+
+	ret =  tps6598x_block_read(tps, TPS_REG_DP_SID_CONFIG, &mode64, 6);
+	if (ret)
+		goto out_unlock;
+	seq_printf(s, "DP sid config: 0x%012llx\n", mode64 & 0xFFFFFFFFFFFF);
+
+	ret =  tps6598x_block_read(tps, TPS_REG_DP_SID_STATUS, dp_status.status, 17);
+	if (ret)
+		goto out_unlock;
+	seq_printf(s, "DP sid status: 0x%016llx\n", dp_status.mode);
+
+	ret =  tps6598x_block_read(tps, TPS_REG_ACTIVE_CONTRACT, &mode64, 6);
+	if (ret)
+		goto out_unlock;
+	seq_printf(s, " PDO contract: 0x%012llx\n", mode64 & 0xFFFFFFFFFFFF);
+
+out_unlock:
+	mutex_unlock(&tps->lock);
+
+	return 0;
+}
+DEFINE_SHOW_ATTRIBUTE(tps6598x_debug_mode);
+
+static void tps6598x_debugfs_init(struct tps6598x *tps)
+{
+	if (!rootdir)
+		rootdir = debugfs_create_dir("tps6598x", NULL);
+
+	tps->dentry = debugfs_create_file(dev_name(tps->dev),
+					   S_IFREG | 0444, rootdir,
+					   tps, &tps6598x_debug_mode_fops);
+}
+
+static void tps6598x_debugfs_exit(struct tps6598x *tps)
+{
+	debugfs_remove(tps->dentry);
+	debugfs_remove(rootdir);
+}
+
+#else
+
+static void tps6598x_debugfs_init(const struct tps6598x *tps) { }
+static void tps6598x_debugfs_exit(const struct tps6598x *tps) { }
+
+#endif
+
 static int tps6598x_connect(struct tps6598x *tps, u32 status)
 {
 	struct typec_partner_desc desc;
@@ -260,6 +394,10 @@ static int tps6598x_connect(struct tps6598x *tps, u32 status)
 	typec_set_vconn_role(tps->port, TPS_STATUS_VCONN(status));
 	tps6598x_set_data_role(tps, TPS_STATUS_DATAROLE(status), true);
 
+	dev_dbg(tps->dev, "%s: mode 0x%x pwr_role %d vconn_role %d data_role %d\n",
+		__func__, mode, TPS_STATUS_PORTROLE(status),
+		TPS_STATUS_VCONN(status), TPS_STATUS_DATAROLE(status));
+
 	tps->partner = typec_register_partner(tps->port, &desc);
 	if (IS_ERR(tps->partner))
 		return PTR_ERR(tps->partner);
@@ -268,6 +406,30 @@ static int tps6598x_connect(struct tps6598x *tps, u32 status)
 		typec_partner_set_identity(tps->partner);
 
 	power_supply_changed(tps->psy);
+
+	return 0;
+}
+
+static int
+tps6598x_update_data_status(struct tps6598x *tps)
+{
+	int ret;
+	u32 data_status;
+	bool dp;
+
+	ret = tps6598x_read32(tps, TPS_REG_DATA_STATUS, &data_status);
+	if (ret < 0)
+		return ret;
+
+	dp = !!(data_status & TPS_DATA_STATUS_DP_CONNECTION);
+	dev_dbg(tps->dev, "dp %d, dp role: %s", dp,
+		(data_status & TPS_DATA_STATUS_DP_SINK) ? "sink" : "source");
+
+	if (tps->dp != dp) {
+		tps->dp = dp;
+		extcon_set_state_sync(tps->extcon, EXTCON_DISP_DP, tps->dp);
+		extcon_sync(tps->extcon, EXTCON_DISP_DP);
+	}
 
 	return 0;
 }
@@ -412,6 +574,14 @@ static const struct typec_operations tps6598x_ops = {
 	.pr_set = tps6598x_pr_set,
 };
 
+static int
+tps6598x_update_power_status(struct tps6598x *tps)
+{
+	dev_dbg(tps->dev, "Power status update\n");
+	power_supply_changed(tps->psy);
+	return 0;
+}
+
 static irqreturn_t tps6598x_interrupt(int irq, void *data)
 {
 	struct tps6598x *tps = data;
@@ -434,6 +604,15 @@ static irqreturn_t tps6598x_interrupt(int irq, void *data)
 		dev_err(tps->dev, "%s: failed to read status\n", __func__);
 		goto err_clear_ints;
 	}
+
+	if ((event1 | event2) & TPS_REG_INT_DATA_STATUS_UPDATE) {
+                ret = tps6598x_update_data_status(tps);
+                if (ret)
+                        dev_err(tps->dev, "failed to read data status: %d\n", ret);
+        }
+
+	if ((event1 | event2) & (TPS_REG_INT_POWER_STATUS_UPDATE | TPS_REG_INT_PD_STATUS_UPDATE))
+		ret = tps6598x_update_power_status(tps);
 
 	/* Handle plug insert or removal */
 	if ((event1 | event2) & TPS_REG_INT_PLUG_EVENT) {
@@ -566,6 +745,11 @@ static int devm_tps6598_psy_register(struct tps6598x *tps)
 	return PTR_ERR_OR_ZERO(tps->psy);
 }
 
+static const unsigned int tps6598x_extcon_cable[] = {
+	EXTCON_DISP_DP,
+	EXTCON_NONE,
+};
+
 static int tps6598x_probe(struct i2c_client *client)
 {
 	struct typec_capability typec_cap = { };
@@ -670,6 +854,23 @@ static int tps6598x_probe(struct i2c_client *client)
 	}
 	fwnode_handle_put(fwnode);
 
+	tps->extcon = devm_extcon_dev_allocate(tps->dev, tps6598x_extcon_cable);
+	if (IS_ERR(tps->extcon)) {
+		dev_err(tps->dev, "failed to allocate memory for extcon\n");
+		ret = PTR_ERR(tps->extcon);
+		goto err_role_put;
+	}
+
+	/* Register extcon device */
+	ret = devm_extcon_dev_register(tps->dev, tps->extcon);
+	if (ret) {
+		dev_err(tps->dev, "failed to register extcon device: %d\n", ret);
+		goto err_role_put;
+	}
+
+	/* set initial state */
+	extcon_set_state_sync(tps->extcon, EXTCON_DISP_DP, false);
+
 	if (status & TPS_STATUS_PLUG_PRESENT) {
 		ret = tps6598x_connect(tps, status);
 		if (ret)
@@ -687,6 +888,7 @@ static int tps6598x_probe(struct i2c_client *client)
 	}
 
 	i2c_set_clientdata(client, tps);
+	tps6598x_debugfs_init(tps);
 
 	return 0;
 
@@ -702,6 +904,7 @@ static int tps6598x_remove(struct i2c_client *client)
 {
 	struct tps6598x *tps = i2c_get_clientdata(client);
 
+	tps6598x_debugfs_exit(tps);
 	tps6598x_disconnect(tps, 0);
 	typec_unregister_port(tps->port);
 	usb_role_switch_put(tps->role_sw);
