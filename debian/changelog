@@ -1,3 +1,24 @@
+linux-librem5 (5.9.16+librem5.1) amber-phone; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * [cb6daab] power: max17042_battery: Fix current_{avg,now} hiding with no current sense
+  * [72e810e] power: max17042_battery: Improve accuracy of current_now and current_avg readings
+  * [5879af7] power: max17042_battery: Take r_sns value into account in charge_counter
+  * [e52d6ce] power: max17042_battery: Export charge termination current property
+  * [ddf9445] max17042_battery: Don't allow to set charge_full property
+  * [c906ce4] max17042_battery: Trigger model refresh when setting charge_full_design
+  * [38c8f4d] XXX: max17042_battery: Move enable_por_init check into max17042_init_chip
+  * [2bd7ae7] max17042_battery: Move vchg-4V2 handling to POR initialization
+  * [69822af] max17042_battery: Allow to set termination current via device tree
+  * [e116f03] max17042_battery: Allow to set battery design capacity via device tree
+  * [5661f58] imx8mq-librem5: Set battery parameters for each batch
+  * [210fb23] arm64: dts: librem5-r3: Mark buck3 as always on
+
+  [ Martin Kepplinger ]
+  * [579432a] Merge tag 'v5.9.16' into stable/5.9.16
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 07 Jan 2021 13:21:01 +0100
+
 linux-librem5 (5.9.15+librem5.1) amber-phone; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
