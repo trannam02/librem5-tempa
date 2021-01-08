@@ -167,6 +167,17 @@
 		vin-supply = <&reg_audio_pwr_en>;
 	};
 
+	reg_camera_pwr_en: regulator-camera-pwr-en {
+		compatible = "regulator-fixed";
+		pinctrl-names = "default";
+		pinctrl-0 = <&pinctrl_camera_pwr>;
+		regulator-name = "CAMERA_PWR_EN";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		gpio = <&gpio1 0 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+
 	reg_gnss: regulator-gnss {
 		compatible = "regulator-fixed";
 		pinctrl-names = "default";
