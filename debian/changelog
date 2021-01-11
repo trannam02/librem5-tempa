@@ -1,7 +1,18 @@
 linux-next-librem5 (5.11.0~rc3+librem5.1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
-  * rebase the l5 tree onto v5.11-rc3
+  * rebase the l5 tree onto v5.11-rc3. changes include:
+    * dts changes / fixes:
+      * some node/interrupt/pinctrl names that should "not matter"
+      * all regulator names are in CAPS
+      * ecspi1 cs-gpios set to active low
+      * "gpios" not "gpio" in pmic-5v
+      * "Move usdhc clocks assignment to board DT"
+        https://source.puri.sm/Librem5/linux-next/-/merge_requests/261
+    * CONFIG_GPIO_SYSFS is "developer only" and hence disabled
+    * removed: 93d21bd32d8d WIP: arm64: dts: imx8mq-librem5: interrupts description (upstream)
+    * includes a different mmc timeout workaround:
+      https://source.puri.sm/Librem5/linux-next/-/merge_requests/286
 
  -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 11 Jan 2021 09:42:43 +0100
 
