@@ -1439,7 +1439,7 @@ static int s5k5baf_parse_device_node(struct s5k5baf *state, struct device *dev)
 				   &state->mclk_frequency);
 	if (ret < 0) {
 		state->mclk_frequency = S5K5BAF_DEFAULT_MCLK_FREQ;
-		dev_err(dev, "using default %u Hz clock frequency\n",
+		dev_warn(dev, "using default %u Hz clock frequency\n",
 			 state->mclk_frequency);
 	}
 
@@ -1498,12 +1498,12 @@ static int s5k5baf_configure_subdevs(struct s5k5baf *state,
 	ret = media_entity_pads_init(&sd->entity, NUM_CIS_PADS, &state->cis_pad);
 	if (ret < 0)
 		goto err;*/
-	v4l2_err(&state->sd, "probe sd %px", (void*)&state->sd);
+	v4l2_info(&state->sd, "probe sd %px", (void*)&state->sd);
 	sd = &state->sd;
 	v4l2_i2c_subdev_init(sd, c, &s5k5baf_subdev_ops);
 	snprintf(sd->name, sizeof(sd->name), "S5K3L6-CIS %d-%04x",
 		 i2c_adapter_id(c->adapter), c->addr);
-	v4l2_err(sd, "probe i2c %px", (void*)c);
+	v4l2_info(sd, "probe i2c %px", (void*)c);
 
 	sd->internal_ops = &s5k5baf_subdev_internal_ops;
 	sd->flags |= V4L2_SUBDEV_FL_HAS_DEVNODE;
@@ -1615,7 +1615,8 @@ static int s5k5baf_probe(struct i2c_client *c)
 	ret = s5k5baf_initialize_ctrls(state);
 	if (ret < 0)
 		goto err_me;
-	v4l2_err(&state->sd, "pre-register sd %p ctrls %p", (void*)&state->sd, (void*)&state->sd.ctrl_handler);
+	v4l2_info(&state->sd, "pre-register sd %p ctrls %p",
+		  (void*)&state->sd, (void*)&state->sd.ctrl_handler);
 	ret = v4l2_async_register_subdev(&state->sd);
 	if (ret < 0)
 		goto err_ctrl;
