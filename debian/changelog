@@ -1,3 +1,33 @@
+linux-librem5 (5.9.16+librem5.2) amber-phone; urgency=high
+
+  [ Angus Ainslie ]
+  * [a2caa72] usb: typec: tps6598x: mask status update
+  * [a446b3e] power: bq25890: Adjust IINLIM to input max current
+  * [22fe1ce] power: bq25890_charger: add a devicetree option to disable DPDM negotiation
+  * [e43beb2] dt-bindings: power: supply: bq25890: Document the auto_dpdm_disable option
+  * [686436b] amr64: dts: librem5: disable auto DPDM
+  * [b322fa0] usb: typec: tps6589x: set the data role on tps IRQ
+  * [9ed4aa9] usb: typec: tps6598x: Add trace event for SINK PD conract
+  * [d942e90] usb: typec: tps6598x: Provide POWER_SUPPLY_PROP_{CURRENT,VOLTAGE}_MAX
+
+  [ Guido Günther ]
+  * [b42bb27] arm64: dts: librem5: Don't use kill switches as keys
+  * [433e5e9] Revert "usb: typec: tps6598x: mask status update"
+  * [2d83636] power: bq25890: Disable OTG
+  * [f48a4f7] arm64: dts: librem5: Lower boost regulation voltage
+  * [906399b] arm64: dts: librem5: Mark charger IRQ as High-Z
+  * [1c05e2f] usb: typec: tpc6598x: Rewind to next-20201218
+  * [ba9bb1b] usb: typec: tps6598x: Add trace event for IRQ events
+  * [f121cde] usb: typec: tps6598x: Add trace event for status register
+  * [3478c4c] usb: typec: tps6598x: Add trace event for power status register
+  * [206e381] usb: typec: tps6598x: Add trace event for data status
+  * [4f5bf5e] usb: typec: tps6598x: Only update power status on IRQ
+  * [462a5ac] usb: typec: tps6589x: Handle DP alt mode changes via extcon
+  * [db27b48] usb: typec: tps6598x: Add trace event for status register
+  * [f30e94b] usb: typec: tps6598x: Add debugfs entries for customer use word
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 19 Jan 2021 09:25:45 +0100
+
 linux-librem5 (5.9.16+librem5.1) amber-phone; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
