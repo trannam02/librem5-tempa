@@ -1,3 +1,13 @@
+linux-next-librem5 (5.11.0~rc5+librem5.2) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [b2967a4] Revert "e11232: USDHC: uSDHC setting requirement for IPG_CLK and AHB_BUS clocks"
+
+  [ Sebastian Krzyszkowiak ]
+  * [9a2deaa] hack: Revert "mmc: sdhci-esdhc-imx: clear DMA_SEL when disable DMA mode"
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 26 Jan 2021 09:31:57 +0100
+
 linux-next-librem5 (5.11.0~rc5+librem5.1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
