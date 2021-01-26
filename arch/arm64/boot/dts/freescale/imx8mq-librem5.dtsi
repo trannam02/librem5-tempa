@@ -89,8 +89,7 @@
 #endif
 
 #ifdef GPIO_CONTROL
-			, <&pinctrl_smc>,
-			<&pinctrl_gnss>,
+			, <&pinctrl_gnss>,
 			<&pinctrl_wwan_pwr>, <&pinctrl_wifi_pwr>,
 			<&pinctrl_wwan>,
 			<&pinctrl_bt>
@@ -133,12 +132,6 @@
 			label = "gnss_nreset";
 			gpios = <&gpio1 8 GPIO_ACTIVE_HIGH>;
 			default-state = "on";
-		};
-
-		smc-en {
-			label = "smc_en";
-			gpios = <&gpio1 6 GPIO_ACTIVE_HIGH>;
-			default-state = "off";
 		};
 
 #ifndef USB_REGULATOR
@@ -271,6 +264,15 @@
 		vin-supply = <&reg_vsys_3v4>;
 		enable-active-high;
 		gpio = <&gpio1 20 GPIO_ACTIVE_HIGH>;
+	};
+
+	reg_smc: regulator-smc {
+		compatible = "regulator-fixed";
+		regulator-name = "smc";
+		pinctrl-names = "default";
+		pinctrl-0 = <&pinctrl_smc>;
+		enable-active-high;
+		gpio = <&gpio1 6 GPIO_ACTIVE_HIGH>;
 	};
 
 	reg_vdd_sen: regulator-vdd-sen {
@@ -1637,6 +1639,7 @@
 &uart3 { /* SMC */
 	pinctrl-names = "default";
 	pinctrl-0 = <&pinctrl_uart3>;
+	vcc-supply = <&reg_smc>;
 	status = "okay";
 };
 
