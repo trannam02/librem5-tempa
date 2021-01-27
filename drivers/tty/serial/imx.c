@@ -28,6 +28,7 @@
 #include <linux/of_device.h>
 #include <linux/io.h>
 #include <linux/dma-mapping.h>
+#include <linux/regulator/consumer.h>
 
 #include <asm/irq.h>
 #include <linux/platform_data/serial-imx.h>
@@ -236,6 +237,8 @@ struct imx_port {
 	enum imx_tx_state	tx_state;
 	struct hrtimer		trigger_start_tx;
 	struct hrtimer		trigger_stop_tx;
+
+	struct regulator	*regulator;
 };
 
 struct imx_port_ucrs {
@@ -2339,6 +2342,24 @@ static int imx_uart_probe(struct platform_device *pdev)
 		return ret;
 	}
 
+	sport->regulator = devm_regulator_get(&pdev->dev, "vcc");
+	if (!IS_ERR(sport->regulator)) {
+		ret = regulator_enable(sport->regulator);
+		if (ret) {
+			dev_err(&pdev->dev,
+				"Failed to enable regulator: %i\n", ret);
+			return ret;
+		}
+		dev_err(&pdev->dev,
+			"Enabled regulator\n");
+	} else {
+		if (-EPROBE_DEFER == sport->regulator)
+			return -EPROBE_DEFER;
+
+		dev_err(&pdev->dev,
+			"Failed to find regulator %i\n", sport->regulator);
+	}
+
 	sport->port.uartclk = clk_get_rate(sport->clk_per);
 
 	/* For register access, we only need to enable the ipg clock. */
@@ -2603,6 +2624,36 @@ static int imx_uart_resume(struct device *dev)
 	return 0;
 }
 
+static int imx_uart_runtime_suspend(struct device *dev)
+{
+	struct imx_port *sport = dev_get_drvdata(dev);
+	int ret;
+
+	if (!IS_ERR(sport->regulator)) {
+		ret = regulator_disable(sport->regulator);
+		if (ret)
+			return ret;
+	}
+
+	dev_err(dev, "runtime suspend\n");
+	return 0;
+}
+
+static int imx_uart_runtime_resume(struct device *dev)
+{
+	struct imx_port *sport = dev_get_drvdata(dev);
+	int ret;
+
+	if (!IS_ERR(sport->regulator)) {
+		ret = regulator_enable(sport->regulator);
+		if (ret)
+			return ret;
+	}
+
+	dev_err(dev, "runtime resume\n");
+	return 0;
+}
+
 static int imx_uart_freeze(struct device *dev)
 {
 	struct imx_port *sport = dev_get_drvdata(dev);
@@ -2630,6 +2681,8 @@ static const struct dev_pm_ops imx_uart_pm_ops = {
 	.restore_noirq = imx_uart_resume_noirq,
 	.suspend = imx_uart_suspend,
 	.resume = imx_uart_resume,
+	.runtime_suspend = imx_uart_runtime_suspend,
+	.runtime_resume = imx_uart_runtime_resume,
 	.freeze = imx_uart_freeze,
 	.thaw = imx_uart_thaw,
 	.restore = imx_uart_thaw,
