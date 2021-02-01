@@ -1321,7 +1321,7 @@
 		status = "okay";
 		port {
 			camera1_ep: endpoint {
-				data-lanes = <1 2 3 4>;
+				data-lanes = <1 2>;
 				remote-endpoint = <&mipi1_sensor_ep>;
 			};
 		};
@@ -1482,7 +1482,7 @@
 		mipi1_sensor_ep: endpoint@1 {
 			reg = <1>;
 			remote-endpoint = <&camera1_ep>;
-			data-lanes = <1 2 3 4>;
+			data-lanes = <1 2>;
 		};
 
 		csi1_mipi_ep: endpoint@2 {
