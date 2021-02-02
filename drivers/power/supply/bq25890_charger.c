@@ -83,6 +83,7 @@ struct bq25890_init_data {
 	u8 boosti;	/* boost current limit		*/
 	u8 boostf;	/* boost frequency		*/
 	u8 ilim_en;	/* enable ILIM pin		*/
+	u8 auto_dpdm_en;	/* enable auto_dpdm - enabled is the default */
 	u8 force_vindpm;/* force vinmin threshold       */
 	u8 vindpm;	/* vinmin threshold             */
 	u8 treg;	/* thermal regulation threshold */
@@ -678,6 +679,7 @@ static int bq25890_hw_init(struct bq25890_device *bq)
 		{F_BOOSTI,	 bq->init_data.boosti},
 		{F_BOOSTF,	 bq->init_data.boostf},
 		{F_EN_ILIM,	 bq->init_data.ilim_en},
+		{F_AUTO_DPDM_EN, bq->init_data.auto_dpdm_en},
 		{F_FORCE_VINDPM, bq->init_data.force_vindpm},
 		{F_VINDPM,	 bq->init_data.vindpm},
 		{F_TREG,	 bq->init_data.treg}
@@ -754,19 +756,53 @@ static void bq25890_external_power_changed(struct power_supply *psy)
 {
 	struct bq25890_device *bq = power_supply_get_drvdata(psy);
 	bool supplied;
-	int ret;
+	int ret, max_current = 500; /* mA, save default */
+	struct power_supply *psy_supply;
+	union power_supply_propval val;
 
 	supplied = power_supply_am_i_supplied(bq->charger);
 	dev_info(bq->dev, "Upstream supply changed: %d.\n", supplied);
 
-	if (!bq->otg_en)
+	psy_supply = power_supply_get_by_name(*bq->charger->supplied_from);
+	if (IS_ERR(psy_supply)) {
+		dev_err(bq->dev, "Failed to get upstream supply: %ld\n", PTR_ERR(psy_supply));
 		return;
+	}
 
-	dev_info(bq->dev, "%sabling OTG_EN pin\n", supplied ? "dis" : "en");
-	gpiod_set_value_cansleep(bq->otg_en, !supplied);
-	ret = bq25890_field_write(bq, F_CHG_CFG, supplied);
-	if (ret < 0)
-		dev_err(bq->dev, "Failed to set charging to %d", supplied);
+	if (supplied) {
+		if (bq->otg_en) {
+			dev_info(bq->dev, "Disabling OTG_EN pin\n");
+			gpiod_set_value_cansleep(bq->otg_en, 0);
+		}
+		ret = bq25890_field_write(bq, F_OTG_CFG, 0);
+		if (ret < 0)
+			dev_err(bq->dev, "Failed to disable otg: %d\n", ret);
+
+		if (!power_supply_get_property(psy_supply, POWER_SUPPLY_PROP_CURRENT_MAX, &val))
+			max_current = val.intval / 1000;
+		else
+			dev_err(bq->dev, "Failed to get supply current\n");
+
+		/* Just as a safety net for now */
+		if (max_current < 100 || max_current > 3000) {
+			dev_err(bq->dev, "Max_current out of range: %d\n", max_current);
+			max_current = 500;
+		}
+		dev_dbg(bq->dev, "Setting max current to %dmA\n", max_current);
+		ret = bq25890_field_write(bq, F_IILIM, (max_current-100)/50);
+		if (ret < 0)
+			dev_err(bq->dev, "Failed to set IILIM: %d\n", ret);
+	} else {
+		if (bq->otg_en) {
+			dev_info(bq->dev, "Enabling OTG_EN pin\n");
+			gpiod_set_value_cansleep(bq->otg_en, 1);
+		}
+		ret = bq25890_field_write(bq, F_OTG_CFG, 1);
+		if (ret < 0)
+			dev_err(bq->dev, "Failed to enable otg: %d\n", ret);
+	}
+
+	power_supply_changed(bq->charger);
 }
 
 
@@ -959,6 +995,8 @@ static int bq25890_fw_probe(struct bq25890_device *bq)
 
 	init->ilim_en = device_property_read_bool(bq->dev, "ti,use-ilim-pin");
 	init->boostf = device_property_read_bool(bq->dev, "ti,boost-low-freq");
+	/* use the inverse so that we don't change the default behaviour */
+	init->auto_dpdm_en = !device_property_read_bool(bq->dev, "ti,auto_dpdm_disable");
 
 	return 0;
 }

@@ -33,6 +33,7 @@ Optional properties:
 - ti,thermal-regulation-threshold: integer, temperature above which the charge
     current is lowered, to avoid overheating (in degrees Celsius). If omitted,
     the default setting will be used (120 degrees);
+- ti,auto_dpdm_disable: disable the auto_dpdm negotiation
 
 Example:
 

@@ -42,13 +42,6 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&pinctrl_keys>, <&pinctrl_hsw>;
 
-		camera {
-			label = "CAMERA";
-			gpios = <&gpio4 1 GPIO_ACTIVE_LOW>;
-			linux,code = <KEY_CAMERA>;
-			wakeup-source;
-		};
-
 		vol-down {
 			label = "VOL_DOWN";
 			gpios = <&gpio1 17 GPIO_ACTIVE_LOW>;
@@ -60,27 +53,6 @@
 			label = "VOL_UP";
 			gpios = <&gpio1 16 GPIO_ACTIVE_LOW>;
 			linux,code = <KEY_VOLUMEUP>;
-			wakeup-source;
-		};
-
-		wlan {
-			label = "WLAN";
-			gpios = <&gpio4 10 GPIO_ACTIVE_LOW>;
-			linux,code = <KEY_WLAN>;
-			wakeup-source;
-		};
-
-		wwan {
-			label = "WWAN";
-			gpios = <&gpio4 0 GPIO_ACTIVE_LOW>;
-			linux,code = <KEY_WWAN>;
-			wakeup-source;
-		};
-
-		wwan-wake {
-			label = "WWAN_WAKE";
-			gpios = <&gpio3 15 GPIO_ACTIVE_LOW>;
-			linux,code = <KEY_PHONE>;
 			wakeup-source;
 		};
 	};
@@ -589,7 +561,7 @@
 	pinctrl_charger_in: chargeringrp {
 		fsl,pins = <
 			/* CHRG_INT */
-			MX8MQ_IOMUXC_NAND_CE2_B_GPIO3_IO3	0x00
+			MX8MQ_IOMUXC_NAND_CE2_B_GPIO3_IO3	0x80
 			/* CHG_STATUS_B */
 			MX8MQ_IOMUXC_NAND_ALE_GPIO3_IO0		0x80
 		>;
@@ -1154,7 +1126,6 @@
 				regulator-max-microvolt = <1300000>;
 				regulator-boot-on;
 				rohm,dvs-run-voltage = <900000>;
-				regulator-always-on;
 			};
 
 			buck4_reg: BUCK4 {
@@ -1470,6 +1441,7 @@
 		maxim,over-heat-temp = <700>;
 		maxim,over-volt = <4500>;
 		maxim,rsns-microohm = <5000>;
+		maxim,termination-current = <160000>;
 		maxim,vchg-4V2;
 	};
 
@@ -1481,12 +1453,15 @@
 		interrupt-parent = <&gpio3>;
 		interrupts = <3 IRQ_TYPE_EDGE_FALLING>;
 		phys = <&usb3_phy0>;
-		ti,precharge-current = <130000>; /* uA */
+		ti,battery-regulation-voltage = <4208000>; /* uV */
+		ti,termination-current = <128000>;  /* uA */
+		ti,precharge-current = <128000>; /* uA */
 		ti,minimum-sys-voltage = <3700000>; /* uV */
-		ti,boost-voltage = <15000000>; /* uV */
-		ti,boost-max-current = <500000>; /* uA */
+		ti,boost-voltage = <5000000>; /* uV */
+		ti,boost-max-current = <1500000>; /* uA */
 		ti,use-vinmin-threshold = <1>; /* enable VINDPM */
 		ti,vinmin-threshold = <3900000>; /* uV */
+		ti,auto_dpdm_disable;
 		monitored-battery = <&bat>;
 		power-supplies = <&tps65982>;
 		otg-gpios = <&gpio3 4 GPIO_ACTIVE_HIGH>;

@@ -78,6 +78,7 @@ static enum power_supply_property max17042_battery_props[] = {
 	POWER_SUPPLY_PROP_CHARGE_FULL,
 	POWER_SUPPLY_PROP_CHARGE_NOW,
 	POWER_SUPPLY_PROP_CHARGE_COUNTER,
+	POWER_SUPPLY_PROP_CHARGE_TERM_CURRENT,
 	POWER_SUPPLY_PROP_TEMP,
 	POWER_SUPPLY_PROP_TEMP_ALERT_MIN,
 	POWER_SUPPLY_PROP_TEMP_ALERT_MAX,
@@ -85,9 +86,10 @@ static enum power_supply_property max17042_battery_props[] = {
 	POWER_SUPPLY_PROP_TEMP_MAX,
 	POWER_SUPPLY_PROP_HEALTH,
 	POWER_SUPPLY_PROP_SCOPE,
+	POWER_SUPPLY_PROP_TIME_TO_EMPTY_NOW,
+	// these two have to be at the end on the list
 	POWER_SUPPLY_PROP_CURRENT_NOW,
 	POWER_SUPPLY_PROP_CURRENT_AVG,
-	POWER_SUPPLY_PROP_TIME_TO_EMPTY_NOW,
 };
 
 static int max17042_get_temperature(struct max17042_chip *chip, int *temp)
@@ -353,7 +355,8 @@ static int max17042_get_property(struct power_supply *psy,
 		if (ret < 0)
 			return ret;
 
-		val->intval = data * 1000 / 2;
+		data64 = sign_extend64(data, 15) * 5000000ll;
+		val->intval = div_s64(data64, chip->pdata->r_sns);
 		break;
 	case POWER_SUPPLY_PROP_TEMP:
 		ret = max17042_get_temperature(chip, &val->intval);
@@ -394,8 +397,8 @@ static int max17042_get_property(struct power_supply *psy,
 			if (ret < 0)
 				return ret;
 
-			val->intval = sign_extend32(data, 15);
-			val->intval *= 1562500 / chip->pdata->r_sns;
+			data64 = sign_extend64(data, 15) * 1562500ll;
+			val->intval = div_s64(data64, chip->pdata->r_sns);
 		} else {
 			return -EINVAL;
 		}
@@ -406,11 +409,19 @@ static int max17042_get_property(struct power_supply *psy,
 			if (ret < 0)
 				return ret;
 
-			val->intval = sign_extend32(data, 15);
-			val->intval *= 1562500 / chip->pdata->r_sns;
+			data64 = sign_extend64(data, 15) * 1562500ll;
+			val->intval = div_s64(data64, chip->pdata->r_sns);
 		} else {
 			return -EINVAL;
 		}
+		break;
+	case POWER_SUPPLY_PROP_CHARGE_TERM_CURRENT:
+		ret = regmap_read(map, MAX17042_ICHGTerm, &data);
+		if (ret < 0)
+			return ret;
+
+		data64 = data * 1562500ll;
+		val->intval = div_s64(data64, chip->pdata->r_sns);
 		break;
 	case POWER_SUPPLY_PROP_TIME_TO_EMPTY_NOW:
 		ret = regmap_read(map, MAX17042_TTE, &data);
@@ -445,15 +456,12 @@ static int max17042_set_property(struct power_supply *psy,
 		data64 = (u64)val->intval * chip->pdata->r_sns;
 		do_div(data64, 5000000ll);
 		ret = regmap_write(map, MAX17042_DesignCap, (u32)data64);
-		break;
-	case POWER_SUPPLY_PROP_CHARGE_FULL:
-		ret = regmap_read(map, MAX17042_FullCAP, &data);
-		if (ret < 0)
-			return ret;
 
-		data64 = (u64)val->intval * chip->pdata->r_sns;
-		do_div(data64, 5000000ll);
-		ret = regmap_write(map, MAX17042_FullCAP, (u32)data64);
+		if (chip->chip_type &&
+		   (chip->chip_type == MAXIM_DEVICE_TYPE_MAX17055)) {
+			regmap_write_bits(map, MAX17055_ModelCfg, MAX17055_REFRESH_BIT, MAX17055_REFRESH_BIT);
+		}
+
 		break;
 	case POWER_SUPPLY_PROP_TEMP_ALERT_MIN:
 		ret = regmap_read(map, MAX17042_TALRT_Th, &data);
@@ -497,7 +505,6 @@ static int max17042_property_is_writeable(struct power_supply *psy,
 
 	switch (psp) {
 	case POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN:
-	case POWER_SUPPLY_PROP_CHARGE_FULL:
 	case POWER_SUPPLY_PROP_TEMP_ALERT_MIN:
 	case POWER_SUPPLY_PROP_TEMP_ALERT_MAX:
 		ret = 1;
@@ -808,6 +815,12 @@ static inline void max17042_override_por_values(struct max17042_chip *chip)
 		max17042_override_por(map, MAX17042_K_empty0,
 						config->kempty0);
 	}
+
+	if (chip->chip_type &&
+	    (chip->chip_type == MAXIM_DEVICE_TYPE_MAX17055)) {
+		max17042_override_por(map, MAX17055_ModelCfg, config->model_cfg);
+	}
+
 }
 
 static int max17042_init_chip(struct max17042_chip *chip)
@@ -821,39 +834,41 @@ static int max17042_init_chip(struct max17042_chip *chip)
 	 */
 	msleep(500);
 
-	/* Initialize configaration */
-	max17042_write_config_regs(chip);
+	if (chip->pdata->enable_por_init) {
+		/* Initialize configaration */
+		max17042_write_config_regs(chip);
 
-	/* write cell characterization data */
-	ret = max17042_init_model(chip);
-	if (ret) {
-		dev_err(&chip->client->dev, "%s init failed\n",
-			__func__);
-		return -EIO;
+		/* write cell characterization data */
+		ret = max17042_init_model(chip);
+		if (ret) {
+			dev_err(&chip->client->dev, "%s init failed\n",
+				__func__);
+			return -EIO;
+		}
+
+		ret = max17042_verify_model_lock(chip);
+		if (ret) {
+			dev_err(&chip->client->dev, "%s lock verify failed\n",
+				__func__);
+			return -EIO;
+		}
+		/* write custom parameters */
+		max17042_write_custom_regs(chip);
+
+		/* update capacity params */
+		max17042_update_capacity_regs(chip);
+
+		/* delay must be atleast 350mS to allow VFSOC
+		 * to be calculated from the new configuration
+		 */
+		msleep(350);
+
+		/* reset vfsoc0 reg */
+		max17042_reset_vfsoc0_reg(chip);
+
+		/* load new capacity params */
+		max17042_load_new_capacity_params(chip);
 	}
-
-	ret = max17042_verify_model_lock(chip);
-	if (ret) {
-		dev_err(&chip->client->dev, "%s lock verify failed\n",
-			__func__);
-		return -EIO;
-	}
-	/* write custom parameters */
-	max17042_write_custom_regs(chip);
-
-	/* update capacity params */
-	max17042_update_capacity_regs(chip);
-
-	/* delay must be atleast 350mS to allow VFSOC
-	 * to be calculated from the new configuration
-	 */
-	msleep(350);
-
-	/* reset vfsoc0 reg */
-	max17042_reset_vfsoc0_reg(chip);
-
-	/* load new capacity params */
-	max17042_load_new_capacity_params(chip);
 
 	/* Init complete, Clear the POR bit */
 	regmap_update_bits(map, MAX17042_STATUS, STATUS_POR_BIT, 0x0);
@@ -898,7 +913,7 @@ static void max17042_init_worker(struct work_struct *work)
 	int ret;
 
 	/* Initialize registers according to values from the platform data */
-	if (chip->pdata->enable_por_init && chip->pdata->config_data) {
+	if (chip->pdata->config_data) {
 		ret = max17042_init_chip(chip);
 		if (ret)
 			return;
@@ -914,11 +929,18 @@ max17042_get_of_pdata(struct max17042_chip *chip)
 	struct device *dev = &chip->client->dev;
 	struct device_node *np = dev->of_node;
 	u32 prop;
+	u64 data64;
 	struct max17042_platform_data *pdata;
 
 	pdata = devm_kzalloc(dev, sizeof(*pdata), GFP_KERNEL);
 	if (!pdata)
 		return NULL;
+
+	pdata->config_data = devm_kzalloc(dev, sizeof(*pdata->config_data), GFP_KERNEL);
+	if (!pdata->config_data)
+		return NULL;
+
+	pdata->config_data->model_cfg = MAX17055_REFRESH_BIT;
 
 	/*
 	 * Require current sense resistor value to be specified for
@@ -937,8 +959,20 @@ max17042_get_of_pdata(struct max17042_chip *chip)
 		pdata->vmin = INT_MIN;
 	if (of_property_read_s32(np, "maxim,over-volt", &pdata->vmax))
 		pdata->vmax = INT_MAX;
-	if (of_property_read_bool(np, "maxim,vchg-4V2"))
-		pdata->vchg=MAX17055_VCHG_4V2;
+	if (!of_property_read_bool(np, "maxim,vchg-4V2"))
+		pdata->config_data->model_cfg |= MAX17055_VCHG_BIT;
+
+	if (of_property_read_u32(np, "maxim,battery-capacity", &prop) == 0) {
+		data64 = (u64)prop * pdata->r_sns;
+		do_div(data64, 5000000ll);
+		pdata->config_data->design_cap = (u16)data64;
+	}
+
+	if (of_property_read_u32(np, "maxim,termination-current", &prop) == 0) {
+		data64 = (u64)prop * pdata->r_sns;
+		do_div(data64, 1562500ll);
+		pdata->config_data->ichgt_term = (u16)data64;
+	}
 
 	return pdata;
 }
@@ -989,7 +1023,6 @@ max17042_get_default_pdata(struct max17042_chip *chip)
 	pdata->vmax = MAX17042_DEFAULT_VMAX;
 	pdata->temp_min = MAX17042_DEFAULT_TEMP_MIN;
 	pdata->temp_max = MAX17042_DEFAULT_TEMP_MAX;
-	pdata->vchg = MAX17055_VCHG_4V3;
 
 	return pdata;
 }
@@ -1055,7 +1088,6 @@ static int max17042_probe(struct i2c_client *client,
 	int ret;
 	int i;
 	u32 val;
-	u16 mask, bits;
 
 	if (!i2c_check_functionality(adapter, I2C_FUNC_SMBUS_WORD_DATA))
 		return -EIO;
@@ -1108,14 +1140,6 @@ static int max17042_probe(struct i2c_client *client,
 		regmap_write(chip->regmap, MAX17042_CGAIN, 0x0000);
 		regmap_write(chip->regmap, MAX17042_MiscCFG, 0x0003);
 		regmap_write(chip->regmap, MAX17042_LearnCFG, 0x0007);
-	}
-
-	if (chip->chip_type &&
-	    (chip->chip_type == MAXIM_DEVICE_TYPE_MAX17055)) {
-		mask = MAX17055_VCHG_BIT | MAX17055_REFRESH_BIT;
-		bits = MAX17055_REFRESH_BIT | (chip->pdata->vchg ?
-					       MAX17055_VCHG_BIT : 0 );
-		regmap_write_bits(chip->regmap, MAX17055_ModelCfg, mask, bits);
 	}
 
 	chip->battery = devm_power_supply_register(&client->dev, max17042_desc,
