@@ -1,3 +1,14 @@
+linux-librem5 (5.9.16pureos0) byzantium; urgency=medium
+
+  [ Arnaud Ferraris ]
+  * [9b86a09] arm64: dts: freescale: imx8mq-librem5: rename main sound card
+
+  [ Martin Kepplinger ]
+  * [946b7b2] arm64: dts: imx8mq-librem5: rename the modem sound card
+  * [da48598] Merge branch 'imx8-current-librem5' into pureos/byzantium
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 02 Feb 2021 10:04:01 +0100
+
 linux-librem5 (5.9.16+librem5.2) amber-phone; urgency=high
 
   [ Angus Ainslie ]
