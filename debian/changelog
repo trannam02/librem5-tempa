@@ -1,3 +1,10 @@
+linux-librem5 (5.9.16pureos0~amber0) amber-phone; urgency=medium
+
+  [ Angus Ainslie ]
+  * [20eb6e4] arm64: dts: librem5: protect some partitions of the nor-flash
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 02 Feb 2021 13:47:05 +0100
+
 linux-librem5 (5.9.16pureos0) byzantium; urgency=medium
 
   [ Arnaud Ferraris ]
