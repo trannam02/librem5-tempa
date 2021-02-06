@@ -3,6 +3,7 @@
  * Copyright 2017 NXP
  */
 #include <linux/clk.h>
+#include <linux/debugfs.h>
 #include <linux/delay.h>
 #include <linux/device.h>
 #include <linux/errno.h>
@@ -97,6 +98,47 @@ static void mxc_mipi_csi2_reg_dump(struct mxc_mipi_csi2_dev *csi2dev)
 	       readl(csi2dev->base_regs + 0x194));
 	dev_dbg(dev, "MIPI CSI2 HC VID_HSYNC_BP     0x198 = 0x%x\n",
 	       readl(csi2dev->base_regs + 0x198));
+}
+
+static void mxc_mipi_csi2_err_print(struct mxc_mipi_csi2_dev *csi2dev)
+{
+	struct device *dev = &csi2dev->pdev->dev;
+	u32 bit_err, errsoths, errsotsync, erresc, errsyncesc, errcontrol;
+	bit_err	= readl(csi2dev->base_regs + CSI2RX_BIT_ERR);
+	errsoths = readl(csi2dev->base_regs + CSI2RX_PPI_ERRSOT_HS);
+	errsotsync = readl(csi2dev->base_regs + CSI2RX_PPI_ERRSOTSYNC_HS);
+	erresc = readl(csi2dev->base_regs + CSI2RX_PPI_ERRESC);
+	errsyncesc = readl(csi2dev->base_regs + CSI2RX_PPI_ERRSYNCESC);
+	errcontrol = readl(csi2dev->base_regs + CSI2RX_PPI_ERRCONTROL);
+	if (bit_err | errsoths | errsotsync | erresc | errsyncesc | errcontrol)
+		dev_err(dev, "CSI %d ERROR\n", csi2dev->id);
+	if (bit_err != 0)
+		dev_err(dev, "BIT ERR	0x%x\n", bit_err);
+	if (errsoths != 0)
+		dev_err(dev, "DPHY ErrSotHS	0x%x\n", errsoths);
+	if (errsotsync != 0)
+		dev_err(dev, "DPHY ErrSotSync	0x%x\n", errsotsync);
+	if (erresc != 0)
+		dev_err(dev, "DPHY ErrEsc	0x%x\n", erresc);
+	if (errsyncesc != 0)
+		dev_err(dev, "DPHY ErrSyncEsc	0x%x\n", errsyncesc);
+	if (errcontrol != 0)
+		dev_err(dev, "DPHY ErrControl	0x%x\n", errcontrol);
+
+}
+
+static irqreturn_t mipi_csi2_irq_handler(int irq, void *data)
+{
+	struct mxc_mipi_csi2_dev *csi2dev = data;
+	struct device *dev = &csi2dev->pdev->dev;
+	u32 status, mask;
+	status = readl(csi2dev->base_regs + CSI2RX_IRQ_STATUS);
+	mask = readl(csi2dev->base_regs + CSI2RX_IRQ_MASK);
+	dev_dbg(dev, "CSI %d IRQ STATUS       0x10C = 0x%x\n", csi2dev->id,
+	       status);
+	mxc_mipi_csi2_err_print(csi2dev);
+	writel(mask | status, csi2dev->base_regs + CSI2RX_IRQ_MASK);
+	return IRQ_HANDLED;
 }
 
 static int mxc_mipi_csi2_phy_reset(struct mxc_mipi_csi2_dev *csi2dev)
@@ -218,7 +260,8 @@ static void mxc_mipi_csi2_hc_config(struct mxc_mipi_csi2_dev *csi2dev)
 	writel(val1, csi2dev->base_regs + CSI2RX_CFG_DISABLE_DATA_LANES);
 
 	/* Mask interrupt */
-	writel(0x1FF, csi2dev->base_regs + CSI2RX_IRQ_MASK);
+	// Don't let ULPS (ultra-low power status) interrupts flood
+	writel(0x1ff, csi2dev->base_regs + CSI2RX_IRQ_MASK);
 
 	writel(1, csi2dev->base_regs + 0x180);
 	/* vid_vc */
@@ -313,6 +356,8 @@ static int mipi_csi2_s_stream(struct v4l2_subdev *sd, int enable)
 	struct v4l2_subdev *sensor_sd = csi2dev->sensor_sd;
 	int ret = 0;
 
+	writel(0x008, csi2dev->base_regs + CSI2RX_IRQ_MASK);
+
 	dev_dbg(&csi2dev->pdev->dev, "%s: %d, csi2dev flags: 0x%x\n",
 		__func__, enable, csi2dev->flags);
 
@@ -328,13 +373,14 @@ static int mipi_csi2_s_stream(struct v4l2_subdev *sd, int enable)
 		csi2dev->running++;
 
 	} else {
-
 		v4l2_subdev_call(sensor_sd, video, s_stream, false);
 		csi2dev->running--;
 		if (!csi2dev->running) {
 			pm_runtime_put(dev);
 			mxc_mipi_csi2_disable(csi2dev);
 		}
+		mxc_mipi_csi2_reg_dump(csi2dev);
+		mxc_mipi_csi2_err_print(csi2dev);
 	}
 
 	return ret;
@@ -638,6 +684,12 @@ static int mipi_csi2_probe(struct platform_device *pdev)
 		return PTR_ERR(csi2dev->base_regs);
 	}
 
+	csi2dev->irq = platform_get_irq(pdev, 0);
+	if (csi2dev->irq < 0) {
+		dev_err(dev, "Missing platform resources data\n");
+	}
+
+
 	ret = mipi_csi2_clk_init(csi2dev);
 	if (ret < 0)
 		return -EINVAL;
@@ -691,6 +743,12 @@ static int mipi_csi2_probe(struct platform_device *pdev)
 	csi2dev->flags = MXC_MIPI_CSI2_PM_POWERED;
 	pm_runtime_enable(&pdev->dev);
 	mipi_csi2_clk_disable(csi2dev);
+
+	/* install interrupt handler */
+	if (csi2dev->irq && devm_request_irq(dev, csi2dev->irq, mipi_csi2_irq_handler,
+				0, "csi", (void *)csi2dev)) {
+		dev_err(dev, "Request CSI IRQ failed.\n");
+	}
 
 	return 0;
 
