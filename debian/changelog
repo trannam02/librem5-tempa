@@ -1,3 +1,10 @@
+linux-next-librem5 (5.11.0~rc7pureos1~amber1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * rebase the l5 tree with amber-phone patches onto v5.11-rc7
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 08 Feb 2021 10:37:09 +0100
+
 linux-next-librem5 (5.11.0~rc7pureos1) byzantium; urgency=medium
 
   [ Angus Ainslie ]
