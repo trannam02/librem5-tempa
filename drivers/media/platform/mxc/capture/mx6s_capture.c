@@ -562,8 +562,7 @@ static void csi_tvdec_enable(struct mx6s_csi_dev *csi_dev, bool enable)
 	dev_dbg(csi_dev->dev, "%s: starting\n", __func__);
 
 	if (enable == true) {
-		dev_dbg(csi_dev->dev, "%s: enable baseaddr switch on vsync\n",
-			__func__);
+		dev_dbg(csi_dev->dev, "%s: enable baseaddr switch\n", __func__);
 		cr18 |= (BIT_TVDECODER_IN_EN |
 				BIT_BASEADDR_SWITCH_EN |
 				BIT_BASEADDR_SWITCH_SEL |
@@ -571,8 +570,7 @@ static void csi_tvdec_enable(struct mx6s_csi_dev *csi_dev, bool enable)
 		cr1 |= BIT_CCIR_MODE;
 		cr1 &= ~(BIT_SOF_POL | BIT_REDGE);
 	} else {
-		dev_dbg(csi_dev->dev, "%s: disable baseaddr switch on vsync\n",
-			__func__);
+		dev_dbg(csi_dev->dev, "%s: disable baseaddr switch\n", __func__);
 		cr18 &= ~(BIT_TVDECODER_IN_EN |
 				BIT_BASEADDR_SWITCH_EN |
 				BIT_BASEADDR_SWITCH_SEL |
@@ -600,7 +598,7 @@ static void csi_dmareq_rff_enable(struct mx6s_csi_dev *csi_dev)
 	switch (csi_dev->fmt->pixelformat) {
 	case V4L2_PIX_FMT_UYVY:
 	case V4L2_PIX_FMT_YUYV:
-		pr_debug("mx6s: %s: UYVY/YUYV\n", __func__);
+		dev_dbg(csi_dev->dev, "%s: UYVY/YUYV\n", __func__);
 		break;
 	case V4L2_PIX_FMT_SBGGR8:
 		pr_debug("mx6s: %s: RAW8 bayer\n", __func__);
@@ -609,7 +607,7 @@ static void csi_dmareq_rff_enable(struct mx6s_csi_dev *csi_dev)
 		cr2 |= 0x00100000;
 		break;
 	default:
-		pr_debug("mx6s: %s: fmt not handled\n", __func__);
+		dev_dbg(csi_dev->dev, "%s: fmt not handled\n", __func__);
 		break;
 	}
 
@@ -699,12 +697,13 @@ static int mx6s_videobuf_setup(struct vb2_queue *vq,
 
 	sizes[0] = csi_dev->pix.sizeimage;
 
-	dev_dbg(csi_dev->dev, "size=%d\n", sizes[0]);
 	if (0 == *count)
 		*count = 32;
 	if (!*num_planes &&
 	    sizes[0] * *count > MAX_VIDEO_MEM * 1024 * 1024)
 		*count = (MAX_VIDEO_MEM * 1024 * 1024) / sizes[0];
+
+	dev_dbg(csi_dev->dev, "count=%d, size=%d\n", *count, sizes[0]);
 
 	*num_planes = 1;
 
@@ -797,14 +796,14 @@ static int mx6s_csi_enable(struct mx6s_csi_dev *csi_dev)
 	csisw_reset(csi_dev);
 
 	if (pix->field == V4L2_FIELD_INTERLACED) {
-		pr_err("configuring interlaced.\n");
+		dev_dbg(csi_dev->dev, "configuring interlaced.\n");
 
 		csi_tvdec_enable(csi_dev, true);
 	}
 
 	/* For mipi csi input only */
 	if (csi_dev->csi_mipi_mode == true) {
-		pr_err("configuring csi_mipi mode.\n");
+		dev_dbg(csi_dev->dev, "configuring csi_mipi mode.\n");
 		csi_dmareq_rff_enable(csi_dev);
 		csi_enable_int(csi_dev, 1);
 		csi_enable(csi_dev, 1);
@@ -896,17 +895,21 @@ static int mx6s_configure_csi(struct mx6s_csi_dev *csi_dev)
 		break;
 	case V4L2_PIX_FMT_UYVY:
 	case V4L2_PIX_FMT_YUYV:
-		pr_debug("pixelformat: V4L2_PIX_FMT_YUYV\n");
-		if (csi_dev->csi_mipi_mode == true)
+		dev_dbg(csi_dev->dev, "pixelformat: V4L2_PIX_FMT_YUYV\n");
+		if (csi_dev->csi_mipi_mode == true) {
+			dev_dbg(csi_dev->dev, "csi_mipi_mode\n");
 			width = pix->width;
-		else
+		} else {
 			/* For parallel 8-bit sensor input */
+			dev_dbg(csi_dev->dev, "parallel 8-bit input\n");
 			width = pix->width * 2;
+		}
 		break;
 	default:
-		pr_debug("   case not supported\n");
+		dev_dbg(csi_dev->dev, "   case not supported\n");
 		return -EINVAL;
 	}
+	dev_dbg(csi_dev->dev, "IMAGE: %dx%d\n", width, pix->height);
 	csi_set_imagpara(csi_dev, width, pix->height);
 
 	if (csi_dev->csi_mipi_mode == true) {
@@ -921,6 +924,7 @@ static int mx6s_configure_csi(struct mx6s_csi_dev *csi_dev)
 		switch (csi_dev->fmt->pixelformat) {
 		case V4L2_PIX_FMT_UYVY:
 		case V4L2_PIX_FMT_YUYV:
+			dev_dbg(csi_dev->dev, "setting yuv422_8b\n");
 			cr18 |= BIT_MIPI_DATA_FORMAT_YUV422_8B;
 			break;
 		case V4L2_PIX_FMT_SBGGR8:
@@ -1358,7 +1362,7 @@ static int mx6s_csi_mmap(struct file *file, struct vm_area_struct *vma)
 	ret = vb2_mmap(&csi_dev->vb2_vidq, vma);
 	mutex_unlock(&csi_dev->lock);
 
-	pr_debug("vma start=0x%08lx, size=%ld, ret=%d\n",
+	dev_dbg(csi_dev->dev, "vma start=0x%08lx, size=%ld, ret=%d\n",
 		(unsigned long)vma->vm_start,
 		(unsigned long)vma->vm_end-(unsigned long)vma->vm_start,
 		ret);
@@ -1596,7 +1600,7 @@ static int mx6s_vidioc_g_fmt_vid_cap(struct file *file, void *priv,
 
 	f->fmt.pix = csi_dev->pix;
 
-	dev_err(csi_dev->dev, "get pixelformat '%4.6s' w=%d h=%d size=%d\n",
+	dev_dbg(csi_dev->dev, "get pixelformat '%4.6s' w=%d h=%d size=%d\n",
 			(char *)&csi_dev->fmt->name, f->fmt.pix.width,
 			f->fmt.pix.height, f->fmt.pix.sizeimage);
 
