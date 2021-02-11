@@ -271,6 +271,12 @@ static struct mx6s_fmt formats[] = {
 		.pixelformat	= V4L2_PIX_FMT_SBGGR8,
 		.mbus_code	= MEDIA_BUS_FMT_SBGGR8_1X8,
 		.bpp		= 1,
+	}, {
+		.name		= "RAWRGB10 (SBGGR10)",
+		.fourcc		= V4L2_PIX_FMT_SBGGR10,
+		.pixelformat	= V4L2_PIX_FMT_SBGGR10,
+		.mbus_code	= MEDIA_BUS_FMT_SBGGR10_1X10,
+		.bpp		= 2,
 	}
 };
 
@@ -605,7 +611,7 @@ static void csi_dmareq_rff_enable(struct mx6s_csi_dev *csi_dev)
 		dev_dbg(csi_dev->dev, "%s: UYVY/YUYV\n", __func__);
 		break;
 	case V4L2_PIX_FMT_SBGGR8:
-		pr_debug("mx6s: %s: RAW8 bayer\n", __func__);
+	case V4L2_PIX_FMT_SBGGR10:
 		/* Bayer Starting point GR/RG/BG/GB [20:19] */
 		/* BG */
 		cr2 |= 0x00100000;
@@ -895,6 +901,7 @@ static int mx6s_configure_csi(struct mx6s_csi_dev *csi_dev)
 	switch (csi_dev->fmt->pixelformat) {
 	case V4L2_PIX_FMT_YUV32:
 	case V4L2_PIX_FMT_SBGGR8:
+	case V4L2_PIX_FMT_SBGGR10:
 		width = pix->width;
 		break;
 	case V4L2_PIX_FMT_UYVY:
@@ -919,7 +926,6 @@ static int mx6s_configure_csi(struct mx6s_csi_dev *csi_dev)
 	if (csi_dev->csi_mipi_mode == true) {
 		cr1 = csi_read(csi_dev, CSI_CSICR1);
 		cr1 &= ~BIT_GCLK_MODE;
-		csi_write(csi_dev, cr1, CSI_CSICR1);
 
 		cr18 = csi_read(csi_dev, CSI_CSICR18);
 		cr18 &= ~BIT_MIPI_DATA_FORMAT_MASK;
@@ -934,12 +940,17 @@ static int mx6s_configure_csi(struct mx6s_csi_dev *csi_dev)
 		case V4L2_PIX_FMT_SBGGR8:
 			cr18 |= BIT_MIPI_DATA_FORMAT_RAW8;
 			break;
+		case V4L2_PIX_FMT_SBGGR10:
+			cr18 |= BIT_MIPI_DATA_FORMAT_RAW10;
+			cr1 |= BIT_PIXEL_BIT;
+			break;
 		default:
 			pr_debug("   fmt not supported\n");
 			return -EINVAL;
 		}
 
 		csi_write(csi_dev, cr18, CSI_CSICR18);
+		csi_write(csi_dev, cr1, CSI_CSICR1);
 	}
 	return 0;
 }
