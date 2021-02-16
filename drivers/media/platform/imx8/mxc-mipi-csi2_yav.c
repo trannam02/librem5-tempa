@@ -371,10 +371,17 @@ static int mipi_csi2_s_stream(struct v4l2_subdev *sd, int enable)
 		}
 		v4l2_subdev_call(sensor_sd, video, s_stream, true);
 		csi2dev->running++;
+		dev_dbg(&csi2dev->pdev->dev, "%s: running set to %d\n", __func__,
+			csi2dev->running);
 
 	} else {
+		if (!csi2dev->running)
+			return ret;
+
 		v4l2_subdev_call(sensor_sd, video, s_stream, false);
 		csi2dev->running--;
+		dev_dbg(&csi2dev->pdev->dev, "%s: running set to %d\n", __func__,
+			csi2dev->running);
 		if (!csi2dev->running) {
 			pm_runtime_put(dev);
 			mxc_mipi_csi2_disable(csi2dev);
