@@ -82,7 +82,7 @@
 			, <&pinctrl_smc>,
 			<&pinctrl_gnss>,
 			<&pinctrl_flash_pwr>,
-			<&pinctrl_wwan_pwr>, <&pinctrl_wifi_pwr>,
+			<&pinctrl_wwan_pwr>,
 			<&pinctrl_wwan>,
 			<&pinctrl_camera_pwr>,
 			;
@@ -145,12 +145,6 @@
 		wwan-en {
 			label = "wwan_en";
 			gpios = <&gpio3 18 GPIO_ACTIVE_HIGH>;
-			default-state = "on";
-		};
-
-		wifi-en {
-			label = "wifi_en";
-			gpios = <&gpio3 10 GPIO_ACTIVE_HIGH>;
 			default-state = "on";
 		};
 
@@ -271,9 +265,15 @@
 
 	reg_wifi_3v3: regulator-wifi-3v3 {
 		compatible = "regulator-fixed";
+		pinctrl-names = "default";
+		pinctrl-0 = <&pinctrl_wifi_pwr>;
 		regulator-name = "3V3_WIFI";
 		regulator-min-microvolt = <3300000>;
 		regulator-max-microvolt = <3300000>;
+		gpio = <&gpio3 10 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		vin-supply = <&reg_vdd_3v3>;
+		regulator-always-on;
 	};
 
 	sound {
