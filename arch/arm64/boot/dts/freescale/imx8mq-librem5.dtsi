@@ -450,7 +450,7 @@
 	pinctrl_bt: btgrp {
 		fsl,pins = <
 			/* BT_REG_ON */
-			MX8MQ_IOMUXC_SAI3_RXC_GPIO4_IO29	0x83
+			MX8MQ_IOMUXC_SAI5_MCLK_GPIO3_IO25	0x83
 		>;
 	};
 
