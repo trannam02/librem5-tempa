@@ -84,9 +84,7 @@
 			<&pinctrl_flash_pwr>,
 			<&pinctrl_wwan_pwr>, <&pinctrl_wifi_pwr>,
 			<&pinctrl_wwan>,
-			<&pinctrl_camera_pwr>,
-			<&pinctrl_bt>
-			;
+			<&pinctrl_camera_pwr>;
 
 		camera-en {
 			label = "camera_en";
@@ -122,12 +120,6 @@
 		sd-en {
 			label = "sd_en";
 			gpios = <&gpio1 3 GPIO_ACTIVE_HIGH>;
-			default-state = "on";
-		};
-
-		bt-reg-on {
-			label = "bt_reg_on";
-			gpios = <&gpio4 29 GPIO_ACTIVE_HIGH>;
 			default-state = "on";
 		};
 
@@ -429,6 +421,18 @@
 		gpios = <1 GPIO_ACTIVE_HIGH>;
 		input;
 		lane-mapping = "pmic-5v";
+	};
+};
+
+&gpio3 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_bt>;
+
+	bt-en-hog {
+		gpio-hog;
+		gpios = <25 GPIO_ACTIVE_HIGH>;
+		output-low;
+		lane-mapping = "bluetooth-not-en";
 	};
 };
 
