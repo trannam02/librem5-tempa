@@ -592,14 +592,13 @@ static int ov5640_regulator_enable(struct device *dev)
 				      OV5640_VOLTAGE_DIGITAL_IO);
 		ret = regulator_enable(io_regulator);
 		if (ret) {
-			pr_err("%s:io set voltage error\n", __func__);
+			dev_err(dev, "%s:io set voltage error\n", __func__);
 			return ret;
 		} else {
-			dev_dbg(dev,
-				"%s:io set voltage ok\n", __func__);
+			dev_dbg(dev, "%s:io set voltage ok\n", __func__);
 		}
 	} else {
-		pr_err("%s: cannot get io voltage error\n", __func__);
+		dev_err(dev, "%s: cannot get io voltage\n", __func__);
 		io_regulator = NULL;
 	}
 
@@ -610,15 +609,14 @@ static int ov5640_regulator_enable(struct device *dev)
 				      OV5640_VOLTAGE_DIGITAL_CORE);
 		ret = regulator_enable(core_regulator);
 		if (ret) {
-			pr_err("%s:core set voltage error\n", __func__);
+			dev_err(dev, "%s:core set voltage error\n", __func__);
 			return ret;
 		} else {
-			dev_dbg(dev,
-				"%s:core set voltage ok\n", __func__);
+			dev_dbg(dev, "%s:core set voltage ok\n", __func__);
 		}
 	} else {
 		core_regulator = NULL;
-		pr_err("%s: cannot get core voltage error\n", __func__);
+		dev_err(dev, "%s: cannot get core voltage\n", __func__);
 	}
 
 	analog_regulator = devm_regulator_get(dev, "AVDD");
@@ -628,16 +626,14 @@ static int ov5640_regulator_enable(struct device *dev)
 				      OV5640_VOLTAGE_ANALOG);
 		ret = regulator_enable(analog_regulator);
 		if (ret) {
-			pr_err("%s:analog set voltage error\n",
-				__func__);
+			dev_err(dev, "%s:analog set voltage error\n", __func__);
 			return ret;
 		} else {
-			dev_dbg(dev,
-				"%s:analog set voltage ok\n", __func__);
+			dev_dbg(dev, "%s:analog set voltage ok\n", __func__);
 		}
 	} else {
 		analog_regulator = NULL;
-		pr_err("%s: cannot get analog voltage error\n", __func__);
+		dev_err(dev, "%s: cannot get analog voltage\n", __func__);
 	}
 
 	return ret;
@@ -1514,7 +1510,7 @@ static int ov5640_s_frame_interval(struct v4l2_subdev *sd,
 	struct ov5640 *sensor = to_ov5640(client);
 	u32 tgt_fps;	/* target frames per secound */
 
-	dev_err(&sensor->i2c_client->dev, "starting %s\n", __func__);
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
 
 	/* Check that the new frame rate is allowed. */
 	if ((timeperframe->numerator == 0) ||
@@ -1534,7 +1530,7 @@ static int ov5640_s_frame_interval(struct v4l2_subdev *sd,
 		timeperframe->numerator = 1;
 	}
 
-	dev_err(&sensor->i2c_client->dev, "timepreframe %d/%d\n",
+	dev_dbg(&sensor->i2c_client->dev, "timeperframe %d/%d\n",
 		timeperframe->numerator, timeperframe->denominator);
 	sensor->streamcap.timeperframe = f_interval->interval;
 
@@ -1547,7 +1543,7 @@ static int ov5640_g_frame_interval(struct v4l2_subdev *sd,
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
 	struct ov5640 *sensor = to_ov5640(client);
 
-	dev_err(&sensor->i2c_client->dev, "starting %s\n", __func__);
+	dev_dbg(&sensor->i2c_client->dev, "starting %s\n", __func__);
 	memset(f_interval, 0, sizeof(*f_interval));
 	f_interval->interval = sensor->streamcap.timeperframe;
 
@@ -1608,13 +1604,13 @@ static int ov5640_set_fmt(struct v4l2_subdev *sd,
 		sensor->streamcap.capturemode = capturemode;
 		sensor->pix.width = mf->width;
 		sensor->pix.height = mf->height;
-		dev_err(&client->dev, "Set format w=%d h=%d mode=%d code=0x%x colorspace=0x%x\n",
+		dev_dbg(&client->dev, "Set format w=%d h=%d mode=%d code=0x%x colorspace=0x%x\n",
 			mf->width, mf->height, capturemode,
 			fmt->code, fmt->colorspace);
 		return 0;
 	}
 
-	dev_err(&client->dev, "Set format failed %d, %d\n",
+	dev_dbg(&client->dev, "Set format failed %d, %d\n",
 		fmt->code, fmt->colorspace);
 	return -EINVAL;
 }
@@ -1640,7 +1636,7 @@ static int ov5640_get_fmt(struct v4l2_subdev *sd,
 	mf->width	= sensor->pix.width;
 	mf->height	= sensor->pix.height;
 
-	dev_err(&client->dev, "Get format w=%d h=%d code=0x%x colorspace=0x%x\n",
+	dev_dbg(&client->dev, "Get format w=%d h=%d code=0x%x colorspace=0x%x\n",
 			mf->width, mf->height,
 			mf->code, mf->colorspace);
 
@@ -1707,7 +1703,7 @@ static int ov5640_enum_frameintervals(struct v4l2_subdev *sd,
 
 	if (fie->width == 0 || fie->height == 0 ||
 	    fie->code == 0) {
-		dev_err(dev, "Please assign pixel format, width and height\n");
+		dev_dbg(dev, "Please assign pixel format, width and height\n");
 		return -EINVAL;
 	}
 
@@ -1724,7 +1720,7 @@ static int ov5640_enum_frameintervals(struct v4l2_subdev *sd,
 			if (fie->index == (count - 1)) {
 				fie->interval.denominator =
 						ov5640_framerates[i];
-				dev_err(dev, "%s matched frame interval %d/%d\n",
+				dev_dbg(dev, "%s matched frame interval %d/%d\n",
 					__func__,
 					fie->interval.numerator,
 					fie->interval.denominator);
@@ -1733,7 +1729,6 @@ static int ov5640_enum_frameintervals(struct v4l2_subdev *sd,
 		}
 	}
 
-	dev_err(dev, "%s Failed to match frame interval\n", __func__);
 	return -EINVAL;
 }
 
@@ -1786,7 +1781,7 @@ static int ov5640_s_stream(struct v4l2_subdev *sd, int enable)
 	struct device *dev = &sensor->i2c_client->dev;
 	int ret = 0;
 
-	dev_err(dev, "s_stream %s: %d\n", sd->name, enable);
+	dev_dbg(dev, "s_stream %s: %d\n", sd->name, enable);
 	if (enable) {
 		OV5640_stream_on(sensor);
 		ret = pm_runtime_get_sync(&client->dev);
