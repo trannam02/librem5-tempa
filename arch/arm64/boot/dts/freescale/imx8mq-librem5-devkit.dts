@@ -79,11 +79,16 @@
 	leds {
 		compatible = "gpio-leds";
 		pinctrl-names = "default";
-		pinctrl-0 = <&pinctrl_gpio_leds>, <&pinctrl_micsel>;
+		pinctrl-0 = <&pinctrl_gpio_leds>, <&pinctrl_mute>, <&pinctrl_micsel>;
 
 		led1 {
 			label = "LED 1";
 			gpios = <&gpio1 13 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+		spk_mute {
+			label = "SPK_MUTE";
+			gpios = <&gpio5 3 GPIO_ACTIVE_LOW>;
 			default-state = "off";
 		};
 		mic_sel {
@@ -329,18 +334,6 @@
 			compatible = "ethernet-phy-ieee802.3-c22";
 			reg = <1>;
 		};
-	};
-};
-
-&gpio5 {
-	pinctrl-names = "default";
-	pinctrl-0 = <&pinctrl_mute>;
-
-	spk-mute-hog {
-		gpio-hog;
-		gpios = <3 GPIO_ACTIVE_LOW>;
-		output-low;
-		line-name = "spk-mute";
 	};
 };
 
@@ -787,7 +780,7 @@
 
 	pinctrl_mute: mute {
 		fsl,pins = <
-			MX8MQ_IOMUXC_SPDIF_TX_GPIO5_IO3		0x81  /* MUTE */
+		MX8MQ_IOMUXC_SPDIF_TX_GPIO5_IO3		0x86  /* MUTE */
 		>;
 	};
 
