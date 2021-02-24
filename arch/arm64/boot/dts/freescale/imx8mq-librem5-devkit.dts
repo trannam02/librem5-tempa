@@ -79,11 +79,17 @@
 	leds {
 		compatible = "gpio-leds";
 		pinctrl-names = "default";
-		pinctrl-0 = <&pinctrl_gpio_leds>;
+		pinctrl-0 = <&pinctrl_gpio_leds>, <&pinctrl_spkamp>;
 
 		led1 {
 			label = "LED 1";
 			gpios = <&gpio1 13 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+
+		spk_mute {
+			label = "SPK_MUTE";
+			gpios = <&gpio5 3 GPIO_ACTIVE_LOW>;
 			default-state = "off";
 		};
 	};
