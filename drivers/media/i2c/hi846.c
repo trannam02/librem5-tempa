@@ -625,6 +625,7 @@ static int hi846_start_streaming(struct hi846 *hi846)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&hi846->sd);
 	int ret;
+	u8 val;
 
 	mutex_lock(&hi846->mutex);
 
@@ -668,6 +669,13 @@ static int hi846_start_streaming(struct hi846 *hi846)
 	mutex_unlock(&hi846->mutex);
 
 	dev_dbg(&client->dev, "%s: STARTED\n", __func__);
+
+	/* If 0x0034[2] bit is disabled , Visible pixel width and height is 0 */
+	ret = hi846_read_reg(hi846, 0x0034, &val);
+	if (ret)
+		return ret;
+
+	dev_dbg(&client->dev, "read 0x0034 for bit 2: 0x%2X\n", val);
 
 	return 0;
 }
