@@ -191,7 +191,7 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&pinctrl_hpdet>;
 		simple-audio-card,aux-devs = <&speaker_amp>, <&mic_mux>;
-		simple-audio-card,name = "Librem 5 Devkit";
+		simple-audio-card,name = "sgtl5000";
 		simple-audio-card,format = "i2s";
 		simple-audio-card,widgets =
 			"Microphone", "Builtin Microphone",
