@@ -534,6 +534,7 @@ static int hi846_init_controls(struct hi846 *hi846)
 	struct v4l2_ctrl_handler *ctrl_hdlr;
 	s64 exposure_max, h_blank;
 	int ret;
+	struct i2c_client *client = v4l2_get_subdevdata(&hi846->sd);
 
 	ctrl_hdlr = &hi846->ctrl_handler;
 	ret = v4l2_ctrl_handler_init(ctrl_hdlr, 8);
@@ -588,8 +589,11 @@ static int hi846_init_controls(struct hi846 *hi846)
 				     V4L2_CID_TEST_PATTERN,
 				     ARRAY_SIZE(hi846_test_pattern_menu) - 1,
 				     0, 0, hi846_test_pattern_menu);
-	if (ctrl_hdlr->error)
+	if (ctrl_hdlr->error) {
+		dev_err(&client->dev, "v4l ctrl handler error: %d\n",
+			ctrl_hdlr->error);
 		return ctrl_hdlr->error;
+	}
 
 	hi846->sd.ctrl_handler = ctrl_hdlr;
 
@@ -675,7 +679,7 @@ static int hi846_start_streaming(struct hi846 *hi846)
 	if (ret)
 		return ret;
 
-	dev_dbg(&client->dev, "read 0x0034 for bit 2: 0x%2X\n", val);
+	dev_dbg(&client->dev, "read 0x0034 for bit 2: 0x%02X\n", val);
 
 	return 0;
 }
