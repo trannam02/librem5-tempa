@@ -728,16 +728,6 @@ static int mx6s_videobuf_prepare(struct vb2_buffer *vb)
 	dev_dbg(csi_dev->dev, "%s (vb=0x%p) 0x%p %lu\n", __func__,
 		vb, vb2_plane_vaddr(vb, 0), vb2_get_plane_payload(vb, 0));
 
-#ifdef DEBUG
-	/*
-	 * This can be useful if you want to see if we actually fill
-	 * the buffer with something
-	 */
-	if (vb2_plane_vaddr(vb, 0))
-		memset((void *)vb2_plane_vaddr(vb, 0),
-		       0xaa, vb2_get_plane_payload(vb, 0));
-#endif
-
 	vb2_set_plane_payload(vb, 0, csi_dev->pix.sizeimage);
 	if (vb2_plane_vaddr(vb, 0) &&
 	    vb2_get_plane_payload(vb, 0) > vb2_plane_size(vb, 0)) {
