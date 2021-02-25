@@ -1615,7 +1615,7 @@ static int mx6s_vidioc_g_fmt_vid_cap(struct file *file, void *priv,
 
 	f->fmt.pix = csi_dev->pix;
 
-	dev_err(csi_dev->dev, "get pixelformat '%4.6s' w=%d h=%d size=%d\n",
+	dev_dbg(csi_dev->dev, "get pixelformat '%4.6s' w=%d h=%d size=%d\n",
 			(char *)&csi_dev->fmt->name, f->fmt.pix.width,
 			f->fmt.pix.height, f->fmt.pix.sizeimage);
 
