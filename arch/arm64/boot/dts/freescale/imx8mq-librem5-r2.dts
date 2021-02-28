@@ -44,7 +44,7 @@
 		status = "okay";
 		port {
 			camera2_ep: endpoint {
-				data-lanes = <1 2 3 4>;
+				data-lanes = <1 2>;
 				remote-endpoint = <&mipi2_sensor_ep>;
 			};
 		};
