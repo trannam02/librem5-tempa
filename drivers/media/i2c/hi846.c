@@ -20,10 +20,7 @@
 #include "hi846.h"
 
 #define HI846_MEDIA_BUS_FORMAT		MEDIA_BUS_FMT_SBGGR10_1X10
-
-#define HI846_DATA_LANES		2
 #define HI846_RGB_DEPTH			10
-
 #define DEFAULT_FPS			30
 
 struct hi846_reg {
@@ -36,7 +33,6 @@ struct hi846_reg_list {
 	const struct hi846_reg *regs;
 };
 
-/* hi846_res */
 struct hi846_mode {
 	/* Frame width in pixels */
 	u32 width;
@@ -57,48 +53,286 @@ struct hi846_mode {
 	u8 link_freq_index;
 
 	u16 fps;
-
 	u16 frame_len;
-
-	const struct hi846_reg_list reg_list;
+	const struct hi846_reg_list reg_list_config;
+	const struct hi846_reg_list reg_list_2lane;
+	const struct hi846_reg_list reg_list_4lane;
 };
 
 #define to_hi846(_sd) container_of(_sd, struct hi846, sd)
 
-static const struct hi846_reg hi846_init_regs[] = {
+static const struct hi846_reg hi846_init_2lane[] = {
 #include "hi846_init_android_patch.txt"
-//#include "hi846_init_android_github1.txt"
 };
 
-static const struct hi846_reg mode_640x480_regs[] = {
-/* 2lane */
-#include "hi846_640_android_patch.txt"
+static const struct hi846_reg hi846_init_4lane[] = {
+#include "hi846_init_android_github1.txt"
 };
 
-static const struct hi846_reg mode_1280x720_regs[] = {
-#include "hi846_1280_android_patch.txt"
-//#include "hi846_1280_android_github1.txt"
+static const struct hi846_reg mode_640x480_config[] = {
+	{HI846_REG_MODE_SELECT,			0x0000},
+	{HI846_REG_Y_ODD_INC_FOBP,		0x7711},
+	{HI846_REG_Y_ODD_INC_VACT,		0x7711},
+	{HI846_REG_Y_ADDR_START_VACT_H,		0x0148},
+	{HI846_REG_Y_ADDR_END_VACT_H,		0x08C7},
+	{HI846_REG_UNKNOWN_005C,		0x4404},
+	{HI846_REG_FLL,				0x0277},
+	{HI846_REG_LLP,				0x0ED8},
+	{HI846_REG_BINNING_MODE,		0x0322},
+	{HI846_REG_HBIN_MODE,			0x0200},
+	{HI846_REG_UNKNOWN_0A24,		0x0000},
+	{HI846_REG_X_START_H,			0x0058},
+	{HI846_REG_X_OUTPUT_SIZE_H,		0x0280},
+	{HI846_REG_Y_OUTPUT_SIZE_H,		0x01E0},
+	/* TODO exposure */
+
+	/* For OTP */
+	{HI846_REG_UNKNOWN_021C,		0x0003},
+	{HI846_REG_UNKNOWN_021E,		0x0235},
+
+	{HI846_REG_ISP_EN_H,			0x017A},
+	{HI846_REG_UNKNOWN_0418,		0x0210},
+	{HI846_REG_UNKNOWN_0B02,		0xE04D},
+	{HI846_REG_UNKNOWN_0B10,		0x7021},
+	{HI846_REG_UNKNOWN_0B12,		0x0120},
+	{HI846_REG_UNKNOWN_0B14,		0x0001},
+	{HI846_REG_UNKNOWN_2008,		0x38FD},
+	{HI846_REG_UNKNOWN_326E,		0x0000},
 };
 
-static const struct hi846_reg mode_1920x1080_regs[] = {
-#include "hi846_1920_android_patch.txt"
+static const struct hi846_reg mode_640x480_mipi_2lane[] = {
+	{HI846_REG_UNKNOWN_0900,		0x0300},
+	{HI846_REG_MIPI_TX_OP_MODE,		0x4319},
+	{HI846_REG_UNKNOWN_0914,		0xC105},
+	{HI846_REG_TCLK_PREPARE,		0x030C},
+	{HI846_REG_UNKNOWN_0918,		0x0304},
+	{HI846_REG_THS_ZERO,			0x0708},
+	{HI846_REG_TCLK_POST,			0x0B04},
+	{HI846_REG_UNKNOWN_091E,		0x0500},
+	{HI846_REG_UNKNOWN_090C,		0x0208},
+	{HI846_REG_UNKNOWN_090E,		0x009A},
+	{HI846_REG_UNKNOWN_0954,		0x0089},
+	{HI846_REG_UNKNOWN_0956,		0x0000},
+	{HI846_REG_UNKNOWN_0958,		0xCA80},
+	{HI846_REG_UNKNOWN_095A,		0x9240},
+	{HI846_REG_PLL_CFG_MIPI2_H,		0x4924},
+	{HI846_REG_TG_ENABLE,			0x0100},
 };
 
-static const struct hi846_reg mode_1632x1224_regs[] = {
-#include "hi846_1632_android_patch.txt"
-//#include "hi846_1632_android_github1.txt"
+static const struct hi846_reg mode_1280x720_config[] = {
+	{HI846_REG_MODE_SELECT,			0x0000},
+	{HI846_REG_Y_ODD_INC_FOBP,		0x3311},
+	{HI846_REG_Y_ODD_INC_VACT,		0x3311},
+	{HI846_REG_Y_ADDR_START_VACT_H,		0x0238},
+	{HI846_REG_Y_ADDR_END_VACT_H,		0x07D7},
+	{HI846_REG_UNKNOWN_005C,		0x4202},
+	{HI846_REG_FLL,				0x034A},
+	{HI846_REG_LLP,				0x0ED8},
+	{HI846_REG_BINNING_MODE,		0x0122},
+	{HI846_REG_HBIN_MODE,			0x0100},
+	{HI846_REG_UNKNOWN_0A24,		0x0000},
+	{HI846_REG_X_START_H,			0x00B0},
+	{HI846_REG_X_OUTPUT_SIZE_H,		0x0500},
+	{HI846_REG_Y_OUTPUT_SIZE_H,		0x02D0},
+	{HI846_REG_EXPOSURE,			0x0344},
+
+	/* For OTP */
+	{HI846_REG_UNKNOWN_021C,		0x0003},
+	{HI846_REG_UNKNOWN_021E,		0x0235},
+
+	{HI846_REG_ISP_EN_H,			0x017A},
+	{HI846_REG_UNKNOWN_0418,		0x0410},
+	{HI846_REG_UNKNOWN_0B02,		0xE04D},
+	{HI846_REG_UNKNOWN_0B10,		0x6C21},
+	{HI846_REG_UNKNOWN_0B12,		0x0120},
+	{HI846_REG_UNKNOWN_0B14,		0x0005},
+	{HI846_REG_UNKNOWN_2008,		0x38FD},
+	{HI846_REG_UNKNOWN_326E,		0x0000},
 };
 
-static const struct hi846_reg mode_3264x2448_regs[] = {
-#include "hi846_3264_android_patch.txt"
-//#include "hi846_3264_android_github1.txt"
+static const struct hi846_reg mode_1280x720_mipi_2lane[] = {
+	{HI846_REG_UNKNOWN_0900,		0x0300},
+	{HI846_REG_MIPI_TX_OP_MODE,		0x4319},
+	{HI846_REG_UNKNOWN_0914,		0xC109},
+	{HI846_REG_TCLK_PREPARE,		0x061A},
+	{HI846_REG_UNKNOWN_0918,		0x0407},
+	{HI846_REG_THS_ZERO,			0x0A0B},
+	{HI846_REG_TCLK_POST,			0x0E08},
+	{HI846_REG_UNKNOWN_091E,		0x0A00},
+	{HI846_REG_UNKNOWN_090C,		0x0427},
+	{HI846_REG_UNKNOWN_090E,		0x0145},
+	{HI846_REG_UNKNOWN_0954,		0x0089},
+	{HI846_REG_UNKNOWN_0956,		0x0000},
+	{HI846_REG_UNKNOWN_0958,		0xCA80},
+	{HI846_REG_UNKNOWN_095A,		0x9240},
+	{HI846_REG_PLL_CFG_MIPI2_H,		0x4124},
+	{HI846_REG_TG_ENABLE,			0x0100},
+};
+
+static const struct hi846_reg mode_1280x720_mipi_4lane[] = {
+	/* 360Mbps */
+	{HI846_REG_UNKNOWN_0900,		0x0300},
+	{HI846_REG_MIPI_TX_OP_MODE,		0xC319},
+	{HI846_REG_UNKNOWN_0914,		0xC105},
+	{HI846_REG_TCLK_PREPARE,		0x030C},
+	{HI846_REG_UNKNOWN_0918,		0x0304},
+	{HI846_REG_THS_ZERO,			0x0708},
+	{HI846_REG_TCLK_POST,			0x0B04},
+	{HI846_REG_UNKNOWN_091E,		0x0500},
+	{HI846_REG_UNKNOWN_090C,		0x0208},
+	{HI846_REG_UNKNOWN_090E,		0x008A},
+	{HI846_REG_UNKNOWN_0954,		0x0089},
+	{HI846_REG_UNKNOWN_0956,		0x0000},
+	{HI846_REG_UNKNOWN_0958,		0xCA80},
+	{HI846_REG_UNKNOWN_095A,		0x9240},
+	{HI846_REG_PLL_CFG_MIPI2_H,		0x4924},
+	{HI846_REG_TG_ENABLE,			0x0100},
+};
+
+static const struct hi846_reg mode_1632x1224_config[] = {
+	{HI846_REG_MODE_SELECT,			0x0000},
+	{HI846_REG_Y_ODD_INC_FOBP,		0x3311},
+	{HI846_REG_Y_ODD_INC_VACT,		0x3311},
+	{HI846_REG_Y_ADDR_START_VACT_H,		0x0040},
+	{HI846_REG_Y_ADDR_END_VACT_H,		0x09CF},
+	{HI846_REG_UNKNOWN_005C,		0x4202},
+	{HI846_REG_FLL,				0x09DE},
+	{HI846_REG_LLP,				0x0ED8},
+	{HI846_REG_BINNING_MODE,		0x0122},
+	{HI846_REG_HBIN_MODE,			0x0100},
+	{HI846_REG_UNKNOWN_0A24,		0x0000},
+	{HI846_REG_X_START_H,			0x0000},
+	{HI846_REG_X_OUTPUT_SIZE_H,		0x0660},
+	{HI846_REG_Y_OUTPUT_SIZE_H,		0x04C8},
+	{HI846_REG_EXPOSURE,			0x09D8},
+	{HI846_REG_ISP_EN_H,			0x017A},
+
+	/* For OTP */
+	{HI846_REG_UNKNOWN_021C,		0x0003},
+	{HI846_REG_UNKNOWN_021E,		0x0235},
+
+	{HI846_REG_UNKNOWN_0418,		0x0000},
+	{HI846_REG_UNKNOWN_0B02,		0xE04D},
+	{HI846_REG_UNKNOWN_0B10,		0x6C21},
+	{HI846_REG_UNKNOWN_0B12,		0x0120},
+	{HI846_REG_UNKNOWN_0B14,		0x0005},
+	{HI846_REG_UNKNOWN_2008,		0x38FD},
+	{HI846_REG_UNKNOWN_326E,		0x0000},
+};
+
+static const struct hi846_reg mode_1632x1224_mipi_2lane[] = {
+	{HI846_REG_UNKNOWN_0900,		0x0300},
+	{HI846_REG_MIPI_TX_OP_MODE,		0x4319},
+	{HI846_REG_UNKNOWN_0914,		0xC109},
+	{HI846_REG_TCLK_PREPARE,		0x061A},
+	{HI846_REG_UNKNOWN_0918,		0x0407},
+	{HI846_REG_THS_ZERO,			0x0A0B},
+	{HI846_REG_TCLK_POST,			0x0E08},
+	{HI846_REG_UNKNOWN_091E,		0x0A00},
+	{HI846_REG_UNKNOWN_090C,		0x0427},
+	{HI846_REG_UNKNOWN_090E,		0x0069},
+	{HI846_REG_UNKNOWN_0954,		0x0089},
+	{HI846_REG_UNKNOWN_0956,		0x0000},
+	{HI846_REG_UNKNOWN_0958,		0xCA80},
+	{HI846_REG_UNKNOWN_095A,		0x9240},
+	{HI846_REG_PLL_CFG_MIPI2_H,		0x4124},
+	{HI846_REG_TG_ENABLE,			0x0100},
+};
+
+static const struct hi846_reg mode_1632x1224_mipi_4lane[] = {
+	{HI846_REG_UNKNOWN_0900,		0x0300},
+	{HI846_REG_MIPI_TX_OP_MODE,		0xC319},
+	{HI846_REG_UNKNOWN_0914,		0xC105},
+	{HI846_REG_TCLK_PREPARE,		0x030C},
+	{HI846_REG_UNKNOWN_0918,		0x0304},
+	{HI846_REG_THS_ZERO,			0x0708},
+	{HI846_REG_TCLK_POST,			0x0B04},
+	{HI846_REG_UNKNOWN_091E,		0x0500},
+	{HI846_REG_UNKNOWN_090C,		0x0208},
+	{HI846_REG_UNKNOWN_090E,		0x001C},
+	{HI846_REG_UNKNOWN_0954,		0x0089},
+	{HI846_REG_UNKNOWN_0956,		0x0000},
+	{HI846_REG_UNKNOWN_0958,		0xCA80},
+	{HI846_REG_UNKNOWN_095A,		0x9240},
+	{HI846_REG_PLL_CFG_MIPI2_H,		0x4924},
+	{HI846_REG_TG_ENABLE,			0x0100},
+};
+
+static const struct hi846_reg mode_3264x2448_config[] = {
+	{HI846_REG_MODE_SELECT,			0x0000},
+	{HI846_REG_Y_ODD_INC_FOBP,		0x1111},
+	{HI846_REG_Y_ODD_INC_VACT,		0x1111},
+	{HI846_REG_Y_ADDR_START_VACT_H,		0x0040},
+	{HI846_REG_Y_ADDR_END_VACT_H,		0x09CF},
+	{HI846_REG_UNKNOWN_005C,		0x2101},
+	{HI846_REG_FLL,				0x09DE},
+	{HI846_REG_LLP,				0x0ED8},
+	{HI846_REG_BINNING_MODE,		0x0022},
+	{HI846_REG_HBIN_MODE,			0x0000},
+	{HI846_REG_UNKNOWN_0A24,		0x0000},
+	{HI846_REG_X_START_H,			0x0000},
+	{HI846_REG_X_OUTPUT_SIZE_H,		0x0CC0},
+	{HI846_REG_Y_OUTPUT_SIZE_H,		0x0990},
+	{HI846_REG_EXPOSURE,			0x09D8},
+
+	/* For OTP */
+	{HI846_REG_UNKNOWN_021C,		0x0003},
+	{HI846_REG_UNKNOWN_021E,		0x0235},
+
+	{HI846_REG_ISP_EN_H,			0x015A},
+	{HI846_REG_UNKNOWN_0418,		0x0000},
+	{HI846_REG_UNKNOWN_0B02,		0xE04D},
+	{HI846_REG_UNKNOWN_0B10,		0x6821},
+	{HI846_REG_UNKNOWN_0B12,		0x0120},
+	{HI846_REG_UNKNOWN_0B14,		0x0001},
+	{HI846_REG_UNKNOWN_2008,		0x38FD},
+	{HI846_REG_UNKNOWN_326E,		0x0000},
+};
+
+static const struct hi846_reg mode_3264x2448_mipi_2lane[] = {
+	{HI846_REG_UNKNOWN_0900,		0x0320},
+	{HI846_REG_MIPI_TX_OP_MODE,		0x431A},
+	{HI846_REG_UNKNOWN_0914,		0xC109},
+	{HI846_REG_TCLK_PREPARE,		0x061A},
+	{HI846_REG_UNKNOWN_0918,		0x0306},
+	{HI846_REG_THS_ZERO,			0x0B09},
+	{HI846_REG_TCLK_POST,			0x0C07},
+	{HI846_REG_UNKNOWN_091E,		0x0A00},
+	{HI846_REG_UNKNOWN_090C,		0x042A},
+	{HI846_REG_UNKNOWN_090E,		0x006B},
+	{HI846_REG_UNKNOWN_0954,		0x0089},
+	{HI846_REG_UNKNOWN_0956,		0x0000},
+	{HI846_REG_UNKNOWN_0958,		0xCA00},
+	{HI846_REG_UNKNOWN_095A,		0x9240},
+	{HI846_REG_PLL_CFG_MIPI2_H,		0x0024},
+	{HI846_REG_TG_ENABLE,			0x0100},
+};
+
+static const struct hi846_reg mode_3264x2448_mipi_4lane[] = {
+	/* 720Mbps*/
+	{HI846_REG_UNKNOWN_0900,		0x0300},
+	{HI846_REG_MIPI_TX_OP_MODE,		0xC319},
+	{HI846_REG_UNKNOWN_0914,		0xC109},
+	{HI846_REG_TCLK_PREPARE,		0x061A},
+	{HI846_REG_UNKNOWN_0918,		0x0407},
+	{HI846_REG_THS_ZERO,			0x0A0B},
+	{HI846_REG_TCLK_POST,			0x0E08},
+	{HI846_REG_UNKNOWN_091E,		0x0A00},
+	{HI846_REG_UNKNOWN_090C,		0x0427},
+	{HI846_REG_UNKNOWN_090E,		0x0059},
+	{HI846_REG_UNKNOWN_0954,		0x0089},
+	{HI846_REG_UNKNOWN_0956,		0x0000},
+	{HI846_REG_UNKNOWN_0958,		0xCA80},
+	{HI846_REG_UNKNOWN_095A,		0x9240},
+	{HI846_REG_PLL_CFG_MIPI2_H,		0x4124},
+	{HI846_REG_TG_ENABLE,			0x0100},
 };
 
 static const struct hi846_reg hi846_set_test_pattern[] = {
-	{0x0a00, 0x0000},
-	{0x0a04, 0x017b},
-	{0x020a, 0x0300},
-	{0x0a00, 0x0100},
+	{HI846_REG_MODE_SELECT,			0x0000},
+	{HI846_REG_ISP_EN_H,			0x017B},
+	{HI846_REG_TEST_PATTERN,		0x0300},
+	{HI846_REG_MODE_SELECT,			0x0100},
 };
 
 static const char * const hi846_test_pattern_menu[] = {
@@ -123,9 +357,14 @@ static const s64 hi846_link_freqs[] = {
 	[FREQ_INDEX_3264] = 300000000,
 };
 
-static const struct hi846_reg_list hi846_init_regs_list = {
-	.num_of_regs = ARRAY_SIZE(hi846_init_regs),
-	.regs = hi846_init_regs,
+static const struct hi846_reg_list hi846_init_regs_list_2lane = {
+	.num_of_regs = ARRAY_SIZE(hi846_init_2lane),
+	.regs = hi846_init_2lane,
+};
+
+static const struct hi846_reg_list hi846_init_regs_list_4lane = {
+	.num_of_regs = ARRAY_SIZE(hi846_init_4lane),
+	.regs = hi846_init_4lane,
 };
 
 static const struct hi846_reg_list hi846_set_test_pattern_regs_list = {
@@ -143,9 +382,13 @@ static const struct hi846_mode supported_modes[] = {
 		.fll_def = 0x0277,
 		.fll_min = 0x0277,
 		.llp = 0x0ed8,
-		.reg_list = {
-			.num_of_regs = ARRAY_SIZE(mode_640x480_regs),
-			.regs = mode_640x480_regs,
+		.reg_list_config = {
+			.num_of_regs = ARRAY_SIZE(mode_640x480_config),
+			.regs = mode_640x480_config,
+		},
+		.reg_list_2lane = {
+			.num_of_regs = ARRAY_SIZE(mode_640x480_mipi_2lane),
+			.regs = mode_640x480_mipi_2lane,
 		},
 	},
 	{
@@ -157,23 +400,17 @@ static const struct hi846_mode supported_modes[] = {
 		.fll_def = 0x034a,
 		.fll_min = 0x034a,
 		.llp = 0x0ed8,
-		.reg_list = {
-			.num_of_regs = ARRAY_SIZE(mode_1280x720_regs),
-			.regs = mode_1280x720_regs,
+		.reg_list_config = {
+			.num_of_regs = ARRAY_SIZE(mode_1280x720_config),
+			.regs = mode_1280x720_config,
 		},
-	},
-	{
-		.width = 1920,
-		.height = 1080,
-		.link_freq_index = FREQ_INDEX_1280,
-		.fps = 60,
-		.frame_len = 1263,
-		.fll_def = 1263,
-		.fll_min = 1263,
-		.llp = HI846_LINE_LENGTH,
-		.reg_list = {
-			.num_of_regs = ARRAY_SIZE(mode_1920x1080_regs),
-			.regs = mode_1920x1080_regs,
+		.reg_list_2lane = {
+			.num_of_regs = ARRAY_SIZE(mode_1280x720_mipi_2lane),
+			.regs = mode_1280x720_mipi_2lane,
+		},
+		.reg_list_4lane = {
+			.num_of_regs = ARRAY_SIZE(mode_1280x720_mipi_4lane),
+			.regs = mode_1280x720_mipi_4lane,
 		},
 	},
 	{
@@ -185,9 +422,17 @@ static const struct hi846_mode supported_modes[] = {
 		.fll_def = 2526,
 		.fll_min = 2526,
 		.llp = HI846_LINE_LENGTH,
-		.reg_list = {
-			.num_of_regs = ARRAY_SIZE(mode_1632x1224_regs),
-			.regs = mode_1632x1224_regs,
+		.reg_list_config = {
+			.num_of_regs = ARRAY_SIZE(mode_1632x1224_config),
+			.regs = mode_1632x1224_config,
+		},
+		.reg_list_2lane = {
+			.num_of_regs = ARRAY_SIZE(mode_1632x1224_mipi_2lane),
+			.regs = mode_1632x1224_mipi_2lane,
+		},
+		.reg_list_4lane = {
+			.num_of_regs = ARRAY_SIZE(mode_1632x1224_mipi_4lane),
+			.regs = mode_1632x1224_mipi_4lane,
 		},
 	},
 	{
@@ -199,9 +444,17 @@ static const struct hi846_mode supported_modes[] = {
 		.fll_def = 2526,
 		.fll_min = 2526,
 		.llp = HI846_LINE_LENGTH,
-		.reg_list = {
-			.num_of_regs = ARRAY_SIZE(mode_3264x2448_regs),
-			.regs = mode_3264x2448_regs,
+		.reg_list_config = {
+			.num_of_regs = ARRAY_SIZE(mode_3264x2448_config),
+			.regs = mode_3264x2448_config,
+		},
+		.reg_list_2lane = {
+			.num_of_regs = ARRAY_SIZE(mode_3264x2448_mipi_2lane),
+			.regs = mode_3264x2448_mipi_2lane,
+		},
+		.reg_list_4lane = {
+			.num_of_regs = ARRAY_SIZE(mode_3264x2448_mipi_4lane),
+			.regs = mode_3264x2448_mipi_4lane,
 		},
 	}
 };
@@ -232,6 +485,7 @@ struct hi846 {
 	struct v4l2_ctrl_handler ctrl_handler;
 	struct v4l2_pix_format pix;
 	struct v4l2_captureparm streamcap;
+	u8 nr_lanes;
 
 	/* V4L2 Controls */
 	struct v4l2_ctrl *link_freq;
@@ -296,7 +550,7 @@ static s64 hi846_get_link_freq(struct hi846 *hi846)
 static u64 hi846_calc_pixel_rate(struct hi846 *hi846)
 {
 	s64 link_freq = hi846_get_link_freq(hi846);
-	u64 pixel_rate = link_freq * 2 * HI846_DATA_LANES;
+	u64 pixel_rate = link_freq * 2 * hi846->nr_lanes;
 
 	do_div(pixel_rate, HI846_RGB_DEPTH);
 
@@ -633,15 +887,36 @@ static int hi846_start_streaming(struct hi846 *hi846)
 
 	mutex_lock(&hi846->mutex);
 
-	ret = hi846_write_reg_list(hi846, &hi846_init_regs_list);
+	if (hi846->nr_lanes == 2)
+		ret = hi846_write_reg_list(hi846, &hi846_init_regs_list_2lane);
+	else
+		ret = hi846_write_reg_list(hi846, &hi846_init_regs_list_4lane);
 	if (ret) {
 		dev_err(&client->dev, "failed to set plls: %d\n", ret);
 		return ret;
 	}
 
-	ret = hi846_write_reg_list(hi846, &hi846->cur_mode->reg_list);
+	ret = hi846_write_reg_list(hi846, &hi846->cur_mode->reg_list_config);
 	if (ret) {
 		dev_err(&client->dev, "failed to set mode: %d\n", ret);
+		return ret;
+	}
+
+	if (hi846->nr_lanes == 2) {
+		if (!&hi846->cur_mode->reg_list_2lane) {
+			dev_err(&client->dev, "2 lanes unsupported for this mode\n");
+			return -EINVAL;
+		}
+		ret = hi846_write_reg_list(hi846, &hi846->cur_mode->reg_list_2lane);
+	} else {
+		if (!&hi846->cur_mode->reg_list_4lane) {
+			dev_err(&client->dev, "4 lanes unsupported for this mode\n");
+			return -EINVAL;
+		}
+		ret = hi846_write_reg_list(hi846, &hi846->cur_mode->reg_list_4lane);
+	}
+	if (ret) {
+		dev_err(&client->dev, "failed to set mipi mode: %d\n", ret);
 		return ret;
 	}
 
@@ -1121,7 +1396,7 @@ static int hi846_identify_module(struct hi846 *hi846)
 	return 0;
 }
 
-static int hi846_check_hwcfg(struct device *dev)
+static int hi846_check_hwcfg(struct device *dev, u8 *lanes)
 {
 	struct fwnode_handle *ep;
 	struct fwnode_handle *fwnode = dev_fwnode(dev);
@@ -1142,12 +1417,15 @@ static int hi846_check_hwcfg(struct device *dev)
 	if (ret)
 		return ret;
 
-	if (bus_cfg.bus.mipi_csi2.num_data_lanes != HI846_DATA_LANES) {
+	if (bus_cfg.bus.mipi_csi2.num_data_lanes != 2 &&
+	    bus_cfg.bus.mipi_csi2.num_data_lanes != 4) {
 		dev_err(dev, "number of CSI2 data lanes %d is not supported",
 			bus_cfg.bus.mipi_csi2.num_data_lanes);
 		ret = -EINVAL;
 		goto check_hwcfg_error;
 	}
+
+	*lanes = bus_cfg.bus.mipi_csi2.num_data_lanes;
 
 check_hwcfg_error:
 	v4l2_fwnode_endpoint_free(&bus_cfg);
@@ -1178,8 +1456,9 @@ static int hi846_probe(struct i2c_client *client)
 {
 	struct hi846 *hi846;
 	int ret;
+	u8 lanes;
 
-	ret = hi846_check_hwcfg(&client->dev);
+	ret = hi846_check_hwcfg(&client->dev, &lanes);
 	if (ret) {
 		dev_err(&client->dev, "failed to check HW configuration: %d",
 			ret);
@@ -1189,6 +1468,9 @@ static int hi846_probe(struct i2c_client *client)
 	hi846 = devm_kzalloc(&client->dev, sizeof(*hi846), GFP_KERNEL);
 	if (!hi846)
 		return -ENOMEM;
+
+	hi846->nr_lanes = lanes;
+	dev_info(&client->dev, "hw config: %d MIPI lanes", lanes);
 
 	v4l2_i2c_subdev_init(&hi846->sd, client, &hi846_subdev_ops);
 
