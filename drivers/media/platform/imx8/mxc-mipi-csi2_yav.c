@@ -50,8 +50,6 @@ MODULE_PARM_DESC(debug, "Debug level (0-2)");
  * rxhs_settle[1] ... >720*480
  *
  * https://community.nxp.com/t5/i-MX-Processors/Explenation-for-HS-SETTLE-parameter-in-MIPI-CSI-D-PHY-registers/m-p/764275/highlight/true#M118744
- * tests show that 0x4..0xd work for all modes at least up to 1642x1224
- * and >0xd only for 640x480
  */
 static u8 rxhs_settle[2] = { 0x14, 0x9 };
 
