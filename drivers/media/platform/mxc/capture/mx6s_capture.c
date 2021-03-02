@@ -1922,8 +1922,8 @@ static int mx6sx_register_subdevs(struct mx6s_csi_dev *csi_dev)
 		csi_dev->asd.match_type = V4L2_ASYNC_MATCH_FWNODE;
 		csi_dev->asd.match.fwnode = of_fwnode_handle(rem);
 
-		ret = v4l2_async_notifier_add_subdev(&csi_dev->subdev_notifier,
-						&csi_dev->asd);
+		ret = __v4l2_async_notifier_add_subdev(&csi_dev->subdev_notifier,
+						       &csi_dev->asd);
 		if (ret) {
 			of_node_put(rem);
 		}
