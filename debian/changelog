@@ -1,3 +1,30 @@
+linux-next-librem5 (5.11.2pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [5a67f33] mxc-mipi-csi2_yav: add comments about rxhs_settle
+  * [597ad49] hi846: read reg 0x0034 for debugging
+  * [35d610c] hi846: add error and debug logs
+  * [e72d595] hi846: regs: 4lane: fix 1280 10bit
+  * [19bb519] mx6s_capture: debug output fix
+  * [37791ac] mx6s_capture: remove debug buffer filling
+  * [d29ff59] arm64: dts: imx8mq: csi1 mipi clock rates
+  * [6e07cee] mxc-mipi-csi2_yav: fix hs_settle comment
+  * [eb2f3d4] hi846: support 2 and 4 lanes and document more regs
+  * [cc17a95] Merge tag 'v5.11.2' into stable/5.11.2
+
+  [ Angus Ainslie ]
+  * [c438d9b] arm64: dts: librem5: Correct the BT_REG_ON pin
+  * [b351509] arm64: dts: librem5: move BT_REG_ON to the correct pin
+  * [fe46fea] arm64: dts: librem5: add the WIFI_REG_ON net
+  * [e34e9ff] arm64: dts: librem5: make sure WIFI_REG_ON is enabled
+  * [5a458cd] arm64: dts: librem5: delay the startup of the SDIO
+  * [39ed8bc] arm64: dts: librem5: enable card detect polling
+
+  [ Guido Günther ]
+  * [d4c0373] arm64: dts: librem5: Wire up WIFI regulator (Closes: #264)
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Fri, 05 Mar 2021 17:07:49 +0100
+
 linux-next-librem5 (5.11.1pureos1~amber1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]

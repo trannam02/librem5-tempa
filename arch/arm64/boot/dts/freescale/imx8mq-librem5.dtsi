@@ -83,9 +83,8 @@
 			<&pinctrl_sd_pwr>, <&pinctrl_charger>
 			, <&pinctrl_smc>,
 			<&pinctrl_gnss>,
-			<&pinctrl_wwan_pwr>, <&pinctrl_wifi_pwr>,
-			<&pinctrl_wwan>,
-			<&pinctrl_bt>
+			<&pinctrl_wwan_pwr>,
+			<&pinctrl_wwan>
 			;
 
 		chg-en {
@@ -113,12 +112,6 @@
 			default-state = "on";
 		};
 
-		bt-reg-on {
-			label = "bt_reg_on";
-			gpios = <&gpio4 29 GPIO_ACTIVE_HIGH>;
-			default-state = "on";
-		};
-
 		gnss-nreset {
 			label = "gnss_nreset";
 			gpios = <&gpio1 8 GPIO_ACTIVE_HIGH>;
@@ -134,12 +127,6 @@
 		wwan-en {
 			label = "wwan_en";
 			gpios = <&gpio3 18 GPIO_ACTIVE_HIGH>;
-			default-state = "on";
-		};
-
-		wifi-en {
-			label = "wifi_en";
-			gpios = <&gpio3 10 GPIO_ACTIVE_HIGH>;
 			default-state = "on";
 		};
 
@@ -271,9 +258,15 @@
 
 	reg_wifi_3v3: regulator-wifi-3v3 {
 		compatible = "regulator-fixed";
+		pinctrl-names = "default";
+		pinctrl-0 = <&pinctrl_wifi_pwr>;
 		regulator-name = "3V3_WIFI";
 		regulator-min-microvolt = <3300000>;
 		regulator-max-microvolt = <3300000>;
+		gpio = <&gpio3 10 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		vin-supply = <&reg_vdd_3v3>;
+		regulator-always-on;
 	};
 
 	rfkill-hks {
@@ -468,6 +461,30 @@
 	};
 };
 
+&gpio3 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_bt>;
+
+	bt-en-hog {
+		gpio-hog;
+		gpios = <25 GPIO_ACTIVE_HIGH>;
+		output-low;
+		lane-mapping = "bluetooth-not-en";
+	};
+};
+
+&gpio4 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_wifi_disable>;
+
+	wifi-en-hog {
+		gpio-hog;
+		gpios = <29 GPIO_ACTIVE_HIGH>;
+		output-low;
+		lane-mapping = "wifi-not-en";
+	};
+};
+
 &iomuxc {
 	pinctrl-names = "default";
 	pinctrl-0 = <&pinctrl_hog>;
@@ -496,7 +513,7 @@
 	pinctrl_bt: btgrp {
 		fsl,pins = <
 			/* BT_REG_ON */
-			MX8MQ_IOMUXC_SAI3_RXC_GPIO4_IO29	0x83
+			MX8MQ_IOMUXC_SAI5_MCLK_GPIO3_IO25	0x83
 		>;
 	};
 
@@ -951,6 +968,13 @@
 		fsl,pins = <
 			/* SDIO_WAKE (WiFi) */
 			MX8MQ_IOMUXC_SD2_WP_GPIO2_IO20		0x80
+		>;
+	};
+
+	pinctrl_wifi_disable: wifidisablegrp {
+		fsl,pins = <
+			/* WIFI_REG_ON */
+			MX8MQ_IOMUXC_SAI3_RXC_GPIO4_IO29	0x83
 		>;
 	};
 
@@ -1677,7 +1701,8 @@
 	pinctrl-2 = <&pinctrl_usdhc2_200mhz>;
 	bus-width = <4>;
 	vmmc-supply = <&reg_wifi_3v3>;
-	cd-gpios = <&gpio2 12 GPIO_ACTIVE_LOW>;
+	post-power-on-delay-ms = <1000>;
+	broken-cd;
 	disable-wp;
 	cap-sdio-irq;
 	keep-power-in-suspend;
