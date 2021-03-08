@@ -332,6 +332,8 @@ struct mx6s_csi_dev {
 	u32 bytesperline;
 	v4l2_std_id std;
 	struct mx6s_fmt		*fmt;
+	u32 width;
+	u32 height;
 	struct v4l2_pix_format pix;
 	u32 mbus_code;
 
@@ -490,7 +492,8 @@ static void csi_init_interface(struct mx6s_csi_dev *csi_dev)
 	val |= BIT_MCLKEN;
 	__raw_writel(val, csi_dev->regbase + CSI_CSICR1);
 
-	imag_para = (640 << 16) | 960;
+	// This parameter might have been set at a previous open(), so it needs to be restored.
+	imag_para = (csi_dev->width << 16) | csi_dev->height;
 	__raw_writel(imag_para, csi_dev->regbase + CSI_CSIIMAG_PARA);
 
 	val = BIT_DMA_REFLASH_RFF;
@@ -652,6 +655,9 @@ static void csi_set_imagpara(struct mx6s_csi_dev *csi,
 	int imag_para = 0;
 	unsigned long cr3 = __raw_readl(csi->regbase + CSI_CSICR3);
 	int rx_count;
+
+	csi->width = width;
+	csi->height = height;
 
 	rx_count = (width * height) >> 2;
 	__raw_writel(rx_count, csi->regbase + CSI_CSIRXCNT);
@@ -2086,6 +2092,11 @@ static int mx6s_csi_probe(struct platform_device *pdev)
 		dev_err(dev, "Can't allocate private structure\n");
 		return -ENODEV;
 	}
+
+	// Not sure if thos values should just be there.
+	// Is the sensor forced to initialize anything before streaming?
+	csi_dev->width = 640;
+	csi_dev->height = 480;
 
 	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
 	csi_dev->irq = platform_get_irq(pdev, 0);
