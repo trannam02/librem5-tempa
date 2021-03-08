@@ -84,8 +84,7 @@
 			, <&pinctrl_smc>,
 			<&pinctrl_gnss>,
 			<&pinctrl_wwan_pwr>,
-			<&pinctrl_wwan>,
-			;
+			<&pinctrl_wwan>;
 
 		chg-en {
 			label = "chg_en";
