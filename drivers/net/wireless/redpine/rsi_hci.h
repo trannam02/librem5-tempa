@@ -62,7 +62,7 @@
 #define BT_CW 				0x12
 
 #define RSI_DMA_ALIGN     		8
-#define REQUIRED_HEADROOM_FOR_BT_HAL	(16 + RSI_DMA_ALIGN)
+#define REQUIRED_HEADROOM_FOR_BT_HAL   (16 + RSI_DMA_ALIGN)
 
 #if LINUX_VERSION_CODE <= KERNEL_VERSION(3, 6, 11)
 # define get_portid(_info) (_info)->snd_pid
@@ -92,6 +92,21 @@ struct rsi_hci_adapter {
 	struct hci_dev *hdev;
 	struct sk_buff_head hci_tx_queue;
 };
+#ifdef CONFIG_REDPINE_BT_ANDROID
+struct rsi_hci_data {
+	struct hci_dev *hdev;
+
+	wait_queue_head_t read_wait;
+	struct sk_buff_head readq;
+
+	struct delayed_work open_timeout;
+	struct rsi_common *priv;
+
+	dev_t bt_devid;                 /* bt char device number */
+	struct cdev bt_char_dev;        /* bt character device structure */
+	struct class *bt_char_class;    /* device class for usb char driver */
+};
+#endif
 
 /* TX BT command packet types */
 #define RSI_BT_PKT_TYPE_DEREGISTR		0x11
@@ -125,5 +140,11 @@ struct rsi_bt_rfmode_frame {
 int rsi_hci_attach (struct rsi_common *common);
 void rsi_hci_detach(struct rsi_common *common);
 int rsi_hci_recv_pkt(struct rsi_common *common, u8 *pkt);
+
+#ifdef CONFIG_REDPINE_BT_ANDROID
+int rsi_bdroid_init(struct rsi_common *common);
+void rsi_bdroid_deinit(struct rsi_common *common);
+void rsi_send_to_stack(struct rsi_common *common, struct sk_buff *skb);
+#endif
 
 #endif

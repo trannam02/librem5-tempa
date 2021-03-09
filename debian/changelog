@@ -5,6 +5,30 @@ linux-next-librem5 (5.11.2pureos1~amber1) amber-phone; urgency=medium
 
  -- Martin Kepplinger <martin.kepplinger@puri.sm>  Fri, 05 Mar 2021 18:22:02 +0100
 
+linux-librem5 (5.11.4pureos1) byzantium; urgency=medium
+
+  [ Angus Ainslie ]
+  * [6f9304a] wireless: redpine: drop the old vendor driver
+  * [f603606] wireless: redpine: Import Redpine's 2.0.0.0024 driver
+  * [6312d84] wireless: redpine: Add Purism, flash and flash only configs to Kconfig
+  * [48052e0] arm64: config: librem5: Use the updated Redpine vendor driver
+  * [4503d21] wireless: redpine: fix COEX logic
+  * [4cbd35d] wireless: redpine: print the firmware version
+  * [620fe7d] net: wireless: redpine: lower the power save periods
+
+  [ Marek Vasut ]
+  * [73e357c] redpine: Move card interrupt handling to RX thread
+  * [d0ce5dd] redpine: Clean up loop in the interrupt handler
+
+  [ Sebastian Krzyszkowiak ]
+  * [0f3e2be] Guard defines in rsi_sdio.h
+  * [00b1786] d/control: Add Breaks relation to librem5-base-defaults << 36pureos1
+
+  [ Martin Kepplinger ]
+  * [5dde086] Merge tag 'v5.11.4' into stable/5.11.4
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 08 Mar 2021 16:35:30 +0100
+
 linux-next-librem5 (5.11.2pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]

@@ -160,8 +160,7 @@ static u8 rsi_core_determine_hal_queue(struct rsi_common *common)
 	}
 
 	if (skb_queue_len(&common->tx_queue[MGMT_SOFT_Q])) {
-		if (!common->mgmt_q_block)
-			q_num = MGMT_SOFT_Q;
+		q_num = MGMT_SOFT_Q;
 		return q_num;
 	}
 
@@ -473,6 +472,8 @@ void rsi_core_xmit(struct rsi_common *common, struct sk_buff *skb)
 			bss = &adapter->vifs[0]->bss_conf;
 			common->eapol4_confirm = 0;
 			common->start_bgscan = 0;
+			redpine_dbg(MGMT_DEBUG_ZONE,
+				"<==== Sending ASSOCIATION REQUEST Packet ====>\n");
 			rsi_send_sta_notify_frame(common, STA_OPMODE,
 						  STA_CONNECTED,
 						  bss->bssid, bss->qos,
@@ -492,17 +493,6 @@ void rsi_core_xmit(struct rsi_common *common, struct sk_buff *skb)
 #endif
 		redpine_dbg(MGMT_TX_ZONE, "Core: TX Dot11 Mgmt Pkt Type: %s\n",
 			dot11_pkt_type(wlh->frame_control));
-#ifndef CONFIG_REDPINE_HW_SCAN_OFFLOAD
-		if (ieee80211_is_probe_req(wlh->frame_control)) {
-			if ((is_broadcast_ether_addr(wlh->addr1)) &&
-			    (skb->data[MIN_802_11_HDR_LEN + 1] == 0) &&
-			    (skb->len < 120)) {
-				memcpy(common->bgscan_probe_req,
-				       skb->data, skb->len);
-				common->bgscan_probe_req_len = skb->len;
-			}
-		}
-#endif
 		if (rsi_prepare_mgmt_desc(common, skb)) {
 			redpine_dbg(ERR_ZONE, "Failed to prepeare desc\n");
 			goto xmit_fail;

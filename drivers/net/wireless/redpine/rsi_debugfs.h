@@ -51,9 +51,9 @@ struct redpine_dbg_files {
 	const struct file_operations fops;
 };
 
-struct rsi_debugfs {
+struct redpine_debugfs {
 	struct dentry *subdir;
-	struct redpine_dbg_ops *dfs_get_ops;
+	struct rsi_dbg_ops *dfs_get_ops;
 	struct dentry *rsi_files[MAX_DEBUGFS_ENTRIES];
 };
 int redpine_init_dbgfs(struct rsi_hw *adapter);

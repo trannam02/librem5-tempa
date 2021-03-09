@@ -37,6 +37,7 @@
 #define EVENT_WAIT_FOREVER              0
 #define QUEUE_NOT_FULL                  1
 #define QUEUE_FULL                      0
+#define SNIFFER_MODE			7
 
 static inline int rsi_init_event(struct rsi_event *pevent)
 {
@@ -107,6 +108,7 @@ static inline struct sk_buff *rsi_get_aligned_skb(struct sk_buff *skb) {
 	return skb;
 }
 
+int rsi_load_radio_caps(struct rsi_common *common);
 void redpine_mac80211_detach(struct rsi_hw *hw);
 u16 rsi_get_connected_channel(struct rsi_hw *adapter);
 struct rsi_hw *redpine_91x_init(void);
@@ -128,11 +130,15 @@ void rsi_roc_timeout(unsigned long data);
 void rsi_roc_timeout(struct timer_list *t);
 #endif
 struct ieee80211_vif *rsi_get_vif(struct rsi_hw *adapter, u8 *mac);
-#ifdef CONFIG_REDPINE_HW_SCAN_OFFLOAD
-void rsi_mac80211_hw_scan_cancel(struct ieee80211_hw *hw,
+void redpine_mac80211_hw_scan_cancel(struct ieee80211_hw *hw,
 				 struct ieee80211_vif *vif);
-#endif
 #ifdef CONFIG_REDPINE_WOW
 int redpine_config_wowlan(struct rsi_hw *adapter, struct cfg80211_wowlan *wowlan);
 #endif
+void redpine_sleep_exit_recvd(struct rsi_common *common);
+int redpine_protocol_tx_access(struct rsi_common *common);
+int redpine_set_clr_tx_intention(struct rsi_common *common, u8 proto_id, u8 set);
+void redpine_set_host_status(int value, struct rsi_common *common);
+int redpine_get_device_status(struct rsi_common *common);
+int redpine_send_ack_for_ulp_entry(struct rsi_common *common);
 #endif

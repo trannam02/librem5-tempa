@@ -58,12 +58,28 @@ static struct ta_metadata metadata_flash_content[] = {
 
 };
 
+#ifndef CONFIG_RS9116_FLASH_MODE
 static struct ta_metadata metadata[] = {{"pmemdata_dummy", 0x00000000},
 	{"pmemdata", 0x00000000},
 	{"pmemdata_wlan_bt_classic", 0x00000000},
 	{"pmemdata_wlan_zigb", 0x00000000},
-	{"pmemdata_wlan_bt_classic", 0x00000000}
+	{"pmemdata_wlan_bt_classic", 0x00000000},
+	{"pmemdata_dummy", 0x00000000},
+	{"pmemdata_zigb_coordinator", 0x00000000},
+	{"pmemdata_zigb_router", 0x00000000}
 };
+#elif !defined(CONFIG_REDPINE_LOAD_FW_FROM_FLASH_ONLY)
+static struct ta_metadata metadata_9116_flash[] = {
+	{"flash_content", 0x00010000},
+	{"RS9116_NLINK_WLAN_IMAGE.rps", 0x00010000},
+	{"RS9116_NLINK_WLAN_BT_IMAGE.rps", 0x00010000},
+	{"RS9116_NLINK_WLAN_ZB_IMAGE.rps", 0x00010000},
+	{"RS9116_NLINK_WLAN_BT_IMAGE.rps", 0x00010000},
+	{"flash_content", 0x00010000},
+	{"RS9116_NLINK_ZB_COORDINATOR.rps", 0x00010000},
+	{"RS9116_NLINK_ZB_ROUTER.rps", 0x00010000}
+};
+#endif
 
 /**
  * rsi_send_pkt() - This function sends the received packet from
@@ -77,7 +93,18 @@ int rsi_send_pkt(struct rsi_common *common, struct sk_buff *skb)
 {
 	struct rsi_hw *adapter = common->priv;
 	int status = -EINVAL;
+	int status_tx_access = 1;
 
+	if (!(common->techs[WLAN_ID].tx_intention ||
+	      common->techs[BT_ZB_ID].tx_intention) ||
+	    !common->common_hal_tx_access) {
+		status_tx_access = redpine_set_clr_tx_intention(common, COMMON_ID, 1);
+		if (status_tx_access) {
+			redpine_dbg(ERR_ZONE, "%s,%d:  Failed to get tx_access\n",
+				__func__, __LINE__);
+			return status;
+		}
+	}
 //#ifdef CONFIG_REDPINE_COEX_MODE
 	//down(&coex_cb->tx_bus_lock);
 	down(&common->tx_bus_lock);
@@ -87,6 +114,8 @@ int rsi_send_pkt(struct rsi_common *common, struct sk_buff *skb)
 //#ifdef CONFIG_REDPINE_COEX_MODE
 	up(&common->tx_bus_lock);
 //#endif
+	if (!status_tx_access)
+		redpine_set_clr_tx_intention(common, COMMON_ID, 0);
 	return status;
 }
 
@@ -143,6 +172,8 @@ int rsi_prepare_data_desc(struct rsi_common *common, struct sk_buff *skb)
 	seq_num = le16_to_cpu(IEEE80211_SEQ_TO_SN(wh->seq_ctrl));
 	vif = rsi_get_vif(adapter, wh->addr2);
 	if (!vif) {
+		redpine_dbg(ERR_ZONE,
+			"%s: Failed to get vif\n", __func__);
 		status = -ENOSPC;
 		goto err;
 	}
@@ -159,7 +190,7 @@ int rsi_prepare_data_desc(struct rsi_common *common, struct sk_buff *skb)
 		wh->frame_control |= BIT(12);
 
 	if ((!(info->flags & IEEE80211_TX_INTFL_DONT_ENCRYPT)) &&
-	    (common->secinfo.security_enable)) {
+		(info->control.hw_key)) {
 		if (rsi_is_cipher_wep(common))
 			ieee80211_hdr_size += 4;
 		else
@@ -185,6 +216,10 @@ int rsi_prepare_data_desc(struct rsi_common *common, struct sk_buff *skb)
 		}
 	}
 
+	if (common->fixed_rate_en) {
+		frame_desc[3] = cpu_to_le16(RATE_INFO_ENABLE);
+		frame_desc[4] = cpu_to_le16(common->fixed_rate);
+	}
 	if (skb->protocol == cpu_to_be16(ETH_P_PAE)) {
 		redpine_dbg(INFO_ZONE, "*** Tx EAPOL ***\n");
 		
@@ -325,9 +360,14 @@ int rsi_prepare_mgmt_desc(struct rsi_common *common,struct sk_buff *skb)
 	desc[0] = cpu_to_le16((skb->len - FRAME_DESC_SZ) |
 			      (RSI_WIFI_MGMT_Q << 12));
 	desc[1] = cpu_to_le16(TX_DOT11_MGMT);
-	desc[2] = cpu_to_le16(MIN_802_11_HDR_LEN << 8);
-	desc[2] |= cpu_to_le16(header_size - FRAME_DESC_SZ);
-#ifdef CONFIG_REDPINE_HW_SCAN_OFFLOAD
+	desc[2] = cpu_to_le16(header_size - FRAME_DESC_SZ);
+
+	if (ieee80211_has_protected(wh->frame_control)) {
+		desc[2] |= cpu_to_le16(MIN_802_11_HDR_LEN_MFP << 8);
+		desc[6] = cpu_to_le16(MGMT_FRAME_PROTECTION);
+	} else
+		desc[2] |= cpu_to_le16(MIN_802_11_HDR_LEN << 8);
+#if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 20, 17)
 	if (ieee80211_is_probe_req(wh->frame_control) && 
 		(common->scan_in_prog))
 	desc[3] = cpu_to_le16(INSERT_SEQ_IN_FW);
@@ -335,7 +375,7 @@ int rsi_prepare_mgmt_desc(struct rsi_common *common,struct sk_buff *skb)
 	desc[3] |= cpu_to_le16(RATE_INFO_ENABLE);
 	if (wh->addr1[0] & BIT(0))
 		desc[3] |= cpu_to_le16(RSI_BROADCAST_PKT);
-	desc[6] = cpu_to_le16(IEEE80211_SEQ_TO_SN(wh->seq_ctrl));
+	desc[6] |= cpu_to_le16(IEEE80211_SEQ_TO_SN(wh->seq_ctrl));
 
 	if (common->band == NL80211_BAND_2GHZ)
 		if (!common->p2p_enabled)
@@ -408,6 +448,12 @@ int rsi_send_data_pkt(struct rsi_common *common, struct sk_buff *skb)
 	wh = (struct ieee80211_hdr *)&skb->data[header_size];
 	vif = rsi_get_vif(adapter, wh->addr2);
 
+	if (!vif) {
+		redpine_dbg(ERR_ZONE,
+			"%s: Failed to get vif\n", __func__);
+		status = -ENOSPC;
+		goto err;
+	}
 	if (vif->type == NL80211_IFTYPE_STATION) {
 		if (!bss->assoc)
 			goto err;
@@ -448,6 +494,8 @@ int rsi_send_mgmt_pkt(struct rsi_common *common, struct sk_buff *skb)
 	struct ieee80211_bss_conf *bss = NULL;
 	__le16 *desc = NULL;
 	struct xtended_desc *xtend_desc = NULL;
+	struct ieee80211_vif *vif = NULL;
+	int wait_for_tx_cnfm = 0;
 
 	if (!skb)
 		return 0;
@@ -478,10 +526,43 @@ int rsi_send_mgmt_pkt(struct rsi_common *common, struct sk_buff *skb)
 		goto out;
 	bss = &info->control.vif->bss_conf;
 	wh = (struct ieee80211_hdr *)&skb->data[header_size];
+	vif = rsi_get_vif(adapter, wh->addr2);
+	if (!vif) {
+		redpine_dbg(ERR_ZONE,
+			"%s: Failed to get vif\n", __func__);
+		status = -ENOSPC;
+		goto out;
+	}
 
 	desc = (__le16 *)skb->data;
 	xtend_desc = (struct xtended_desc *)&skb->data[FRAME_DESC_SZ];
 
+	if ((ieee80211_is_qos_nullfunc(wh->frame_control)) &&
+			(info->flags & IEEE80211_TX_CTL_REQ_TX_STATUS )) {
+		struct rsi_sta *sta = NULL;
+		int offset;
+		if (vif->type == NL80211_IFTYPE_AP) {
+			sta = rsi_find_sta(common, wh->addr1);
+			offset = sta->sta_id;
+		} else if (vif->type == NL80211_IFTYPE_STATION) {
+			sta = &common->stations[RSI_MAX_ASSOC_STAS];
+			offset = RSI_MAX_ASSOC_STAS;
+		}
+		if(sta) {
+			redpine_dbg(MGMT_DEBUG_ZONE,
+					"Adding NULL DATA CONFIRM  in frame desc\n");
+			desc[1] |= cpu_to_le16(RSI_DESC_REQUIRE_CFM_TO_HOST);
+			desc[7] |= cpu_to_le16(sta->sta_id << 8);
+			xtend_desc->confirm_frame_type = NULLDATA_CONFIRM;
+			common->stations[offset].sta_skb = skb;
+			wait_for_tx_cnfm = 1;
+		} else {
+			redpine_dbg(ERR_ZONE,
+					"NULLDATA CNFM is not added ,STA is NULL  \n");
+			rsi_indicate_tx_status(common->priv, skb, NULLDATA_FAIL);
+			return status;
+		}
+	}
 	/* Indicate to firmware to give cfm */
 	if (ieee80211_is_probe_req(wh->frame_control)) {
 		if (!bss->assoc) {
@@ -489,8 +570,6 @@ int rsi_send_mgmt_pkt(struct rsi_common *common, struct sk_buff *skb)
 				"%s: blocking mgmt queue\n", __func__);
 			desc[1] |= cpu_to_le16(RSI_DESC_REQUIRE_CFM_TO_HOST);
 			xtend_desc->confirm_frame_type = PROBEREQ_CONFIRM;
-			common->mgmt_q_block = true;
-			redpine_dbg(INFO_ZONE, "Mgmt queue blocked\n");
 		} else if (common->bgscan_en) {
 			if (common->mac80211_cur_channel !=
 			    rsi_get_connected_channel(adapter)) { 
@@ -504,7 +583,22 @@ int rsi_send_mgmt_pkt(struct rsi_common *common, struct sk_buff *skb)
 			}
 		}
 	}
-	
+
+	if (ieee80211_is_auth(wh->frame_control)) {
+		redpine_dbg(MGMT_DEBUG_ZONE,
+			"<==== Sending AUTHENTICATION Packet ====>\n");
+		rsi_hex_dump(MGMT_DEBUG_ZONE, "AUTH-FRAME",
+					       skb->data, skb->len);
+	} else if ((ieee80211_is_assoc_req(wh->frame_control)) ||
+		(ieee80211_is_reassoc_req(wh->frame_control))) {
+			rsi_hex_dump(MGMT_DEBUG_ZONE,
+				     "ASSOC-REQUEST", skb->data, skb->len);
+	} else if (ieee80211_is_deauth(wh->frame_control)) {
+		redpine_dbg(MGMT_DEBUG_ZONE,
+			"<==== Sending DE-AUTH Packet ====>\n");
+		rsi_hex_dump(MGMT_DEBUG_ZONE, "DE-AUTH FRAME",
+						skb->data, skb->len);
+	}
 	redpine_dbg(MGMT_TX_ZONE,
 		"Sending Packet : %s =====>\n",
 		dot11_pkt_type(wh->frame_control));
@@ -519,7 +613,9 @@ int rsi_send_mgmt_pkt(struct rsi_common *common, struct sk_buff *skb)
 	}
 
 out:
-	rsi_indicate_tx_status(common->priv, skb, status);
+	if (!wait_for_tx_cnfm) {
+		rsi_indicate_tx_status(common->priv, skb, status);
+	}
 	return status;
 }
 
@@ -562,7 +658,11 @@ int rsi_send_bt_pkt(struct rsi_common *common, struct sk_buff *skb)
 		redpine_dbg(ERR_ZONE, "%s: Failed to write bt pkt\n", __func__);
 
 out:
+#ifdef CONFIG_REDPINE_BT_ANDROID
 	dev_kfree_skb(skb);
+#else
+	kfree_skb(skb);
+#endif
 	return status;
 }
 
@@ -674,6 +774,10 @@ static void bl_cmd_timeout(struct timer_list *t)
  */
 static int bl_start_cmd_timer(struct rsi_hw *adapter, u32 timeout)
 {
+	if(timer_pending(&adapter->bl_cmd_timer)) {
+		redpine_dbg(ERR_ZONE, "%s : Timer Pending. This Case Should not occur\n",__func__);
+		del_timer(&adapter->bl_cmd_timer);
+	}
 #if LINUX_VERSION_CODE < KERNEL_VERSION (4, 15, 0)
 	init_timer(&adapter->bl_cmd_timer);
 	adapter->bl_cmd_timer.data = (unsigned long)adapter;
@@ -720,7 +824,7 @@ static int bl_write_cmd(struct rsi_hw *adapter, u8 cmd, u8 exp_resp, u16 *cmd_re
 	u8 output = 0;
 	u32 regin_input = 0;
 
-	regin_input = (REGIN_INPUT | adapter->priv->load_image_no);
+	regin_input = (REGIN_INPUT | adapter->priv->coex_mode);
 
 	while (!adapter->blcmd_timer_expired) {
 		regin_val = 0;
@@ -747,11 +851,19 @@ static int bl_write_cmd(struct rsi_hw *adapter, u8 cmd, u8 exp_resp, u16 *cmd_re
 	redpine_dbg(INFO_ZONE,
 		"Issuing write to Regin val:%0x sending cmd:%0x\n",
 		regin_val, (cmd | regin_input << 8));
-	if ((hif_ops->master_reg_write(adapter,
-				       SWBL_REGIN,
-				       (cmd | regin_input << 8),
-				       2)) < 0) {
-		goto fail;
+	if (cmd == CHECK_CRC && adapter->device_model == RSI_DEV_9116) {
+		regin_input |= 1 << 8;
+		if ((hif_ops->master_reg_write(adapter,
+					       SWBL_REGIN,
+					       (cmd | regin_input << 8),
+					       4)) < 0)
+			goto fail;
+	} else {
+		if ((hif_ops->master_reg_write(adapter,
+					       SWBL_REGIN,
+					       (cmd | regin_input << 8),
+					       2)) < 0)
+			goto fail;
 	}
 	mdelay(1);
 
@@ -799,7 +911,8 @@ static int bl_write_cmd(struct rsi_hw *adapter, u8 cmd, u8 exp_resp, u16 *cmd_re
 	}
 	mdelay(1);
 
-	if (output == exp_resp) {
+	if (output == exp_resp ||
+		(cmd == EOF_REACHED && output == IMAGE_STORED_IN_DUMP)) {
 		redpine_dbg(INFO_ZONE,
 			"%s: received expected response 0x%0X for cmd 0x%0X\n",
 			__func__, output, cmd);
@@ -861,9 +974,11 @@ static int bl_write_header(struct rsi_hw *adapter,
 			   u8 *flash_content, u32 content_size)
 {
 	struct rsi_host_intf_ops *hif_ops = adapter->host_intf_ops;
-	struct bl_header *bl_hdr;
+	struct bl_header *bl_hdr = NULL;
+	u8 *rs9116_rps_header = NULL;
 	u32 write_addr, write_len;
 
+	if (adapter->device_model == RSI_DEV_9113) {
 #define CHECK_SUM_OFFSET 20
 #define LEN_OFFSET 8
 #define ADDR_OFFSET 16
@@ -917,6 +1032,51 @@ static int bl_write_header(struct rsi_hw *adapter,
 
 fail:
 	kfree(bl_hdr);
+	return -EINVAL;
+	} else {
+		content_size = RS9116_RPS_HEADER_SIZE;
+		if (adapter->rsi_host_intf == RSI_HOST_INTF_USB) {
+			write_addr = PING_BUFFER_ADDRESS_9116;
+			if ((hif_ops->write_reg_multiple(adapter,
+							write_addr,
+							(u8 *)flash_content,
+							content_size)) < 0) {
+				redpine_dbg(ERR_ZONE,
+				"%s: Failed to load Version/CRC structure\n",
+				__func__);
+				return -EINVAL;
+			}
+		} else {
+			rs9116_rps_header = kzalloc(RS9116_RPS_HEADER_SIZE, GFP_KERNEL);
+			if (!rs9116_rps_header)
+				return -ENOMEM;
+
+			memcpy(rs9116_rps_header, flash_content, RS9116_RPS_HEADER_SIZE);
+			write_addr = PING_BUFFER_ADDRESS_9116  >> 16;
+			if ((hif_ops->master_access_msword(adapter, write_addr)) < 0) {
+				redpine_dbg(ERR_ZONE,
+					 "%s: Unable to set ms word to common reg\n",
+					 __func__);
+				goto fail_hdr;
+			}
+			write_addr = SD_REQUEST_MASTER |
+				(PING_BUFFER_ADDRESS_9116 & 0xFFFF);
+			if ((hif_ops->write_reg_multiple(adapter,
+							write_addr,
+							(u8 *)rs9116_rps_header,
+							content_size)) < 0) {
+				redpine_dbg(ERR_ZONE,
+					"%s: Failed to load Version/CRC structure\n",
+					 __func__);
+				goto fail_hdr;
+			}
+		}
+		kfree(rs9116_rps_header);
+	}
+	return 0;
+
+fail_hdr:
+	kfree(rs9116_rps_header);
 	return -EINVAL;
 }
 
@@ -1108,6 +1268,81 @@ fail:
 	return -EINVAL;
 }
 
+#if (defined(CONFIG_RS9116_FLASH_MODE) && \
+		!defined(CONFIG_REDPINE_LOAD_FW_FROM_FLASH_ONLY))
+static int rsi_check_crc(struct rsi_hw *adapter)
+{
+
+	struct rsi_host_intf_ops *hif_ops = adapter->host_intf_ops;
+	u16 tmp_regout_val = 0;
+
+	if ((hif_ops->master_reg_write(adapter, MEM_ACCESS_CTRL_FROM_HOST,
+				       RAM_384K_ACCESS_FROM_TA, 4)) < 0) {
+		redpine_dbg(ERR_ZONE, "%s: Unable to access full RAM memory\n",
+			__func__);
+		return -EIO;
+	}
+	bl_start_cmd_timer(adapter, BL_CMD_TIMEOUT);
+	if (bl_write_cmd(adapter, CHECK_CRC, CMD_PASS, &tmp_regout_val) < 0) {
+		bl_stop_cmd_timer(adapter);
+		redpine_dbg(INFO_ZONE,
+			"%s: CHECK_CRC Command writing failed..\n",
+			__func__);
+		if ((tmp_regout_val & 0xff) == CMD_FAIL) {
+			redpine_dbg(ERR_ZONE,
+				"device firmware doesn't match  proceed to upgrade ...\n");
+			return  -EINVAL;
+		}
+	}
+	bl_stop_cmd_timer(adapter);
+	return 0;
+}
+
+static int rsi_check_firmware(struct rsi_hw *adapter,
+			      const struct firmware *fw_entry)
+{
+	struct rsi_common *common = adapter->priv;
+	u32 content_size = 0;
+	struct lmac_version_info *version_info;
+
+	content_size = fw_entry->size;
+	version_info =  (struct lmac_version_info *)&fw_entry->data[RSI_LMAC_VER_OFFSET_RS9116];
+	redpine_dbg(ERR_ZONE, " FW Length = %d bytes\n", content_size);
+	common->lmac_ver.major = version_info->major_id;
+	common->lmac_ver.minor = version_info->minor_id;
+	common->lmac_ver.build_id = (u16)((version_info->build_msb << 8) | version_info->build_lsb);
+	common->lmac_ver.chip_id = (u16)((version_info->chip_id << 8) | version_info->rom_ver);
+	common->lmac_ver.customer_id = version_info->cust_id;
+	rsi_print_version(common);
+	if (bl_write_header(adapter,
+			    (u8 *)fw_entry->data, content_size)) {
+		redpine_dbg(ERR_ZONE,
+			"%s: RPS Image header loading failed\n",
+			__func__);
+		return -1;
+	}
+	return 0;
+}
+#endif
+#ifdef CONFIG_RS9116_FLASH_MODE
+static int rsi_load_9116_flash_fw(struct rsi_hw *adapter)
+{
+	struct rsi_host_intf_ops *hif_ops = adapter->host_intf_ops;
+
+	if ((hif_ops->master_reg_write(adapter, MEM_ACCESS_CTRL_FROM_HOST,
+				       RAM_384K_ACCESS_FROM_TA, 4)) < 0) {
+		redpine_dbg(ERR_ZONE, "%s: Unable to access full RAM memory\n",
+			__func__);
+		return -EIO;
+	}
+	if ((bl_cmd(adapter, LOAD_HOSTED_FW, LOADING_INITIATED,
+		    "LOAD_HOSTED_FW")) < 0)
+		return -EIO;
+	redpine_dbg(ERR_ZONE, "***** Loaded Firmware *****\n");
+	return 0;
+
+}
+#else
 static int rsi_load_9116_firmware(struct rsi_hw *adapter)
 {
 	struct rsi_common *common = adapter->priv;
@@ -1121,6 +1356,7 @@ static int rsi_load_9116_firmware(struct rsi_hw *adapter)
 	struct bootload_ds bootload_ds;
 	u32 base_address;
 	u32 block_size;
+	struct lmac_version_info *version_info;
 
 	redpine_dbg(INIT_ZONE, "***** Load 9116 TA Instructions *****\n");
 
@@ -1144,21 +1380,13 @@ static int rsi_load_9116_firmware(struct rsi_hw *adapter)
 	}
 	firmware_ptr = (u8 *)fw_entry->data;
 	instructions_sz = fw_entry->size;
+	version_info =  (struct lmac_version_info *)&fw_entry->data[LMAC_VER_OFFSET_RS9116];
 	redpine_dbg(INFO_ZONE, "FW Length = %d bytes\n", instructions_sz);
-
-	if (!strncmp(metadata_p->name, "pmemdata", strlen("pmemdata"))) {
-		common->lmac_ver.major =
-			((fw_entry->data[LMAC_VER_OFFSET_RS9116]) & 0xFF);
-		common->lmac_ver.minor =
-			((fw_entry->data[LMAC_VER_OFFSET_RS9116 + 1]) & 0xFF);
-		common->lmac_ver.release_num =
-			((fw_entry->data[LMAC_VER_OFFSET_RS9116 + 2]) & 0xFF);
-		common->lmac_ver.patch_num =
-			((fw_entry->data[LMAC_VER_OFFSET_RS9116 + 3]) & 0xFF);
-		common->lmac_ver.ver.info.fw_ver[0] =
-			((fw_entry->data[LMAC_VER_OFFSET_RS9116 + 4]) & 0xFF);
-	}
-
+	common->lmac_ver.major = version_info->major_id;
+	common->lmac_ver.minor = version_info->minor_id;
+	common->lmac_ver.build_id = (u16)((version_info->build_msb << 8) | version_info->build_lsb);
+	common->lmac_ver.chip_id = (u16)((version_info->chip_id << 8) | version_info->rom_ver);
+	common->lmac_ver.customer_id = version_info->cust_id;
 	rsi_print_version(common);
 	if (instructions_sz % 4)
 		instructions_sz += (4 - (instructions_sz % 4));
@@ -1181,15 +1409,15 @@ static int rsi_load_9116_firmware(struct rsi_hw *adapter)
 		ii = 0;
 
 		do {
-			redpine_dbg(ERR_ZONE, "%s: Loading chunk %d\n",
+			redpine_dbg(INIT_ZONE, "%s: Loading chunk %d\n",
 				__func__, ii);
 
-			redpine_dbg(ERR_ZONE, "length %d: destination %x\n",
+			redpine_dbg(INIT_ZONE, "length %d: destination %x\n",
 				(bootload_ds.bl_entry[ii].control &
 				RSI_BL_CTRL_LEN_MASK),
 				bootload_ds.bl_entry[ii].dst_addr);
 
-			redpine_dbg(ERR_ZONE, "FW start %x\n",
+			redpine_dbg(INIT_ZONE, "FW start %x\n",
 				*(u32 *)firmware_ptr);
 			status = hif_ops->load_data_master_write(adapter,
 					bootload_ds.bl_entry[ii].dst_addr,
@@ -1220,6 +1448,7 @@ static int rsi_load_9116_firmware(struct rsi_hw *adapter)
 
 	redpine_dbg(INIT_ZONE, "%s: Successfully loaded %s instructions\n",
 		__func__, metadata_p->name);
+	redpine_dbg(ERR_ZONE, "***** Firmware Loading successful *****\n");
 
 	if (adapter->rsi_host_intf == RSI_HOST_INTF_SDIO) {
 		if (adapter->host_intf_ops->ta_reset_ops(adapter))
@@ -1230,34 +1459,6 @@ fail_free_fw:
 	release_firmware(fw_entry);
 	return status;
 }
-
-/**
- * rsi_load_9116_flash_fw() - This function load the firmware present in flash
- * @adapter: Pointer to rsi hw
- *
- * Return status : 0 on success, -1 on failure
- */
-#ifdef CONFIG_REDPINE_PURISM
-static int rsi_load_9116_flash_fw(struct rsi_hw *adapter)
-{
-	 struct rsi_host_intf_ops *hif_ops = adapter->host_intf_ops;
-
-	redpine_dbg(ERR_ZONE, "***** Loading Firmware from Flash *****\n");
-	if ((hif_ops->master_reg_write(adapter, MEM_ACCESS_CTRL_FROM_HOST,
-					RAM_384K_ACCESS_FROM_TA, 4)) < 0) {
-		redpine_dbg(ERR_ZONE, "%s: Unable to access full RAM memory\n",
-			__func__);
-		return -EIO;
-	}
-	if ((bl_cmd(adapter, LOAD_HOSTED_FW, LOADING_INITIATED,
-		    "LOAD_HOSTED_FW")) < 0){
-		redpine_dbg(ERR_ZONE, "%s: FW_LOAD_BL_CMD failed\n",
-			__func__);
-		return -EIO;
-	}
-	redpine_dbg(ERR_ZONE, "***** Loaded Firmware to RAM - Waiting for Card Ready *****\n");
-	return 0;
-}
 #endif
 
 /**
@@ -1267,7 +1468,6 @@ static int rsi_load_9116_flash_fw(struct rsi_hw *adapter)
  *
  * Return: status: 0 on success, -1 on failure.
  */
-
 static int rsi_load_firmware(struct rsi_hw *adapter)
 {
 	struct rsi_common *common = adapter->priv;
@@ -1277,7 +1477,7 @@ static int rsi_load_firmware(struct rsi_hw *adapter)
 	u16 tmp_regout_val = 0;
 	u32 content_size = 0;
 
-#ifdef CONFIG_REDPINE_PURISM
+#ifdef CONFIG_RS9116_FLASH_MODE
 	u32 flash_data_start = 0;
 	u8 flash_read[RSI_MAX_FLASH_OFFSET_SIZE];
 #endif
@@ -1285,8 +1485,8 @@ static int rsi_load_firmware(struct rsi_hw *adapter)
 	int status;
 
 	bl_start_cmd_timer(adapter, BL_CMD_TIMEOUT);
-#ifdef CONFIG_REDPINE_PURISM
-	if (adapter->priv->coex_mode == 2 || adapter->priv->coex_mode == 4) {
+#ifdef CONFIG_RS9116_FLASH_MODE
+	if (adapter->priv->coex_mode == 2) {
 		if ((hif_ops->master_reg_read(adapter,
 						RSI_FLASH_READ_COEX_IMAGE,
 						&flash_data_start,
@@ -1340,25 +1540,20 @@ static int rsi_load_firmware(struct rsi_hw *adapter)
 	}
 	mdelay(1);
 	if (adapter->device_model == RSI_DEV_9116) {
-#ifndef CONFIG_REDPINE_PURISM
-		if (adapter->rsi_host_intf == RSI_HOST_INTF_USB) {
-			if (bl_cmd(adapter, POLLING_MODE,
-				   CMD_PASS, "POLLING_MODE") < 0) {
-				goto fail;
-			}
-		}
-#else
+#ifdef CONFIG_RS9116_FLASH_MODE
+#ifdef CONFIG_REDPINE_LOAD_FW_FROM_FLASH_ONLY
 		if (flash_data_start == 0x5aa5) {
 			status = rsi_load_9116_flash_fw(adapter);
 			mdelay(3000);
 			if ((hif_ops->master_reg_read(adapter,
-					RSI_FLASH_READ_FW_VER,					
+					RSI_FLASH_READ_FW_VER,
 					(int *)flash_read,
 					4)) < 0) {
 			redpine_dbg(ERR_ZONE,
 				"%s: RSI_FLASH_READ_FW_VER failed\n", __func__);
 				goto bl_cmd_fail;
 			}
+			common->lmac_ver.build_id = (u16)((flash_read[1] << 8) | flash_read[0]);
 			common->lmac_ver.major = flash_read[2];
 			common->lmac_ver.minor = flash_read[3];
 			if ((hif_ops->master_reg_read(adapter,
@@ -1369,12 +1564,15 @@ static int rsi_load_firmware(struct rsi_hw *adapter)
 				"%s: RSI_FLASH_READ_FW_VER failed\n", __func__);
 				goto bl_cmd_fail;
 			}
+			common->lmac_ver.chip_id = (u16)((flash_read[3] << 8) | flash_read[2]);
 			common->lmac_ver.release_num = flash_read[0];
+			common->lmac_ver.customer_id = flash_read[1];
 			common->lmac_ver.patch_num = flash_read[2];
 			rsi_print_version(common);
 			if (adapter->rsi_host_intf == RSI_HOST_INTF_USB) {
 				if (bl_cmd(adapter, POLLING_MODE,
-					   CMD_PASS, "POLLING_MODE") < 0) {
+							CMD_PASS,
+							"POLLING_MODE") < 0) {
 					goto fail;
 				}
 			}
@@ -1384,7 +1582,64 @@ static int rsi_load_firmware(struct rsi_hw *adapter)
 				__func__);
 			return -EINVAL;
 		}
+#else
+		metadata_p = &metadata_9116_flash[adapter->priv->coex_mode];
+		redpine_dbg(ERR_ZONE, "%s: Loading file %s\n", __func__,
+			metadata_p->name);
+		adapter->fw_file_name = metadata_p->name;
+		if ((request_firmware(&fw_entry, metadata_p->name,
+				      adapter->device)) < 0) {
+			redpine_dbg(ERR_ZONE, "%s: Failed to open file %s\n",
+				__func__, metadata_p->name);
+			goto fail;
+		}
+		if (flash_data_start == 0x5aa5) {
+			if (rsi_check_firmware(adapter, fw_entry)) {
+				return -EINVAL;
+			} else {
+				if (rsi_check_crc(adapter))
+					goto upgrade_9116_flash_fw;
+			}
+		} else {
+			redpine_dbg(ERR_ZONE, " *** Flash is Empty ***\n");
+			if (rsi_check_firmware(adapter, fw_entry)) {
+				release_firmware(fw_entry);
+				return -EINVAL;
+			}
+			goto upgrade_9116_flash_fw;
+		}
+load_9116_flash_fw:
+		status = rsi_load_9116_flash_fw(adapter);
+		release_firmware(fw_entry);
+		return status;
+upgrade_9116_flash_fw:
+		adapter->flash_capacity = RSI_9116_FLASH_SIZE;
+		content_size = fw_entry->size;
+		if (bl_cmd(adapter, BURN_HOSTED_FW, SEND_RPS_FILE,
+			   "FW_UPGRADE") < 0)
+			goto fail;
+		redpine_dbg(ERR_ZONE, " Burn Command Pass.. Upgrading the firmware\n");
+		if (auto_fw_upgrade(adapter,
+				    (u8 *)fw_entry->data, content_size) == 0) {
+			redpine_dbg(ERR_ZONE, "Firmware upgradation Done\n");
+			msleep(5000);
+			if (bl_cmd(adapter, POLLING_MODE,
+			   CMD_PASS, "POLLING_MODE") < 0) {
+				goto fail;
+			}
+			goto load_9116_flash_fw;
+		}
+		redpine_dbg(ERR_ZONE, "Firmware upgrade failed\n");
+		goto fail;
+
 #endif
+#else
+		if (adapter->rsi_host_intf == RSI_HOST_INTF_USB) {
+			if (bl_cmd(adapter, POLLING_MODE,
+				   CMD_PASS, "POLLING_MODE") < 0) {
+				goto fail;
+			}
+		}
 		status = rsi_load_9116_firmware(adapter);
 		if (adapter->rsi_host_intf == RSI_HOST_INTF_USB) {
 			if (bl_cmd(adapter, JUMP_TO_ZERO_PC,
@@ -1396,6 +1651,7 @@ static int rsi_load_firmware(struct rsi_hw *adapter)
 					"Jump to zero command successful\n");
 		}
 		return status;
+#endif
 	} else {
 		if ((bl_cmd(adapter, CONFIG_AUTO_READ_MODE, CMD_PASS,
 			    "AUTO_READ_CMD")) < 0)
@@ -1507,38 +1763,34 @@ fail:
 
 int rsi_validate_oper_mode(u16 oper_mode)
 {
+#if defined(CONFIG_RS9116_PURISM)
+	if ((oper_mode == 13) || (oper_mode == 14))
+		return 0;
+	else {
+		redpine_dbg(ERR_ZONE,
+				"Operating mode %d is not supported, "
+				"it should be either 13 or 14\n",
+				oper_mode);
+		return -EINVAL;
+	}
+#endif
 	switch (oper_mode) {
 	case 1:
-#if defined(CONFIG_REDPINE_PURISM)
-		redpine_dbg(ERR_ZONE,
-			"Operating mode %d is not supported, "
-			"it should be either 13 or 14\n",
-			oper_mode);
-		return -EINVAL;
-#endif
 #if defined(CONFIG_REDPINE_BT_ALONE)
-		redpine_dbg(ERR_ZONE,
-			"Operating mode %d not supported with"
-			"build flag 'CONFIG_REDPINE_BT_ALONE enabled'\n",
-			oper_mode);
+		redpine_dbg(ERR_ZONE, "Operating mode %d not supported with"
+				  "build flag 'CONFIG_REDPINE_BT_ALONE enabled'\n",
+				  oper_mode);
 		return -EINVAL;
 #else
 		return 0;
 #endif
 	case 4:
 	case 8:
-#if defined(CONFIG_REDPINE_PURISM)
-		redpine_dbg(ERR_ZONE,
-			"Operating mode %d is not supported, "
-			"it should be either 13 or 14\n",
-			oper_mode);
-		return -EINVAL;
-#endif
-#if !defined(CONFIG_REDPINE_BT_ALONE)
-		redpine_dbg(ERR_ZONE,
-			"Operating mode %d not supported with"
-			"build flag 'CONFIG_REDPINE_BT_ALONE enabled'\n",
-			oper_mode);
+	case 12:
+#ifndef CONFIG_REDPINE_BT_ALONE
+		redpine_dbg(ERR_ZONE, "Operating mode %d not supported without"
+				  "build flag 'CONFIG_REDPINE_BT_ALONE enabled'\n",
+				  oper_mode);
 		return -EINVAL;
 #else
 		return 0;
@@ -1546,22 +1798,10 @@ int rsi_validate_oper_mode(u16 oper_mode)
 	case 5:
 	case 6:
 	case 9:
-	case 12:
-#ifdef CONFIG_REDPINE_PURISM
-		redpine_dbg(ERR_ZONE,
-			"Operating mode %d is not supported, "
-			"it should be either 13 or 14\n",
-			oper_mode);
-		return -EINVAL;
-#else
-		return 0;
-
-#endif
 	case 13:
 	case 14:
-#if !defined(CONFIG_REDPINE_COEX_MODE)
-		redpine_dbg(ERR_ZONE,
-			"Operating mode %d not supported without"
+#ifndef CONFIG_REDPINE_COEX_MODE
+		redpine_dbg(ERR_ZONE, "Operating mode %d not supported without"
 			" build flag 'CONFIG_REDPINE_COEX_MODE enabled'\n",
 			oper_mode);
 		return -EINVAL;
@@ -1572,21 +1812,18 @@ int rsi_validate_oper_mode(u16 oper_mode)
 	case 17:
 	case 32:
 	case 48:
-#if defined(CONFIG_REDPINE_PURISM)
-		redpine_dbg(ERR_ZONE,
-			"Operating mode %d is not supported, "
-			"it should be either 13 or 14\n",
-			oper_mode);
-		return -EINVAL;
-#endif
 #if !defined(CONFIG_REDPINE_COEX_MODE) || !defined(CONFIG_REDPINE_ZIGB)
-		redpine_dbg(ERR_ZONE,
-			"Operating mode %d not supported without"
+		redpine_dbg(ERR_ZONE, "Operating mode %d not supported without"
 			" build flags 'CONFIG_REDPINE_COEX_MODE and"
 			" CONFIG_REDPINE_ZIGB are enabled'\n",
 			oper_mode);
 		return -EINVAL;
 #else
+#if defined(CONFIG_REDPINE_MULTI_MODE)
+		redpine_dbg(ERR_ZONE, "Operating mode %d not supported with build"
+			" flags 'CONFIG_REDPINE_MULTI_MODE'\n", oper_mode);
+		return -EINVAL;
+#endif
 		return 0;
 #endif
 #ifdef CONFIG_REDPINE_MULTI_MODE
@@ -1659,7 +1896,10 @@ int redpine_hal_device_init(struct rsi_hw *adapter)
 		break;
 	case DEV_OPMODE_AP_BT_DUAL:
 	case DEV_OPMODE_AP_BT:
-		common->coex_mode = 4;
+		if (adapter->device_model == RSI_DEV_9116)
+			common->coex_mode = 2;
+		else
+			common->coex_mode = 4;
 		break;
 	case DEV_OPMODE_WIFI_ALONE:
 		common->coex_mode = 1;
@@ -1678,7 +1918,7 @@ int redpine_hal_device_init(struct rsi_hw *adapter)
 		common->zb_fsm_state = ZB_DEVICE_NOT_READY;
 		break;
 	default:
-#if !defined(CONFIG_CARACALLA_BOARD) || !defined(CONFIG_REDPINE_PURISM)
+#if !defined(CONFIG_CARACALLA_BOARD) && !defined(CONFIG_RS9116_PURISM)
 		common->oper_mode = 1;
 		common->coex_mode = 1;
 #else
@@ -1694,13 +1934,6 @@ int redpine_hal_device_init(struct rsi_hw *adapter)
 	redpine_dbg(ERR_ZONE, "%s: oper_mode = %d, coex_mode = %d\n",
 		__func__, common->oper_mode, common->coex_mode);
 
-#ifdef CONFIG_REDPINE_PURISM
-	if (adapter->device_model == RSI_DEV_9116 && (common->coex_mode == 2 ||
-						      common->coex_mode == 4))
-		common->load_image_no = 2;
-#else
-		common->load_image_no = common->coex_mode;
-#endif
 	switch (adapter->device_model) {
 	case RSI_DEV_9113:
 	case RSI_DEV_9116:
@@ -1716,11 +1949,6 @@ int redpine_hal_device_init(struct rsi_hw *adapter)
 	}
 	adapter->common_hal_fsm = COMMAN_HAL_WAIT_FOR_CARD_READY;
 	common->fsm_state = FSM_CARD_NOT_READY;
-
-#ifdef CONFIG_REDPINE_PURISM
-	if(adapter->device_model == RSI_DEV_9116)
-		memcpy(common->driver_ver, DRV_VER, ARRAY_SIZE(DRV_VER));
-#endif
 
 #if defined(CONFIG_REDPINE_BT_ALONE) || defined(CONFIG_REDPINE_COEX_MODE)
 	adapter->priv->bt_fsm_state = BT_DEVICE_NOT_READY;

@@ -60,6 +60,7 @@
 #define MGMT_EP                      1
 #define DATA_EP                      2
 #define ZIGB_EP                      3
+#define RSI_RECV_BUFFER_LEN		2000
 
 struct rx_usb_ctrl_block {
 	u8 *data;
@@ -96,6 +97,11 @@ struct rsi_91x_usbdev {
 	u32 tx_blk_size;
 	u8 write_fail;
 	struct sk_buff_head rx_q[MAX_RX_URBS]; 
+};
+
+struct api_context {
+	struct completion       done;
+	int                     status;
 };
 
 static inline int rsi_usb_event_timeout(struct rsi_hw *adapter)

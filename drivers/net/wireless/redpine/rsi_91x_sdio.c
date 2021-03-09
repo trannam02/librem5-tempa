@@ -33,6 +33,7 @@
 #include "rsi_common.h"
 #include "rsi_hal.h"
 #include "rsi_hci.h"
+#include "rsi_mgmt.h"
 
 
 /**
@@ -246,7 +247,7 @@ static void rsi_reset_chip(struct rsi_hw *adapter)
 	if (rsi_sdio_read_register(adapter,
 				   RSI_FN1_INT_REGISTER,
 				   &sdio_interrupt_status) < 0) {
-		redpine_dbg(ERR_ZONE, "%s: Failed to Read Intr Status Register\n",
+		redpine_dbg(INFO_ZONE, "%s: Failed to Read Intr Status Register\n",
 			__func__);
 		goto err;
 	}
@@ -1190,9 +1191,8 @@ static int rsi_init_sdio_interface(struct rsi_hw *adapter,
 	sdio_release_host(pfunction);
 
 	adapter->determine_event_timeout = rsi_sdio_determine_event_timeout;
-	adapter->process_isr_hci = rsi_rx_handler;
 	adapter->check_intr_status_reg = rsi_read_intr_status_reg;
-
+	
 #ifdef CONFIG_REDPINE_DEBUGFS
 	adapter->num_debugfs_entries = MAX_DEBUGFS_ENTRIES;
 #endif
@@ -1293,6 +1293,9 @@ static int rsi_probe(struct sdio_func *pfunction,
 		goto fail_kill_thread;
 	}
 
+	/*Receive buffer for handling RX interrupts in case of memory full*/
+	sdev->temp_rcv_buf = kzalloc((RCV_BUFF_LEN *4), GFP_KERNEL);
+
 #ifdef CONFIG_SDIO_INTR_POLL
 	init_sdio_intr_status_poll_thread(adapter->priv);
 #endif
@@ -1318,7 +1321,10 @@ static int rsi_probe(struct sdio_func *pfunction,
 	redpine_dbg(INIT_ZONE, "%s: Setting ms word to 0x41050000\n", __func__);
 
 	adapter->priv->hibernate_resume = false;
-
+#if defined(CONFIG_ARCH_HAVE_CUSTOM_GPIO_H)
+	if (common->ulp_ps_handshake_mode == GPIO_HAND_SHAKE)
+		redpine_gpio_init(common);
+#endif
 	return 0;
 
 fail_dev_init:
@@ -1327,6 +1333,7 @@ fail_dev_init:
 	sdio_release_host(pfunction);
 fail_claim_irq:
 	rsi_kill_thread(&sdev->rx_thread);
+	kfree(sdev->temp_rcv_buf);
 fail_kill_thread:
 	sdio_claim_host(pfunction);
 	sdio_disable_func(pfunction);
@@ -1349,13 +1356,20 @@ fail_free_adapter:
 static void rsi_disconnect(struct sdio_func *pfunction)
 {
 	struct rsi_hw *adapter = sdio_get_drvdata(pfunction);
+	struct rsi_common *common = adapter->priv;
 	struct rsi_91x_sdiodev *dev;
+	int status;
 
 	if (!adapter)
 		return;
 
 	dev = (struct rsi_91x_sdiodev *)adapter->rsi_dev;
 
+	status = redpine_set_clr_tx_intention(common, COMMON_ID, 1);
+	if (status) {
+		redpine_dbg(ERR_ZONE, "%s,%d:  Failed to get tx_access\n",
+			__func__, __LINE__);
+	}
 #ifdef CONFIG_SDIO_INTR_POLL
 	rsi_kill_thread(&adapter->priv->sdio_intr_poll_thread);
 #endif
@@ -1364,6 +1378,7 @@ static void rsi_disconnect(struct sdio_func *pfunction)
 	sdio_claim_host(pfunction);
 	sdio_release_irq(pfunction);
 	sdio_release_host(pfunction);
+	kfree(dev->temp_rcv_buf);
 
 	redpine_mac80211_detach(adapter);
 
@@ -1395,7 +1410,12 @@ static int rsi_set_sdio_pm_caps(struct rsi_hw *adapter)
 		(struct rsi_91x_sdiodev *)adapter->rsi_dev;
 	struct sdio_func *func = dev->pfunction;
 	int ret;
-
+	mmc_pm_flag_t flags;
+	flags = sdio_get_host_pm_caps(dev->pfunction);
+	if (!(flags & MMC_PM_KEEP_POWER)) {
+		redpine_dbg(ERR_ZONE, "%s: Returning failure for suspend as SDIO can not keep power\n",__func__);
+		return -ENOSYS;
+	}
 	/* Keep Power to the MMC while suspend */
 	ret = sdio_set_host_pm_flags(func, MMC_PM_KEEP_POWER);
 	if (ret) {
@@ -1497,7 +1517,6 @@ static int rsi_sdio_enable_interrupts(struct sdio_func *pfunction)
 
 	return ret;
 }
-
 static int rsi_suspend(struct device *dev)
 {
 	int ret = 0;
@@ -1506,7 +1525,7 @@ static int rsi_suspend(struct device *dev)
 	struct rsi_common *common = adapter->priv;
 	struct rsi_91x_sdiodev *sdev =
 		(struct rsi_91x_sdiodev *)adapter->rsi_dev;
-
+	u16 sleep_time = 200;
 	redpine_dbg(ERR_ZONE, "SDIO Bus suspend ===>\n");
 
 	if (!adapter) {
@@ -1514,7 +1533,34 @@ static int rsi_suspend(struct device *dev)
 		return -ENODEV;
 	}
 
-	common->suspend_in_prog = true;
+	redpine_mac80211_hw_scan_cancel(adapter->hw, adapter->priv->scan_vif);
+CHECK_AGAIN:
+	mutex_lock(&common->rx_lock);
+	down(&common->tx_access_lock);
+        if((!redpine_protocol_tx_access(common)) && (!common->rx_in_prog)
+		&& (adapter->ps_state != PS_DISABLE_REQ_SENT)
+		&& (adapter->ps_state != PS_ENABLE_REQ_SENT)){
+			if (adapter->ps_state == PS_NONE)
+				redpine_dbg(INFO_ZONE, "Device Power save not enabled\n");
+
+			redpine_dbg(ERR_ZONE, "Triggering Suspend\n");
+			common->suspend_in_prog = true;
+			up(&common->tx_access_lock);
+			mutex_unlock(&common->rx_lock);
+	}else
+	{
+		up(&common->tx_access_lock);
+		mutex_unlock(&common->rx_lock);
+		if(sleep_time)
+		{
+			msleep(10);
+			sleep_time -=10;
+			goto CHECK_AGAIN;
+		}else{
+			redpine_dbg(ERR_ZONE,("Returning failure for suspend as TX/RX is pending even after 200ms wait\n"));
+			return -ENOSYS;
+		}
+	}
 #ifdef CONFIG_REDPINE_WOW
 	if ((common->wow_flags & RSI_WOW_ENABLED) &&
 	    (common->wow_flags & RSI_WOW_NO_CONNECTION))
@@ -1523,7 +1569,7 @@ static int rsi_suspend(struct device *dev)
 
 #endif
 
-	ret = rsi_sdio_disable_interrupts(pfunction);
+	//ret = rsi_sdio_disable_interrupts(pfunction);
 
 	if (sdev->write_fail)
 		redpine_dbg(INFO_ZONE, "###### Device is not ready #######\n");
@@ -1541,7 +1587,7 @@ static int rsi_suspend(struct device *dev)
 
 static int rsi_resume(struct device *dev)
 {
-	int ret = 0;
+	//int ret = 0;
 	struct sdio_func *pfunction = dev_to_sdio_func(dev);
 	struct rsi_hw *adapter = sdio_get_drvdata(pfunction);
 	struct rsi_common *common = adapter->priv;
@@ -1551,7 +1597,7 @@ static int rsi_resume(struct device *dev)
 	common->suspend_in_prog = false;
 	common->fsm_state = FSM_MAC_INIT_DONE;
 
-	ret = rsi_sdio_enable_interrupts(pfunction);
+	//ret = rsi_sdio_enable_interrupts(pfunction);
 
 	redpine_dbg(INFO_ZONE, "***** RSI module resumed *****\n");
 
@@ -1632,7 +1678,7 @@ static void rsi_shutdown(struct device *dev)
 		(struct rsi_91x_sdiodev *)adapter->rsi_dev;
 #ifdef CONFIG_REDPINE_WOW
 	struct ieee80211_hw *hw = adapter->hw;
-	struct cfg80211_wowlan *wowlan = hw->wiphy->wowlan_config;
+	struct cfg80211_wowlan *wowlan = NULL;
 #endif
 
 	redpine_dbg(ERR_ZONE, "SDIO Bus shutdown =====>\n");
@@ -1640,8 +1686,11 @@ static void rsi_shutdown(struct device *dev)
 	adapter->priv->suspend_in_prog = true;
 
 #ifdef CONFIG_REDPINE_WOW
-	if (redpine_config_wowlan(adapter, wowlan))
-		redpine_dbg(ERR_ZONE, "Failed to configure WoWLAN\n");
+	if (hw) {
+		wowlan = hw->wiphy->wowlan_config;
+		if (redpine_config_wowlan(adapter, wowlan))
+			redpine_dbg(ERR_ZONE, "Failed to configure WoWLAN\n");
+	}
 #endif
 
 #if defined(CONFIG_REDPINE_BT_ALONE) || defined(CONFIG_REDPINE_COEX_MODE)
@@ -1673,10 +1722,8 @@ static int rsi_restore(struct device *dev)
 	adapter->priv->iface_down = true;
 
 	adapter->sc_nvifs = 0;
-#ifdef CONFIG_REDPINE_HW_SCAN_OFFLOAD
-	rsi_mac80211_hw_scan_cancel(adapter->hw, adapter->priv->scan_vif);
+	redpine_mac80211_hw_scan_cancel(adapter->hw, adapter->priv->scan_vif);
 	flush_workqueue(adapter->priv->scan_workqueue);
-#endif
 	ieee80211_stop_queues(adapter->hw);
 	ieee80211_restart_hw(adapter->hw);
 

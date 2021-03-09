@@ -46,6 +46,8 @@
 #define RETRY_SHORT                     7
 #define WMM_SHORT_SLOT_TIME             9
 #define SIFS_DURATION                   16
+#define SNIFFER_ENABLE			0x1
+#define DSBL_TA_AGGR			0x1
 
 #define KEY_TYPE_CLEAR                  0
 #define RSI_PAIRWISE_KEY                1
@@ -55,6 +57,7 @@
 
 #define NULL_SSID                      2
 #define INVALID_DATA                   64
+#define DWORD_ALIGNMENT			64
 
 /* EPPROM_READ_ADDRESS */
 #define WLAN_MAC_EEPROM_ADDR            40
@@ -106,8 +109,14 @@ enum rx_cmd_type {
 #define PROBEREQ_CONFIRM                2
 #define NULLDATA_CONFIRM		3
 
+#define NULLDATA_SUCCESS		0
+#define NULLDATA_FAIL			1
+#define MIN_BEACON_INTVL  		56
+#define MAX_BEACON_INTVL  		1000
+
 #define RSI_MAX_BGSCAN_CHANNEL_SUPPORTED	0x6F
 #define RSI_MAX_BGSCAN_PROBE_REQ_LEN		0x71
+#define HW_BMISS_THRESHOLD			20
 
 #define RSI_DELETE_PEER                 0x0
 #define RSI_ADD_PEER                    0x1
@@ -129,8 +138,7 @@ enum rx_cmd_type {
 #define UPPER_20_ENABLE                 (0x2 << 12)
 #define LOWER_20_ENABLE                 (0x4 << 12)
 #define FULL40M_ENABLE                  0x6
-#define RSI_UAPSD_WAKEUP_PERIOD         0x1e
-#define RSI_DEFAULT_DTIM_INTERVAL       0x1
+#define RSI_UAPSD_WAKEUP_PERIOD         10
 #define RSI_LMAC_CLOCK_80MHZ            0x1
 #define RSI_ENABLE_40MHZ                (0x1 << 3)
 #define ENABLE_SHORTGI_RATE		BIT(9)
@@ -185,6 +193,17 @@ enum rx_cmd_type {
 #define RSI_RATE_MCS7                   0x107
 #define RSI_RATE_MCS7_SG                0x307
 
+#define _11G_RATE_MAP										(0xff << 4)
+#define _11B_RATE_MAP										(0xf)
+#define RSI_RATE_5_5_INX								(BIT(2))
+#define RSI_RATE_11_INX									(BIT(3))
+#define RSI_RATE_9_INX									(BIT(5))
+#define RSI_RATE_36_INX									(BIT(9))
+
+#define MCS_RATE_MAP			0xff
+#define _5G_LEGACY_RATE_MAP		0xff
+#define _2G_LEGACY_RATE_MAP		0xfff
+
 #define BW_20MHZ                        0
 #define BW_40MHZ                        1
 
@@ -232,6 +251,9 @@ enum rx_cmd_type {
 #define DEEP_SLEEP			1
 #define CONNECTED_SLEEP			2
 
+#define ULP_SLEEP_NOTIFY		6
+#define ULP_SLEEP_ENTRY			1
+#define ULP_TOKEN	cpu_to_le16(*(u16 *)&msg[12] >> 4)
 #define SLEEP_REQUEST			1
 #define WAKEUP_REQUEST			2
 
@@ -265,6 +287,10 @@ enum rx_cmd_type {
 #define TARGET_BOARD_CARACALLA		BIT(10)
 #define RSI_TX_POWER_MODE_MASK		0x0F
 #define RSI_RX_POWER_MODE_MASK		0xF0
+#define TX_PWR_IN_SNIFFER_MODE		0
+#define TX_AGGR_LIMIT_FOR_RS9116	32
+#define RX_AGGR_LIMIT_FOR_RS9116	32
+#define TX_AGGR_LIMIT_FOR_RS9113	8
 
 enum opmode {
 	UNKNOW_OPMODE = -1,
@@ -359,6 +385,10 @@ enum cmd_frame_type {
 	FEATURES_ENABLE = 0x33,
 	WOWLAN_WAKEUP_REASON = 0xc5 /* 0xC5 */
 };
+
+struct rsi_ulp_params {
+	__le16 desc_word[8];
+} __packed;
 
 struct reg_class {
 	u8 op_class;
@@ -552,7 +582,7 @@ struct rsi_request_ps {
 	u8 ps_uapsd_acs;
 	u8 ps_uapsd_wakeup_period;
 	u8 reserved;
-	u32 ps_listen_interval;
+	u32 ps_listen_interval_duration;
 	u32 ps_dtim_interval_duration;
 	u16 ps_num_dtim_intervals;
 } __packed;
@@ -583,6 +613,9 @@ struct rsi_frame_meas_req {
 #define RSI_END_OF_FRAME	BIT(1)
 #define RSI_SIFS_TX_ENABLE	BIT(2)
 #define RSI_DPD			BIT(3)
+#define LMAC_BCON_DROP_EN	BIT(5)
+#define DROP_BYTES_FEATURE	BIT(7)
+#define LMAC_BCON_EN_DIS_THRESHOLD	4
 struct rsi_wlan_9116_features {
 	__le16 desc_word[8];
 	u8 pll_mode;
@@ -593,7 +626,7 @@ struct rsi_wlan_9116_features {
 	u8 reserved1;
 	__le16 reserved2;
 	__le32 feature_enable;
-};
+}__packed;
 
 static inline u32 rsi_get_queueno(u8 *addr, u16 offset)
 {
@@ -662,17 +695,15 @@ int rsi_handle_card_ready(struct rsi_common *common, u8 *msg);
 int rsi_send_bt_reg_params(struct rsi_common *common);
 void rsi_validate_bgscan_channels(struct rsi_hw *adapter,
 				  struct bgscan_config_params *params);
+int rsi_validate_debugfs_bgscan_channels(struct rsi_common *common);
 #ifdef CONFIG_REDPINE_WOW
 int rsi_send_wowlan_request(struct rsi_common *common, u16 flags,
 			    u16 sleep_status);
 #endif
 void rsi_scan_start(struct work_struct *data);
-void rsi_scan_complete(struct work_struct *data);
-#ifdef CONFIG_REDPINE_HW_SCAN_OFFLOAD
 int rsi_send_probe_request(struct rsi_common *common, 
 			   struct cfg80211_scan_request *scan_req, u8 n_ssid,
-			   u8 channel, u8 scan_type);
-#endif
+			   u8 channel);
 #ifdef CONFIG_CARACALLA_BOARD
 void rsi_apply_carcalla_power_values(struct rsi_hw *adapter,
 				     struct ieee80211_vif *vif,

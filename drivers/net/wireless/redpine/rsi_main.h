@@ -36,12 +36,13 @@
 #include <net/mac80211.h>
 #include <linux/etherdevice.h>
 #include <linux/version.h>
+#include <linux/cdev.h>
 
 struct rsi_hw;
 
 #include "rsi_ps.h"
 
-#define DRV_VER				"RS9116.NB0.NL.PURISM.LNX.1.3"
+#define DRV_VER				"RS9116.NB0.NL.GNU.LNX.OSD.2.0.0.0024"
 
 #define ERR_ZONE                        BIT(0) /* Error Msgs		*/
 #define INFO_ZONE                       BIT(1) /* Generic Debug Msgs	*/
@@ -52,6 +53,8 @@ struct rsi_hw;
 #define DATA_RX_ZONE                    BIT(6) /* RX Data Path Msgs	*/
 #define FSM_ZONE                        BIT(7) /* State Machine Msgs	*/
 #define ISR_ZONE                        BIT(8) /* Interrupt Msgs	*/
+#define INT_MGMT_ZONE			BIT(9) /* Internal mgmt Msgs	*/
+#define MGMT_DEBUG_ZONE			BIT(10) /* ON-AIR Mgmt          */
 
 #define FSM_FW_NOT_LOADED		0
 #define FSM_CARD_NOT_READY              1
@@ -70,7 +73,9 @@ struct rsi_hw;
 #define ACS_DISABLE		0
 #define TIMER_ENABLE		BIT(8)
 #define ACS_TIMEOUT_TYPE	15
-#define ACS_TIMEOUT_TIME	150
+#define ACTIVE_SCAN_DURATION	65
+#define PASSIVE_SCAN_DURATION	(HZ / 9)
+#define ACS_TIMEOUT_TIME	(PASSIVE_SCAN_DURATION - 10)
 
 /* Antenna Diversity */
 #define MAX_SCAN_PER_ANTENNA		2
@@ -84,6 +89,8 @@ void rsi_hex_dump(u32 zone, char *msg_str, const u8 *msg, u32 len);
 #define IEEE80211_ADDR_LEN              6
 #define FRAME_DESC_SZ                   16
 #define MIN_802_11_HDR_LEN              24
+#define MIN_802_11_HDR_LEN_MFP		32
+#define MGMT_FRAME_PROTECTION		BIT(15)
 #define FLAGS				5
 
 #define DATA_QUEUE_WATER_MARK           400
@@ -125,11 +132,13 @@ void rsi_hex_dump(u32 zone, char *msg_str, const u8 *msg, u32 len);
 #define IEEE80211_NONQOS_TID            16
 
 #if defined(CONFIG_REDPINE_11K) && defined(RSI_DEBUG_RRM)
-#define MAX_DEBUGFS_ENTRIES             8
+#define MAX_DEBUGFS_ENTRIES             10
 #else
-#define MAX_DEBUGFS_ENTRIES             5
+#define MAX_DEBUGFS_ENTRIES             7
 #endif
 #define MAX_BGSCAN_CHANNELS		38
+#define MAX_BG_CHAN_FROM_USER		24
+#define DFS_CHANNEL			BIT(15)
 
 
 #define TID_TO_WME_AC(_tid) (      \
@@ -152,10 +161,26 @@ void rsi_hex_dump(u32 zone, char *msg_str, const u8 *msg, u32 len);
 #define NL80211_DFS_WORLD		4
 #define KEYID_BITMASK(key_info)		((key_info & 0xC0) >> 6)
 
+struct lmac_version_info {
+	u8 build_lsb;
+	u8 build_msb;
+	u8 minor_id;
+	u8 major_id;
+	u8 Reserved;
+	u8 cust_id;
+	u8 rom_ver;
+	u8 chip_id;
+} __packed;
+
+#define	RCV_BUFF_LEN			2100
+
 struct version_info {
 	u16 major;
 	u16 minor;
+	u16  build_id;
+	u16  chip_id;
 	u8 release_num;
+	u8 customer_id;
 	u8 patch_num;
 	union {
 		struct {
@@ -184,7 +209,6 @@ enum edca_queue {
 };
 
 struct security_info {
-	bool security_enable;
 	u32 ptk_cipher;
 	u32 gtk_cipher;
 };
@@ -243,10 +267,12 @@ struct bgscan_config_params {
 	u16 bgscan_periodicity;
 	u8 num_user_channels;
 	u8 num_bg_channels;
+	u8 debugfs_bg_channels;
 	u8 two_probe;
 	u16 active_scan_duration;
 	u16 passive_scan_duration;
 	u16 user_channels[MAX_BGSCAN_CHANNELS];
+	u16 debugfs_channels[MAX_BG_CHAN_FROM_USER];
 	u16 channels2scan[MAX_BGSCAN_CHANNELS];
 };
 
@@ -338,6 +364,7 @@ struct rsi_sta {
 	u16 seq_no[IEEE80211_NUM_ACS];
 	u16 seq_start[IEEE80211_NUM_ACS];
 	bool start_tx_aggr[IEEE80211_NUM_TIDS];
+	struct sk_buff *sta_skb;
 };
 
 struct rsi_hw;
@@ -346,8 +373,7 @@ struct rsi_common {
 	struct rsi_hw *priv;
 	struct vif_priv vif_info[RSI_MAX_VIFS];
 
-	bool mgmt_q_block;
-	char driver_ver[32];
+	char driver_ver[48];
 	struct version_info lmac_ver;
 
 	struct rsi_thread tx_thread;
@@ -362,6 +388,7 @@ struct rsi_common {
 	/* Mutex used between tx/rx threads */
 	struct mutex tx_lock;
 	struct mutex rx_lock;
+	struct mutex bgscan_lock;
 	u8 endpoint;
 
 	/* Channel/band related */
@@ -418,6 +445,12 @@ struct rsi_common {
 	u8 skip_fw_load;
 	u8 lp_ps_handshake_mode;
 	u8 ulp_ps_handshake_mode;
+	u16 ulp_token;
+	bool sleep_entry_received;
+	bool ulp_sleep_ack_sent;
+	bool sleep_ind_gpio_sel;
+	u8 ulp_gpio_read;
+	u8 ulp_gpio_write;
 	u8 uapsd_bitmap;
 	u8 rf_power_val;
 	u8 device_gpio_type;
@@ -433,16 +466,21 @@ struct rsi_common {
 	int tx_power;
 	u8 ant_in_use;
 	bool suspend_in_prog;
+	bool rx_in_prog;
 	bool hibernate_resume;
 	bool reinit_hw;
 	struct completion wlan_init_completion;
 	bool debugfs_bgscan;
-	bool hwscan_en;
+	bool debugfs_bgscan_en;
+	bool bgscan_in_prog;
+	bool debugfs_stop_bgscan;
+	bool send_initial_bgscan_chan;
 #ifdef CONFIG_REDPINE_WOW
 	u8 wow_flags;
 #endif
 
-#if defined (CONFIG_REDPINE_BT_ALONE) || defined(CONFIG_REDPINE_COEX_MODE)
+#if defined(CONFIG_REDPINE_BT_ALONE) || defined(CONFIG_REDPINE_COEX_MODE) \
+	|| defined(CONFIG_REDPINE_BT_ANDROID)
 	void *hci_adapter;
 #endif
 
@@ -471,23 +509,36 @@ struct rsi_common {
 	u8 last_vap_addr[6];
 	u8 last_vap_id;
 
-        struct semaphore tx_bus_lock;
+	struct semaphore tx_bus_lock;
 
-#ifdef CONFIG_REDPINE_HW_SCAN_OFFLOAD
+	struct semaphore tx_access_lock;
+#define MAX_IDS  3
+#define WLAN_ID  0
+#define BT_ZB_ID    1
+#define COMMON_ID    2
+	struct wireless_techs {
+		bool tx_intention;
+		u8 wait_for_tx_access;
+		wait_queue_head_t tx_access_event;
+	} techs[MAX_IDS];
+	bool common_hal_tx_access;
+
 	struct cfg80211_scan_request *scan_request;
 	struct ieee80211_vif *scan_vif;
 	bool scan_in_prog;
 	struct workqueue_struct *scan_workqueue;
 	struct work_struct scan_work;
-	struct work_struct scan_complete_work;
 	struct rsi_event chan_set_event;
 	struct rsi_event probe_cfm_event;
 	struct rsi_event chan_change_event;
 	struct rsi_event cancel_hw_scan_event;
-	struct rsi_event mgmt_cfm_event;
+#ifdef CONFIG_REDPINE_BT_ANDROID
+	struct rsi_event rsi_btchr_read_wait;
+#endif
 	struct timer_list scan_timer;
 	bool hw_scan_cancel;
-#endif
+	struct timer_list suspend_timer;
+	struct rsi_event mgmt_cfm_event;
 	void *zb_adapter;
 
 	/* 11k related */
@@ -510,6 +561,15 @@ struct rsi_common {
 #else
 	u16 dev_oper_mode;
 #endif
+#ifdef CONFIG_REDPINE_BT_ANDROID
+	int rsi_skb_queue_front;
+	int rsi_skb_queue_rear;
+#define QUEUE_SIZE 500
+	struct sk_buff *rsi_skb_queue[QUEUE_SIZE];
+	dev_t bt_devid;			/* bt char device number */
+	struct cdev bt_char_dev;	/* bt character device structure */
+	struct class *bt_char_class;	/* device class for usb char driver */
+#endif
 	/* 9116 related */
 	u16 peer_dist;
 	u16 bt_feature_bitmap;
@@ -527,8 +587,24 @@ struct rsi_common {
 	u8 ble_pwr_save_options;
 	u8 bt_rf_tx_power_mode;
 	u8 bt_rf_rx_power_mode;
-	u8 load_image_no;
 	u8 rsi_scan_count;
+	bool hwscan_en;
+	u32 wlan_pwrsave_options;
+	bool enable_40mhz_in_2g;
+	bool enabled_uapsd;
+	u8 max_sp_len;
+	u8 bgscan_ssid[32];
+	u8 bgscan_ssid_len;
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(4, 2, 0))
+	u8 hw_scan_count;
+	u8 user_channels_count;
+	u16 user_channels_list[MAX_BGSCAN_CHANNELS];
+#endif
+	u8 use_protection;
+	bool peer_notify_state;
+	u8 sta_bssid[ETH_ALEN];
+	u8 fixed_rate_en;
+	u16 fixed_rate;
 };
 
 enum host_intf {
@@ -571,12 +647,15 @@ struct rsi_hw {
 	int sc_nvifs;
 	enum host_intf rsi_host_intf;
 	enum ps_state ps_state;
+	bool usb_in_deep_ps;
+	bool usb_intf_in_suspend;
+	struct usb_interface *usb_iface;
 	struct rsi_ps_info ps_info;
 	spinlock_t ps_lock;
 	u32 isr_pending;
 	u32 usb_buffer_status_reg;
 #ifdef CONFIG_REDPINE_DEBUGFS
-	struct rsi_debugfs *dfsentry;
+	struct redpine_debugfs *dfsentry;
 	u8 num_debugfs_entries;
 #endif
 
@@ -585,6 +664,7 @@ struct rsi_hw {
 	u8 blcmd_timer_expired;
 	u32 flash_capacity;
 	u32 tx_blk_size;
+	atomic_t tx_pending_urbs;
 	u32 common_hal_fsm;
 	u8 eeprom_init;
 	struct eepromrw_info eeprom;
@@ -609,6 +689,7 @@ struct rsi_hw {
 	u8 auto_chan_sel;
 	u8 idx;
 	struct survey_info rsi_survey[MAX_NUM_CHANS];
+	u8 n_channels;
 };
 
 struct acs_stats_s {
@@ -657,6 +738,7 @@ struct rsi_mod_ops {
 	int (*recv_pkt)(void *priv, u8 *msg);
 };
 
+void redpine_gpio_deinit(struct rsi_common *common);
 #if defined(CONFIG_REDPINE_COEX_MODE) && defined(CONFIG_REDPINE_ZIGB)
 struct rsi_mod_ops *rsi_get_zb_ops(void);
 #endif

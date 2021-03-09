@@ -40,10 +40,19 @@
 #include <linux/mmc/sdio_ids.h>
 #include "rsi_main.h"
 
+/* SDIO VENDOR ID for RSI*/
+#ifndef SDIO_VENDOR_ID_RSI
+#define SDIO_VENDOR_ID_RSI              0x041B
+#endif
+
 /* Device ID for RS9113 */
+#ifndef SDIO_DEVICE_ID_RSI_9113
 #define SDIO_DEVICE_ID_RSI_9113         0x9330
+#endif
 /* Device ID for RS9116 */
+#ifndef SDIO_DEVICE_ID_RSI_9116
 #define SDIO_DEVICE_ID_RSI_9116         0x9116
+#endif
 
 /* Interrupt Bit Related Macros */
 #define PKT_BUFF_AVAILABLE		1
@@ -137,10 +146,11 @@ struct rsi_91x_sdiodev {
 	u8 write_fail;
 	u8 buff_status_updated;
 	struct rsi_thread rx_thread;
+	u8 *temp_rcv_buf;
 	u8 pktbuffer[8192] __aligned(4);
 };
 
-void rsi_rx_handler(struct rsi_hw *adapter);
+void redpine_gpio_init(struct rsi_common *common);
 int rsi_init_sdio_slave_regs(struct rsi_hw *adapter);
 int rsi_sdio_device_init(struct rsi_common *common);
 int rsi_sdio_read_register(struct rsi_hw *adapter, u32 addr, u8 *data);

@@ -35,8 +35,6 @@
 #include "rsi_rrm.h"
 #endif
 
-extern int g_bgscan_enable;
-
 /**
  * rsi_sdio_stats_read() - This function returns the sdio status of the driver.
  * @seq: Pointer to the sequence file structure.
@@ -102,13 +100,21 @@ static int rsi_sdio_stats_open(struct inode *inode,
 static int rsi_version_read(struct seq_file *seq, void *data)
 {
 	struct rsi_common *common = seq->private;
+	struct rsi_hw *adapter = common->priv;
 
-	seq_printf(seq, "Driver : %s\nLMAC   : %d.%d.%d.%d\n",
-		   common->driver_ver,
-		   common->lmac_ver.major,
-		   common->lmac_ver.minor,
-		   common->lmac_ver.release_num,
-		   common->lmac_ver.patch_num);
+	if (adapter->device_model == RSI_DEV_9116) {
+		seq_printf(seq, "Driver : %s\nLMAC   : %04x.%x.%x.%x.%04x\n",
+			common->driver_ver,
+			common->lmac_ver.chip_id, common->lmac_ver.major,
+			common->lmac_ver.minor, common->lmac_ver.customer_id,
+			common->lmac_ver.build_id);
+	} else {
+		seq_printf(seq, "Driver : %s\nLMAC   : %x.%x.%x\n",
+			common->driver_ver,
+			common->lmac_ver.major,
+			common->lmac_ver.minor,
+			common->lmac_ver.release_num);
+	}
 	return 0;
 }
 
@@ -290,22 +296,33 @@ static int rsi_bgscan_int_read(struct seq_file *file, void *data)
 	}
 	params = &common->bgscan_info;
 
-	seq_printf(file, "%d %d %d %d %d %d %d %d\n",
+	seq_printf(file, "%d %d %d %d %d %d %d ",
 		   common->bgscan_en,
 		   params->bgscan_threshold,
 		   params->roam_threshold,
 		   params->bgscan_periodicity,
 		   params->active_scan_duration,
 		   params->passive_scan_duration,
-		   params->two_probe,
-		   params->num_bg_channels);
+		   params->two_probe);
 
-	for (cnt = 0; cnt < params->num_bg_channels; cnt++) {
-		if (params->channels2scan[cnt] & (BIT(15)))
-			seq_printf(file, "%d[DFS] ",
-				   (params->channels2scan[cnt] & 0x7FFF));
-		else
-			seq_printf(file, "%d ", params->channels2scan[cnt]);
+	if (common->debugfs_bgscan) {
+		seq_printf(file, "%d\n", params->debugfs_bg_channels);
+		for (cnt = 0; cnt < params->debugfs_bg_channels; cnt++) {
+			if (params->debugfs_channels[cnt] & (DFS_CHANNEL))
+				seq_printf(file, "%d[DFS] ",
+						(params->debugfs_channels[cnt] & 0x7FFF));
+			else
+				seq_printf(file, "%d ", params->debugfs_channels[cnt]);
+		}
+	} else {
+		seq_printf(file, "%d\n", params->num_bg_channels);
+		for (cnt = 0; cnt < params->num_bg_channels; cnt++) {
+			if (params->channels2scan[cnt] & (DFS_CHANNEL))
+				seq_printf(file, "%d[DFS] ",
+						(params->channels2scan[cnt] & 0x7FFF));
+			else
+				seq_printf(file, "%d ", params->channels2scan[cnt]);
+		}
 	}
 	seq_printf(file, "\n");
 
@@ -315,6 +332,117 @@ static int rsi_bgscan_int_read(struct seq_file *file, void *data)
 static int rsi_bgscan_read(struct inode *inode, struct file *file)
 {
 	return single_open(file, rsi_bgscan_int_read, inode->i_private);
+}
+
+/**
+ * rsi_validate_debugfs_bgscan_channels() - This function is used to validate
+ *				bgscan channels provided through debugfs.
+ * @common : Pointer to the rsi_common structure.
+ * Return : O on success and -1 on Failure.
+ */
+int rsi_validate_debugfs_bgscan_channels(struct rsi_common *common)
+{
+	struct bgscan_config_params *bgscan_info = &common->bgscan_info;
+	u16 ii, jj, ch_num, num_valid_channels = 0;
+	u16 valid_debugfs_channels[MAX_BG_CHAN_FROM_USER];
+
+	for (ii = 0 ; ii < bgscan_info->debugfs_bg_channels ; ii++) {
+		ch_num = bgscan_info->debugfs_channels[ii];
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(4, 2, 0))
+		for (jj = 0 ; jj < common->user_channels_count; jj++) {
+			if (ch_num == common->user_channels_list[jj]) {
+#else
+		for (jj = 0 ; jj < bgscan_info->num_user_channels; jj++) {
+			if (ch_num == bgscan_info->user_channels[jj]) {
+#endif
+				valid_debugfs_channels[num_valid_channels] = ch_num;
+				num_valid_channels++;
+				break;
+			}
+		}
+	}
+	if (num_valid_channels > 0) {
+		for (ii = 0 ; ii < num_valid_channels ; ii++) {
+			bgscan_info->debugfs_channels[ii] = valid_debugfs_channels[ii];
+			if ((common->bgscan_info.debugfs_channels[ii] >= 52) &&
+					(common->bgscan_info.debugfs_channels[ii] <= 140))
+				common->bgscan_info.debugfs_channels[ii] |= DFS_CHANNEL;
+		}
+		bgscan_info->debugfs_bg_channels = num_valid_channels;
+		return 0;
+	 } else
+		return -1;
+}
+
+/**
+ * rsi_validate_bgscan_params() - This function is used to validate bgscan
+ *				  params provided by user.
+ * @common : Pointer to the rsi_common structure.
+ * @bgscan_vals : Pointer to user buffer.
+ * @user_params_cnt : user_params_cnt
+ * Return : O on success and -1 on Failure.
+ */
+static int rsi_validate_bgscan_params(struct rsi_common *common,
+					 int *bgscan_vals,
+					 int user_params_cnt)
+{
+	struct bgscan_config_params *bgscan_info = &common->bgscan_info;
+	int cnt = 0;
+
+	bgscan_info->bgscan_threshold = bgscan_vals[0];
+	bgscan_info->roam_threshold = bgscan_vals[1];
+	bgscan_info->bgscan_periodicity = bgscan_vals[2];
+	if ((bgscan_info->bgscan_threshold < 0) ||
+			(bgscan_info->roam_threshold < 0) ||
+			(bgscan_info->bgscan_periodicity < 0)) {
+		redpine_dbg(ERR_ZONE, "Bg scan arguments can't be negative vals\n");
+		return -EINVAL;
+	}
+	bgscan_info->active_scan_duration = bgscan_vals[3];
+	if (!bgscan_info->active_scan_duration ||
+			(bgscan_info->active_scan_duration > 255) ||
+			(bgscan_info->active_scan_duration < 0)) {
+		redpine_dbg(ERR_ZONE, "Active scan duration should be greater"
+				" than 0 and less than 256\n");
+		return -EINVAL;
+	}
+
+	bgscan_info->passive_scan_duration = bgscan_vals[4];
+	if (!bgscan_info->passive_scan_duration ||
+			(bgscan_info->passive_scan_duration > 255) ||
+			(bgscan_info->passive_scan_duration < 0)) {
+		redpine_dbg(ERR_ZONE, "Passive scan duration should be greater"
+				" than 0 and less than 256\n");
+		return -EINVAL;
+	}
+	bgscan_info->two_probe = bgscan_vals[5];
+	if (!((bgscan_info->two_probe &&
+		(bgscan_info->two_probe == 1)) ||
+			(bgscan_info->two_probe == 0))) {
+		redpine_dbg(ERR_ZONE, "value for two_probe is either 0 or 1\n");
+		return -EINVAL;
+	}
+
+	if ((user_params_cnt - 7) != bgscan_vals[6]) {
+		redpine_dbg(ERR_ZONE, "channels count is more than"
+				  " Provided Channels\n");
+		return -EINVAL;
+	}
+	bgscan_info->debugfs_bg_channels = bgscan_vals[6];
+	if (bgscan_info->debugfs_bg_channels > MAX_BG_CHAN_FROM_USER) {
+		redpine_dbg(ERR_ZONE, "User provided channels  are more"
+				  " than MAX_BG_CHAN_FROM_USER\n");
+		return -EINVAL;
+	}
+	memset(bgscan_info->debugfs_channels, 0,
+	       (MAX_BG_CHAN_FROM_USER * 2));
+	for (cnt = 0; cnt < bgscan_info->debugfs_bg_channels; cnt++)
+		bgscan_info->debugfs_channels[cnt] = bgscan_vals[7 + cnt];
+	if (rsi_validate_debugfs_bgscan_channels(common)) {
+		redpine_dbg(ERR_ZONE, "User provided invalid channels\n");
+		return -EINVAL;
+	}
+	return 0;
 }
 
 /**
@@ -336,62 +464,64 @@ static ssize_t rsi_bgscan_write(struct file *file,
 	struct rsi_common *common = file->f_inode->i_private;
 	struct rsi_hw *adapter = NULL;
 	struct ieee80211_bss_conf *bss = NULL;
-	char bgscan_buf[200];
 	int bgscan_vals[64] = { 0 };
-	int total_bytes, cnt = 0;
 	int bytes_read = 0, t_bytes;
-	int ret;
+	int ret, bgscan_enable = 0;
+	int total_bytes, cnt = 0, user_params_cnt = 0;
+	char *bgscan_buf = kmalloc(count + 1, GFP_KERNEL);
 
 	if (!common) {
 		redpine_dbg(ERR_ZONE, "No Interface\n");
 		return -ENODEV;
 	}
 	if (common->iface_down) {
-		redpine_dbg(ERR_ZONE, "Interface Down\n");
+		redpine_dbg(ERR_ZONE, "Interface is Down: Must be Up\n");
 		return -ENODEV;
 	}
 	adapter = common->priv;
 	bss = &adapter->vifs[adapter->sc_nvifs - 1]->bss_conf;
+	if (bss && !bss->assoc) {
+		redpine_dbg(ERR_ZONE, "Send Bgscan params after connection\n");
+		return -ENODEV;
+	}
 
 	total_bytes = simple_write_to_buffer(bgscan_buf,
-					     sizeof(bgscan_buf) - 1,
+					     count,
 					     ppos, user_buff, count);
 	if (total_bytes < 1)
 		return -EINVAL;
 
 	/* make sure that buf is null terminated */
-	bgscan_buf[sizeof(bgscan_buf) - 1] = '\0';
+	bgscan_buf[count] = '\0';
 
 	ret = sscanf(bgscan_buf, "%d%n",
-		     (int *)&g_bgscan_enable, &t_bytes);
+		     (int *)&bgscan_enable, &t_bytes);
 	if (ret <= 0)
 		return -EINVAL;
 
-	if (!g_bgscan_enable) {
+	if (!bgscan_enable) {
 		/* return here if bgscan is already disabled */
 		if (!common->bgscan_en) {
-#ifdef PLATFORM_X86
 			redpine_dbg(ERR_ZONE, "bgscan already disabled\n");
-#endif
 			return total_bytes;
 		}
-
-		mutex_lock(&common->mutex);
-		if (bss->assoc && !rsi_send_bgscan_params(common, 0)) {
-#ifdef PLATFORM_X86
-			redpine_dbg(ERR_ZONE, "*** bgscan disabled ***\n");
-#endif
-			common->bgscan_en = 0;
-		}
-		mutex_unlock(&common->mutex);
-
-		return total_bytes;
-	} else
 		common->debugfs_bgscan = true;
-
-	/* Return if bgscan is already in progress */
-	if (common->bgscan_en && bss->assoc)
-		common->bgscan_en = 0;
+		mutex_lock(&common->bgscan_lock);
+		if (common->bgscan_in_prog) {
+			common->debugfs_bgscan_en = true;
+			common->debugfs_stop_bgscan = true;
+			mutex_unlock(&common->bgscan_lock);
+			return total_bytes;
+		} else {
+			rsi_send_bgscan_params(common, 0);
+			common->debugfs_bgscan_en = false;
+			common->debugfs_bgscan = false;
+			common->bgscan_en = false;
+			init_bgscan_params(common);
+		}
+		mutex_unlock(&common->bgscan_lock);
+		return total_bytes;
+	}
 
 	bytes_read += t_bytes;
 	while (1) {
@@ -401,27 +531,18 @@ static ssize_t rsi_bgscan_write(struct file *file,
 		if (ret <= 0)
 			break;
 		bytes_read += t_bytes;
+		user_params_cnt++;
+
 		
 		if ((bgscan_vals[6] > 0) && (cnt > (6 + bgscan_vals[6])))
 			break;
 	}
-	common->bgscan_info.bgscan_threshold = bgscan_vals[0];
-	common->bgscan_info.roam_threshold = bgscan_vals[1];
-	common->bgscan_info.bgscan_periodicity = bgscan_vals[2];
-	common->bgscan_info.active_scan_duration = bgscan_vals[3];
-	common->bgscan_info.passive_scan_duration = bgscan_vals[4];
-	common->bgscan_info.two_probe = bgscan_vals[5];
-	common->bgscan_info.num_user_channels = bgscan_vals[6];
-	memset(&common->bgscan_info.user_channels, 0,
-	       (MAX_BGSCAN_CHANNELS * 2));
-	common->bgscan_info.num_user_channels = 
-		((bgscan_vals[6] > MAX_BGSCAN_CHANNELS) ?
-		 MAX_BGSCAN_CHANNELS : bgscan_vals[6]); 
-	
-	for (cnt = 0; cnt < common->bgscan_info.num_user_channels; cnt++)
-		common->bgscan_info.user_channels[cnt] = bgscan_vals[7 + cnt];
-
-#ifdef PLATFORM_X86
+	kfree(bgscan_buf);
+	if (rsi_validate_bgscan_params(common, bgscan_vals,
+							user_params_cnt)) {
+		redpine_dbg(ERR_ZONE, "User provided invalid bgscan parameters\n");
+		return -1;
+	}
 	redpine_dbg(INFO_ZONE,
 		"bgscan_count = %d, roam_count = %d, periodicity = %d\n",
 		common->bgscan_info.bgscan_threshold,
@@ -433,19 +554,22 @@ static ssize_t rsi_bgscan_write(struct file *file,
 		common->bgscan_info.passive_scan_duration,
 		common->bgscan_info.two_probe);
 	redpine_dbg(INFO_ZONE, "Number of scan channels = %d\n",
-		common->bgscan_info.num_user_channels);
+		common->bgscan_info.debugfs_bg_channels);
 	rsi_hex_dump(INFO_ZONE, "bgscan channels",
-		     (u8 *)common->bgscan_info.user_channels,
-		     common->bgscan_info.num_user_channels * 2);
-#endif
+		     (u8 *)common->bgscan_info.debugfs_channels,
+		     common->bgscan_info.debugfs_bg_channels * 2);
 
-	/* If connection is not done don't send bgscan params */
-	if (!bss->assoc) {
-#ifdef PLATFORM_X86
-		redpine_dbg(INFO_ZONE, "Station not connected; skip now\n");
-#endif
+	common->debugfs_bgscan = true;
+	mutex_lock(&common->bgscan_lock);
+	if (common->bgscan_in_prog) {
+		common->debugfs_bgscan_en = true;
+		mutex_unlock(&common->bgscan_lock);
 		return total_bytes;
-	}
+	} else
+		rsi_send_bgscan_params(common, 1);
+	mutex_unlock(&common->bgscan_lock);
+
+	redpine_dbg(INFO_ZONE, "bgscan params update complete\n");
 
 	return total_bytes;
 }
@@ -518,7 +642,7 @@ static ssize_t rsi_write_chload_meas_req(struct file *file,
 	return total_bytes;
 }
 
-static ssize_t rsi_int_read_chload_params(struct seq_file *file, void *data)
+static int rsi_int_read_chload_params(struct seq_file *file, void *data)
 {
 	struct rsi_common *common = file->private;
 	struct rsi_chload_meas_req_params *params = &common->rrm_chload_params;
@@ -597,7 +721,7 @@ static ssize_t rsi_write_frame_meas_req(struct file *file,
 	return total_bytes;
 }
 
-static ssize_t rsi_int_read_frame_params(struct seq_file *file, void *data)
+static int rsi_int_read_frame_params(struct seq_file *file, void *data)
 {
 	struct rsi_common *common = file->private;
 	struct rsi_frame_meas_req_params *params = &common->rrm_frame_params;
@@ -709,7 +833,7 @@ static ssize_t rsi_write_beacon_meas_req(struct file *file,
 	return total_bytes;
 }
 
-static ssize_t rsi_int_read_beacon_params(struct seq_file *file, void *data)
+static int rsi_int_read_beacon_params(struct seq_file *file, void *data)
 {
 	struct rsi_common *common = file->private;
 	struct rsi_beacon_meas_req_params *params = &common->rrm_beacon_params;
@@ -736,11 +860,258 @@ static int rsi_read_beacon_meas_req(struct inode *inode, struct file *file)
 }
 #endif
 
+/**
+ * rsi_read_ps_params_from_buf() - This function display the power save param
+ *                         values.
+ * @seq: Pointer to the sequence file structure.
+ * @data: Pointer to the data.
+ *
+ * Return: 0 on success, -1 on failure.
+ */
+
+static int rsi_read_ps_params_from_buf(struct seq_file *file, void *data)
+{
+	struct rsi_common *common = file->private;
+	struct rsi_hw *adapter = common->priv;
+	struct rsi_ps_info *ps_info = &adapter->ps_info;
+
+	if (!common) {
+		redpine_dbg(ERR_ZONE, "No Interface\n");
+		return -ENODEV;
+	}
+	seq_printf(file, "%d %d %d %d %d %d %d %d %d %d %d %d\n",
+			ps_info->sleep_type,
+			ps_info->tx_threshold,
+			ps_info->rx_threshold,
+			ps_info->tx_hysterisis,
+			ps_info->rx_hysterisis,
+			ps_info->monitor_interval,
+			ps_info->listen_interval_duration,
+			ps_info->num_bcns_per_lis_int,
+			ps_info->dtim_interval_duration,
+			ps_info->num_dtims_per_sleep,
+			ps_info->deep_sleep_wakeup_period,
+			ps_info->uapsd_wakeup_period);
+	seq_printf(file, "\n");
+
+	return 0;
+}
+
+static int rsi_read_ps_params(struct inode *inode, struct file *file)
+{
+	return single_open(file, rsi_read_ps_params_from_buf, inode->i_private);
+}
+/**
+ * rsi_validate_ps_params() - This function is used to validate ps params
+ *				provided by user.
+ * @common : Pointer to the rsi_common structure.
+ * @ps_params_vals : Pointer to user buffer.
+ * Retunr : O on success and -1 on Failure.
+ */
+int rsi_validate_ps_params(struct rsi_common *common, int *ps_params_vals)
+{
+
+	struct rsi_hw *adapter = common->priv;
+	struct rsi_ps_info *ps_info = &adapter->ps_info;
+
+	ps_info->sleep_type = ps_params_vals[0];
+	if ((ps_info->sleep_type != 1) && (ps_info->sleep_type != 2)) {
+		redpine_dbg(ERR_ZONE, "Entered wrong value for sleep_type\n");
+		redpine_dbg(ERR_ZONE, "Please Enter 1- For LP mode\n 2-ULP Mode\n");
+		return -EINVAL;
+	}
+	ps_info->tx_threshold = ps_params_vals[1];
+	ps_info->rx_threshold = ps_params_vals[2];
+	if (ps_info->tx_threshold > 10) {
+		redpine_dbg(ERR_ZONE,
+			"Making tx threshold  to default value of 1Mbps\n");
+		redpine_dbg(ERR_ZONE, "Supported TX threshold is 0 to 10Mbps\n");
+		ps_info->tx_threshold = 1;
+	}
+	if (ps_info->rx_threshold > 10) {
+		redpine_dbg(ERR_ZONE,
+			"Making rx threshold  to default value of 1Mbps\n");
+		redpine_dbg(ERR_ZONE, "Supported RX threshold is 0 to 10Mbps\n");
+		ps_info->rx_threshold = 1;
+	}
+	ps_info->tx_hysterisis =  ps_params_vals[3];
+	ps_info->rx_hysterisis =  ps_params_vals[4];
+	if (ps_info->rx_threshold &&
+		(ps_info->rx_hysterisis > ps_info->rx_threshold)) {
+		redpine_dbg(ERR_ZONE, "Making RX Hysterisis value to RX threshold "
+			"as hysterisis value should not be greater than "
+			"rx threshold\n");
+		ps_info->rx_hysterisis = ps_info->rx_threshold;
+	}
+	if (ps_info->tx_threshold &&
+		(ps_info->tx_hysterisis > ps_info->tx_threshold)) {
+		redpine_dbg(ERR_ZONE, "Making TX Hysterisis value to TX threshold "
+			"as hysterisis value should not be greater than "
+			"tx threshold\n");
+		ps_info->tx_hysterisis = ps_info->tx_threshold;
+	}
+	ps_info->monitor_interval =  ps_params_vals[5];
+	if ((ps_info->monitor_interval &&
+		!((ps_info->monitor_interval >= 10) &&
+			(ps_info->monitor_interval <= 29999)))) {
+		redpine_dbg(ERR_ZONE, "Supported Monitor Interval Range"
+			"is 10 to 30000ms\n");
+		redpine_dbg(ERR_ZONE, "Making monitor interval to default value"
+			"of 50 milliseconds Which is recommended ***\n");
+		ps_info->monitor_interval = 50;
+	}
+	ps_info->listen_interval_duration =  ps_params_vals[6];
+	if (ps_info->listen_interval_duration > 65535) {
+		redpine_dbg(ERR_ZONE,
+			"Please enter a valid value for listen_interval\n");
+		redpine_dbg(ERR_ZONE, "Supported Range is 0 to 65535\n");
+		return -EINVAL;
+	}
+	ps_info->num_bcns_per_lis_int =  ps_params_vals[7];
+	if ((ps_info->num_bcns_per_lis_int > 4095) ||
+			(ps_info->num_bcns_per_lis_int < 0)) {
+		redpine_dbg(ERR_ZONE,
+			"Please enter valid value for num_bcns_per_lis_int\n");
+		redpine_dbg(ERR_ZONE, "Supported Range is 0 to 4095 beacons\n");
+		return -EINVAL;
+	}
+	ps_info->dtim_interval_duration =  ps_params_vals[8];
+	if ((ps_info->dtim_interval_duration > 10000) ||
+		(ps_info->dtim_interval_duration < 0)) {
+		redpine_dbg(ERR_ZONE, "Please enter a valid value for"
+				"dtim_interval_duration\n");
+		redpine_dbg(ERR_ZONE, "Supported Range is 0 to 10000ms\n");
+		return -EINVAL;
+	}
+	ps_info->num_dtims_per_sleep =  ps_params_vals[9];
+	if ((ps_info->num_dtims_per_sleep > 10) ||
+			(ps_info->num_dtims_per_sleep < 0)) {
+		redpine_dbg(ERR_ZONE,
+			"Please enter valid value for num_dtims_per_sleep\n");
+		redpine_dbg(ERR_ZONE, "Supported Range is 0 to 10 dtim intervals\n");
+		return -EINVAL;
+	}
+	ps_info->deep_sleep_wakeup_period =  ps_params_vals[10];
+	if (ps_info->deep_sleep_wakeup_period > 65535)  {
+		redpine_dbg(ERR_ZONE, "Please enter a valid value for"
+			"sleep_duration\n");
+		redpine_dbg(ERR_ZONE, "Supported Range is 0 to 65535\n");
+		return -EINVAL;
+	}
+	if ((ps_info->sleep_type == 2) &&
+		!ps_info->deep_sleep_wakeup_period) {
+			ps_info->deep_sleep_wakeup_period = 10;
+	}
+	if ((!ps_info->listen_interval_duration) && (!ps_info->num_bcns_per_lis_int)
+		&& (!ps_info->dtim_interval_duration) && (!ps_info->num_dtims_per_sleep)) {
+		redpine_dbg(ERR_ZONE, "Listen_interval and num_bcns_per_lis_int"
+			"and dtim_interval_duration and num_dtims_per_sleep for"
+			" are not provided!!\n");
+		redpine_dbg(ERR_ZONE, "Wakeup period is set as one dtim!!\n");
+		ps_info->num_dtims_per_sleep = 1;
+	}
+	ps_info->uapsd_wakeup_period = ps_params_vals[11];
+	if ((ps_info->uapsd_wakeup_period) &&
+		((ps_info->uapsd_wakeup_period < 10)
+		 || (ps_info->uapsd_wakeup_period > 100))) {
+		redpine_dbg(ERR_ZONE, "UAPSD wakeup period value should be in"
+			"between (10 to 100), So defaulting the value to 10\n");
+		ps_info->uapsd_wakeup_period = 10;
+	}
+	return 0;
+}
+
+
+/**
+ * rsi_write_ps_params() - This function gets the ps params from user
+ *                          and configures to device.
+ * @file: Pointer to the file structure.
+ * @user_buff: user buffer.
+ * @count: Length of the data written in buffer.
+ >* @ppos: offset.
+ *
+ * Return: Number of bytes read.
+ */
+
+static ssize_t rsi_write_ps_params(struct file *file,
+				const char __user *user_buff,
+				size_t count,
+				loff_t *ppos)
+{
+	struct rsi_common *common = file->f_inode->i_private;
+	struct rsi_hw *adapter = common->priv;
+	int ps_params_vals[64];
+	int total_bytes, cnt = 0;
+	int bytes_read = 0, t_bytes, ret = 0;
+	char *ps_param_buf = kmalloc(count + 1, GFP_KERNEL);
+
+	if (!ps_param_buf)
+		return -ENOMEM;
+	total_bytes = simple_write_to_buffer(ps_param_buf,
+					     count, ppos, user_buff, count);
+	if (total_bytes != count) {
+		redpine_dbg(ERR_ZONE, "Invalid Power Save Parameter passed\n");
+		kfree(ps_param_buf);
+		return -EINVAL;
+	}
+	/* make sure that buf is null terminated */
+	ps_param_buf[count] = '\0';
+	while (1) {
+		ret = sscanf(ps_param_buf + bytes_read, "%d%n",
+			     &ps_params_vals[cnt++],
+			     &t_bytes);
+		if (ret <= 0)
+			break;
+		bytes_read += t_bytes;
+	}
+	kfree(ps_param_buf);
+	if (rsi_validate_ps_params(common, ps_params_vals))
+		return -EINVAL;
+	if (adapter->ps_state == PS_ENABLED)
+		rsi_enable_ps(adapter);
+	return total_bytes;
+}
+
+static ssize_t rsi_set_bgscan_ssid(struct file *file,
+				const char __user *user_buff,
+				size_t count,
+				loff_t *ppos)
+{
+	struct rsi_common *common = file->f_inode->i_private;
+
+	common->bgscan_ssid_len = count - 1;
+	if (common->bgscan_ssid_len > 32) {
+		redpine_dbg(ERR_ZONE,
+			"The ssid should be <= to 32 characters\n");
+		return -EINVAL;
+	}
+	memcpy(common->bgscan_ssid, user_buff, common->bgscan_ssid_len);
+	return count;
+}
+
+static int rsi_read_bgscan_ssid(struct seq_file *file, void *data)
+{
+	struct rsi_common *common = file->private;
+
+	if (!common) {
+		redpine_dbg(ERR_ZONE, "No Interface\n");
+		return -ENODEV;
+	}
+	seq_printf(file, "%s\n", common->bgscan_ssid);
+	return 0;
+}
+static int rsi_get_bgscan_ssid(struct inode *inode, struct file *file)
+{
+	return single_open(file, rsi_read_bgscan_ssid, inode->i_private);
+}
 static const struct redpine_dbg_files dev_debugfs_files[] = {
 	{"version", 0644, FOPS(rsi_version_open),},
 	{"stats", 0644, FOPS(rsi_stats_open),},
 	{"debug_zone", 0666, FOPS_RW(rsi_debug_read, rsi_debug_zone_write),},
 	{"bgscan", 0666, FOPS_RW(rsi_bgscan_read, rsi_bgscan_write),},
+	{"ps_params", 0666, FOPS_RW(rsi_read_ps_params, rsi_write_ps_params),},
+	{"bgscan_ssid", 0666, FOPS_RW(rsi_get_bgscan_ssid,
+				      rsi_set_bgscan_ssid),},
 #if defined(CONFIG_REDPINE_11K) && defined(RSI_DEBUG_RRM)
 	{"rrm_chan_load_req", 0666, FOPS_RW(rsi_read_chload_meas_req,
 					    rsi_write_chload_meas_req),},
@@ -761,7 +1132,7 @@ static const struct redpine_dbg_files dev_debugfs_files[] = {
 int redpine_init_dbgfs(struct rsi_hw *adapter)
 {
 	struct rsi_common *common = adapter->priv;
-	struct rsi_debugfs *dev_dbgfs;
+	struct redpine_debugfs *dev_dbgfs;
 	char devdir[6];
 	int ii;
 	const struct redpine_dbg_files *files;
@@ -804,7 +1175,7 @@ EXPORT_SYMBOL_GPL(redpine_init_dbgfs);
  */
 void redpine_remove_dbgfs(struct rsi_hw *adapter)
 {
-	struct rsi_debugfs *dev_dbgfs = adapter->dfsentry;
+	struct redpine_debugfs *dev_dbgfs = adapter->dfsentry;
 
 	if (!dev_dbgfs)
 		return;

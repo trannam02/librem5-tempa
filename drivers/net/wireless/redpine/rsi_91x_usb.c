@@ -43,6 +43,99 @@ static struct rsi_host_intf_ops usb_host_intf_ops = {
 	.check_hw_queue_status	= rsi_usb_check_queue_status,
 };
 
+#ifdef CONFIG_PM
+#if KERNEL_VERSION(4, 15, 0) > LINUX_VERSION_CODE
+void rsi_usb_suspend_timeout(struct rsi_common *common)
+{
+#else
+static void rsi_usb_suspend_timeout(struct timer_list *timer)
+{
+	struct rsi_common *common = from_timer(common, timer, suspend_timer);
+#endif
+	struct rsi_hw *adapter = common->priv;
+
+	if (adapter->usb_intf_in_suspend) {
+		if (adapter->usb_in_deep_ps && !redpine_protocol_tx_access(common)) {
+			mod_timer(&common->suspend_timer,
+				  msecs_to_jiffies(1000) + jiffies);
+			return;
+		}
+		usb_autopm_get_interface_async(adapter->usb_iface);
+		if (atomic_read(&adapter->usb_iface->dev.power.usage_count) > 0)
+			usb_autopm_put_interface_async(adapter->usb_iface);
+	}
+}
+#endif
+
+static int usb_start_wait_urb(struct urb *urb, int timeout, int *actual_length)
+{
+	struct api_context ctx;
+	unsigned long expire;
+	int retval;
+
+	init_completion(&ctx.done);
+	urb->context = &ctx;
+	urb->actual_length = 0;
+	retval = usb_submit_urb(urb, GFP_NOIO);
+	if (unlikely(retval))
+		goto out;
+
+	expire = timeout ? msecs_to_jiffies(timeout) : MAX_SCHEDULE_TIMEOUT;
+	if (!wait_for_completion_timeout(&ctx.done, expire)) {
+		usb_kill_urb(urb);
+		retval = (ctx.status == -ENOENT ? -ETIMEDOUT : ctx.status);
+
+		dev_dbg(&urb->dev->dev,
+			"%s timed out on ep%d%s len=%u/%u\n",
+			current->comm,
+			usb_endpoint_num(&urb->ep->desc),
+			usb_urb_dir_in(urb) ? "in" : "out",
+			urb->actual_length,
+			urb->transfer_buffer_length);
+	} else
+		retval = ctx.status;
+out:
+	if (actual_length)
+		*actual_length = urb->actual_length;
+
+	usb_free_urb(urb);
+	return retval;
+}
+
+static void usb_api_blocking_completion(struct urb *urb)
+{
+	struct api_context *ctx = urb->context;
+
+	ctx->status = urb->status;
+	complete(&ctx->done);
+}
+
+int usb_bulk_msg_rsi(struct usb_device *usb_dev, unsigned int pipe,
+		 void *data, int len, int *actual_length, int timeout)
+{
+	struct urb *urb;
+	struct usb_host_endpoint *ep;
+
+	ep = usb_pipe_endpoint(usb_dev, pipe);
+	if (!ep || len < 0)
+		return -EINVAL;
+
+	urb = usb_alloc_urb(0, GFP_KERNEL);
+	if (!urb)
+		return -ENOMEM;
+
+	if ((ep->desc.bmAttributes & USB_ENDPOINT_XFERTYPE_MASK) ==
+			USB_ENDPOINT_XFER_INT) {
+		pipe = (pipe & ~(3 << 30)) | (PIPE_INTERRUPT << 30);
+		usb_fill_int_urb(urb, usb_dev, pipe, data, len,
+				usb_api_blocking_completion, NULL,
+				ep->desc.bInterval);
+	} else
+		usb_fill_bulk_urb(urb, usb_dev, pipe, data, len,
+				usb_api_blocking_completion, NULL);
+	urb->transfer_flags |= URB_ZERO_PACKET; //Added this to support USB v1.2
+	return usb_start_wait_urb(urb, timeout, actual_length);
+}
 /**
  * rsi_usb_card_write() - This function writes data to the USB Card.
  * @adapter: Pointer to the adapter structure.
@@ -73,8 +166,8 @@ static int rsi_usb_card_write(struct rsi_hw *adapter,
 		len += 128;
 	}
 	transfer = len;
-
-	status = usb_bulk_msg(dev->usbdev,
+	atomic_inc(&adapter->tx_pending_urbs);
+	status = usb_bulk_msg_rsi(dev->usbdev,
 			      usb_sndbulkpipe(dev->usbdev, ep),
 			      (void *)seg,
 			      (int)len,
@@ -87,6 +180,7 @@ static int rsi_usb_card_write(struct rsi_hw *adapter,
 		goto fail;
 	}
 	redpine_dbg(MGMT_TX_ZONE, "%s: Sent Message successfully\n", __func__);
+	atomic_dec(&adapter->tx_pending_urbs);
 
 fail:
 	return status;
@@ -379,12 +473,18 @@ int rsi_rx_urb_submit(struct rsi_hw *adapter, u8 ep_num)
 	int status;
 	struct sk_buff *skb;
 	u8 dword_align_bytes;
+	uint32_t total_len = 0;
 
-	skb = dev_alloc_skb(3000);
+	if (adapter->priv->driver_mode == SNIFFER_MODE)
+		total_len = RSI_RECV_BUFFER_LEN * 4;
+	else
+		total_len = RSI_RECV_BUFFER_LEN;
+
+	skb = dev_alloc_skb(total_len);
 	if (!skb)
 		return -ENOMEM;
 	skb_reserve(skb, 64); /* For dword alignment */
-	skb_put(skb, 3000 - 64);
+	skb_put(skb, total_len - 64);
 	dword_align_bytes = (unsigned long)skb->data & 0x3f;
 	if (dword_align_bytes)
 		skb_push(skb, dword_align_bytes);
@@ -612,7 +712,8 @@ static int rsi_find_bulk_in_and_out_endpoints(struct usb_interface *interface,
 			dev->bulkin_size[bin_found] = buffer_size;
 			dev->bulkin_endpoint_addr[bin_found] =
 					endpoint->bEndpointAddress;
-			printk("bulkin addr[%d] = %d\n", bin_found, dev->bulkin_endpoint_addr[bin_found]);
+			redpine_dbg(INIT_ZONE, "bulkin addr[%d] = %d\n", bin_found,
+				dev->bulkin_endpoint_addr[bin_found]);
 			bin_found++;
 		}
 
@@ -620,13 +721,15 @@ static int rsi_find_bulk_in_and_out_endpoints(struct usb_interface *interface,
 		    !(endpoint->bEndpointAddress & USB_DIR_IN) &&
 		    ((endpoint->bmAttributes & USB_ENDPOINT_XFERTYPE_MASK) ==
 		     USB_ENDPOINT_XFER_BULK)) {
-			printk("%s:%d\n", __func__, __LINE__);
+			redpine_dbg(INIT_ZONE, "%s:%d\n", __func__, __LINE__);
 			buffer_size = endpoint->wMaxPacketSize;
 			dev->bulkout_endpoint_addr[bout_found] =
 					endpoint->bEndpointAddress;
 			buffer_size = endpoint->wMaxPacketSize;
 			dev->bulkout_size[bout_found] = buffer_size;
-			printk("bulkout addr[%d] = %d\n", bout_found, dev->bulkout_endpoint_addr[bout_found]);
+			redpine_dbg(INIT_ZONE, "bulkout addr[%d] = %d\n",
+				bout_found,
+				dev->bulkout_endpoint_addr[bout_found]);
 			bout_found++;
 		}
 
@@ -689,6 +792,7 @@ static int rsi_init_usb_interface(struct rsi_hw *adapter,
 		return -ENOMEM;
 
 	adapter->rsi_dev = rsi_dev;
+	adapter->usb_iface = pfunction;
 	rsi_dev->usbdev = interface_to_usbdev(pfunction);
 	rsi_dev->priv = (void *)adapter;
 
@@ -931,7 +1035,7 @@ static int rsi_probe(struct usb_interface *pfunction,
 		goto err;
 	}
 
-	redpine_dbg(ERR_ZONE, "%s: Initialized os intf ops\n", __func__);
+	redpine_dbg(INIT_ZONE, "%s: Initialized os intf ops\n", __func__);
 
 	redpine_dbg(INIT_ZONE, "%s: product id = 0x%x vendor id = 0x%x\n",
 		__func__, id->idProduct, id->idVendor);
@@ -980,6 +1084,9 @@ static int rsi_probe(struct usb_interface *pfunction,
 		goto err1;
 #endif
 
+#ifdef CONFIG_PM
+	usb_enable_autosuspend(dev->usbdev);
+#endif
 	return 0;
 err1:
 	rsi_deinit_usb_interface(adapter);
@@ -999,10 +1106,20 @@ err:
 static void rsi_disconnect(struct usb_interface *pfunction)
 {
 	struct rsi_hw *adapter = usb_get_intfdata(pfunction);
+	struct usb_device *usbdev;
+	struct rsi_common *common;
 
 	if (!adapter)
 		return;
+	common = adapter->priv;
 
+  /* Making sure that all the frames triggered from
+   * upper layers or internally generated are not given to
+   * the usb layer As in the disconnect path, usb controller doesn't allow 
+   * urb submissions. Hence killing tx thread here to avoid queing frames
+   * to usb layer generated by redpine_mac80211_detach function.
+   */
+	rsi_kill_thread(&common->tx_thread);
 	redpine_mac80211_detach(adapter);
 	redpine_dbg(INFO_ZONE, "mac80211 detach done\n");
 
@@ -1020,20 +1137,181 @@ static void rsi_disconnect(struct usb_interface *pfunction)
 
 	redpine_91x_deinit(adapter);
 
+	usbdev = ((struct rsi_91x_usbdev *)adapter->rsi_dev)->usbdev;
+#ifdef CONFIG_PM
+	usb_disable_autosuspend(usbdev);
+#endif
 	redpine_dbg(INFO_ZONE, "%s: Deinitialization completed\n", __func__);
 }
 
 #ifdef CONFIG_PM
-static int rsi_suspend(struct usb_interface *intf, pm_message_t message)
+static int rsi_suspend(struct usb_interface *pfunction, pm_message_t message)
 {
-	/* Not yet implemented */
-	return -ENOSYS;
+	struct rsi_hw *adapter = usb_get_intfdata(pfunction);
+	struct rsi_common *common;
+	struct rsi_91x_usbdev *dev;
+	struct usb_device *usbdev;
+	struct timer_list *timer = NULL;
+	u8 *temp_buf;
+	int status = 0;
+	u32 suspend_duration;
+	u64 duration_j = 0;
+
+	if (!adapter)
+		return -ENODEV;
+	common = adapter->priv;
+	timer = &common->suspend_timer;
+	dev = (struct rsi_91x_usbdev *)adapter->rsi_dev;
+	usbdev = dev->usbdev;
+	temp_buf = kzalloc(6, GFP_KERNEL);
+	if (!temp_buf) {
+		redpine_dbg(ERR_ZONE, "Can't allocate memory\n");
+		return -ENOMEM;
+	}
+#define USB_VENDOR_PS_STATUS_READ 0x18
+	/* Read LMAC PS status and sleep duration */
+	down(&common->tx_access_lock);
+	if ((!redpine_protocol_tx_access(common)) &&
+	    (!atomic_read(&adapter->tx_pending_urbs))) {
+		status = usb_control_msg(usbdev, usb_rcvctrlpipe(usbdev, 0),
+					 USB_VENDOR_PS_STATUS_READ,
+					 USB_TYPE_VENDOR | USB_DIR_IN |
+					 USB_RECIP_DEVICE, 0, 0,
+					 (void *)temp_buf, 6/*len*/, 3000);
+		/* Reading takes some time use 1 ms delay */
+		usleep_range(1000, 2000);
+		if (status < 0) {
+			redpine_dbg(ERR_ZONE,
+				"%s: Reg read failed with error code :%d\n",
+				__func__, status);
+			up(&common->tx_access_lock);
+			goto err;
+		}
+		/* LMAC power save status */
+		if (!temp_buf[0]) {
+			/*
+			 * Don't process suspend
+			 */
+			redpine_dbg(INFO_ZONE, "Don't process suspend\n");
+			status = -EBUSY;
+			up(&common->tx_access_lock);
+			goto err;
+		}
+		/* Extract sleep duration, if zero then card is in deep sleep */
+		if ((*(u32 *)&temp_buf[2])) {
+			suspend_duration = ((*(u32 *)&temp_buf[2]) / 1000);
+			adapter->usb_in_deep_ps = 0;
+		} else {
+			suspend_duration = 1000;
+			adapter->usb_in_deep_ps = 1;
+		}
+		redpine_dbg(INFO_ZONE, "Suspend duration: %d\n", suspend_duration);
+		if (suspend_duration < 5) {
+			redpine_dbg(INFO_ZONE,
+				"Don't process suspend if duration < 5ms\n");
+			status = -EBUSY;
+			up(&common->tx_access_lock);
+			goto err;
+		}
+		redpine_dbg(ERR_ZONE, "Killing URB's\n");
+		if (&dev->rx_cb[0])/* Kill URB */
+			usb_kill_urb(dev->rx_cb[0].rx_urb);
+#if defined(CONFIG_REDPINE_BT_ALONE) || defined(CONFIG_REDPINE_COEX_MODE)
+		if (&dev->rx_cb[1])/* Kill URB */
+			usb_kill_urb(dev->rx_cb[1].rx_urb);
+#endif
+		common->common_hal_tx_access = false;
+		adapter->usb_intf_in_suspend = 1;
+		up(&common->tx_access_lock);
+		duration_j =  msecs_to_jiffies(suspend_duration) + jiffies;
+		if (!timer->function) {
+			redpine_dbg(INIT_ZONE, "Init USB suspend timer\n");
+			if(timer_pending(timer)) {
+				redpine_dbg(ERR_ZONE, "%s : Timer Pending. This Case Should not occur\n",__func__);
+				del_timer(timer);
+			}
+#if KERNEL_VERSION(4, 15, 0) > LINUX_VERSION_CODE
+			init_timer(timer);
+			timer->data = (unsigned long)common;
+			timer->function = (void *)rsi_usb_suspend_timeout;
+#else
+			timer_setup(timer, rsi_usb_suspend_timeout, 0);
+#endif
+			timer->expires = duration_j;
+			add_timer(timer);
+			status = 0;
+		} else {
+			mod_timer(timer, duration_j);
+			status = 0;
+		}
+	} else {
+		status = -EBUSY;
+		up(&common->tx_access_lock);
+		goto err;
+	}
+
+err:
+		kfree(temp_buf);
+		return status;
 }
 
-static int rsi_resume(struct usb_interface *intf)
+static int rsi_resume(struct usb_interface *pfunction)
 {
-	/* Not yet implemented */
-	return -ENOSYS;
+	struct rsi_hw *adapter = usb_get_intfdata(pfunction);
+	struct rsi_common *common;
+	struct rsi_91x_usbdev *dev;
+	struct usb_device *usbdev;
+	u8 *temp_buf;
+	int status = 0;
+
+	if (!adapter)
+		return -ENODEV;
+	if (!adapter->usb_intf_in_suspend) {
+		redpine_dbg(INFO_ZONE, "USB already in resume\n");
+		return 0;
+	}
+	common = adapter->priv;
+	dev = (struct rsi_91x_usbdev *)adapter->rsi_dev;
+	usbdev = dev->usbdev;
+	temp_buf = kzalloc(6, GFP_KERNEL);
+	if (!temp_buf) {
+		redpine_dbg(ERR_ZONE, "Can't allocate memory\n");
+		return -ENOMEM;
+	}
+	down(&common->tx_access_lock);
+	status = usb_control_msg(usbdev, usb_rcvctrlpipe(usbdev, 0),
+				 USB_VENDOR_PS_STATUS_READ,
+				 USB_TYPE_VENDOR | USB_DIR_IN |
+				 USB_RECIP_DEVICE,
+				 1, 0, (void *)temp_buf, 6/*len*/, 3000);
+	usleep_range(1000, 2000); /* Provide 1 ms delay */
+	if (status < 0) {
+		redpine_dbg(ERR_ZONE,
+			"%s: Reg read failed with error code :%d\n",
+			__func__, status);
+		up(&common->tx_access_lock);
+		kfree(temp_buf);
+		return status;
+	}
+	/* RX_WLAN_EP */
+	status = rsi_rx_urb_submit(adapter, 1);
+	if (status)
+		goto err1;
+
+#if defined(CONFIG_REDPINE_BT_ALONE) || defined(CONFIG_REDPINE_COEX_MODE)
+	/* RX_BT_EP */
+	status = rsi_rx_urb_submit(adapter, 2);
+	if (status)
+		goto err1;
+#endif
+
+	adapter->usb_intf_in_suspend = 0;
+	up(&common->tx_access_lock);
+	redpine_sleep_exit_recvd(common);
+	kfree(temp_buf);
+	return 0;
+err1:
+	return status;
 }
 #endif
 
@@ -1051,6 +1329,7 @@ static struct usb_driver rsi_driver = {
 #ifdef CONFIG_PM
 	.suspend    = rsi_suspend,
 	.resume     = rsi_resume,
+	.supports_autosuspend = 1,
 #endif
 };
 

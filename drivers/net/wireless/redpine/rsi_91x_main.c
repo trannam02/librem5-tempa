@@ -42,6 +42,46 @@
 #include "rsi_coex.h"
 #endif
 
+/*
+ * 0 - UULP_GPIO_3
+ * 1 - UULP_GPIO_0
+*/
+bool sleep_ind_gpio_sel = 1;
+module_param(sleep_ind_gpio_sel, bool, 0);
+MODULE_PARM_DESC(sleep_ind_gpio_sel, "\nSleep indication from device\n\
+0 - UULP_GPIO_3\n\
+1 - UULP_GPIO_0\n");
+
+/*
+ * To perform GPIO handshake we need read and write gpio pins
+ * these are platform independent, need to configure by user.
+ * default value is 0xff.
+ */
+u8 ulp_gpio_read = 0xff;
+u8 ulp_gpio_write = 0xff;
+module_param(ulp_gpio_read, byte, 0);
+module_param(ulp_gpio_write, byte, 0);
+MODULE_PARM_DESC(ulp_gpio_read, "\nProvide input gpio\n");
+MODULE_PARM_DESC(ulp_gpio_write, "\nProvide output gpio\n");
+
+/*
+ * 0 - No handshake
+ * 1 - GPIO handshake
+ */
+u8 lp_handshake_mode = NO_HAND_SHAKE;
+/*
+ * 0 - No handshake
+ * 1 - GPIO handshake
+ * 2 - Packet handshake
+ */
+u8 ulp_handshake_mode = PACKET_HAND_SHAKE;
+
+/*
+ * Sleep type ULP or LP
+ * ULP = 2, LP = 1
+ */
+u8 redpine_ps_sleep_type = 1;
+EXPORT_SYMBOL_GPL(redpine_ps_sleep_type);
 u16 peer_dist;
 u16 bt_feature_bitmap;
 u16 uart_debug;
@@ -71,18 +111,74 @@ u16 anchor_point_gap = 1;
  * (1) Enable Host Interface on Demand Feature
  */
 bool host_intf_on_demand;
+
 /*
- * Default sleep clock derivation source is RC clock.
- */
-bool crystal_as_sleep_clk;
-bool antenna_diversity;
+ *  Sleep clock selection
+ * 0 - Use RC clock as sleep clock
+ * 1 - Use 32KHz clock from external XTAL OSCILLATOR
+ * 2 - Use 32KHz bypass clock on UULP_GPIO_3
+ * 3 - Use 32KHz bypass clock on UULP_GPIO_4
+*/
+u8 sleep_clk_source_sel;
+
+bool antenna_diversity = 0;
 u16 feature_bitmap_9116;
 u8 bt_rf_type = 0x01;
 u8 ble_tx_pwr_inx =  0x1E;
 u8 ble_pwr_save_options = 0x02;
 u8 bt_rf_tx_power_mode;
 u8 bt_rf_rx_power_mode;
+#if defined(CONFIG_RS9116_PURISM)
 u8 antenna_sel = ANTENNA_SEL_UFL;
+#else
+u8 antenna_sel = ANTENNA_SEL_INT;
+#endif
+/*
+ * LMAC BEACON DROP Feature Options
+ * 0 - Disable
+ * 1 - Enable
+ */
+bool lmac_bcon_drop = 1;
+/*
+ * LP/HP Chain Selection in standby associated mode
+ * 0 - HP Chain Enabled
+ * 1 - LP Chain Enabled
+ */
+bool standby_assoc_chain_sel = 1;
+/*
+ * Power Save options
+ * 0 - Disable Duty Cycling & Undestined Packet Drop
+ * 1 - Enable Duty Cycling
+ * 2 - Enable Undestined Packet Drop
+ * 3 - Enable Duty Cycling & Undestined Packet Drop
+ */
+u16 pwr_save_opt = 3;
+/*
+ *  Driver Mode Value
+ * 1 - END-TO-END mode
+ * 2 - RF Evaluation Mode
+ * 7 - Sniffer mode
+ */
+bool enabled_uapsd;
+/*
+ * 0 - Disable
+ * 1 - Enable
+ */
+u8 max_sp_len;
+module_param(max_sp_len, byte, 0);
+MODULE_PARM_DESC(max_sp_len, "\n0 -All buffered packets will be delivered\n\
+1 -Two buffered packets will be delivered\n\
+2 -Four buffered packets will be delivered\n\
+3 -Six buffered packets will be delivered\n");
+
+u8 driver_mode_value = 1;
+
+/*
+ * Enable support of 40MHZ in 2.4GHZ
+ * 1 -Enable
+ * 0 -Disable
+*/
+bool enable_40mhz_in_2g;
 
 module_param(bt_rf_type, byte, 0);
 module_param(ble_tx_pwr_inx, byte, 0);
@@ -90,8 +186,24 @@ module_param(ble_pwr_save_options, byte, 0);
 module_param(bt_rf_tx_power_mode, byte, 0);
 module_param(bt_rf_rx_power_mode, byte, 0);
 
+module_param(lp_handshake_mode, byte, 0);
+module_param(enabled_uapsd, bool, 0);
+
+MODULE_PARM_DESC(enabled_uapsd,
+		 "\n0 - Disable UAPSD, 1 - Enable UAPSD\n");
+MODULE_PARM_DESC(lp_handshake_mode,
+		 "\n0 - No handshake, 1 - GPIO handshake\n");
+
+module_param(ulp_handshake_mode, byte, 0);
+MODULE_PARM_DESC(ulp_handshake_mode,
+		 "\n0 - No handshake, 1 - GPIO based, 2 - Pkt based\n");
+
+module_param(redpine_ps_sleep_type, byte, 0660);
+MODULE_PARM_DESC(redpine_ps_sleep_type,
+		 "\nPower save type. '1' for  LP and '2' for ULP\n");
+
 module_param(peer_dist, ushort, 0);
-MODULE_PARM_DESC(peer_dist, "\npeer distance to configure ack timeout value\n");
+MODULE_PARM_DESC(peer_dist, "\npeer distance to config ack timeout value\n");
 
 module_param(bt_feature_bitmap, ushort, 0);
 MODULE_PARM_DESC(bt_feature_bitmap, "\nFeature bitmap for BT\n");
@@ -123,9 +235,12 @@ MODULE_PARM_DESC(host_intf_on_demand, "\nHost Interface on Demand Feature (0) \
 Disable Host Interface on Demand Feature (1) Enable Host Interface on Demand \
 Feature\n");
 
-module_param(crystal_as_sleep_clk, bool, 0);
-MODULE_PARM_DESC(crystal_as_sleep_clk, "\nSleep clock selection (0) RC clock \
-as sleep clock (1) 32KHz crystal as sleep clock\n");
+module_param(sleep_clk_source_sel, byte, 0);
+MODULE_PARM_DESC(sleep_clk_source_sel, "\nSleep clock selection\n\
+0 - Use RC clock as sleep clock\n\
+1 - Use 32KHz clock from external XTAL OSCILLATOR\n\
+2 - Use 32KHz bypass clock on UULP_GPIO_3\n\
+3 - Use 32KHz bypass clock on UULP_GPIO_4\n\n");
 
 module_param(antenna_diversity, bool, 0);
 MODULE_PARM_DESC(antenna_diversity, "\n Anetanna diversity selection(Only for \
@@ -139,29 +254,32 @@ module_param(feature_bitmap_9116, ushort, 0);
 MODULE_PARM_DESC(feature_bitmap_9116, "\n9116 Feature Bitmap BIT(0) 0: AGC_PD \
 Enable, 1: AGC_PD Disable BIT(7:1) Reserved\n");
 
-u16 rsi_zone_enabled =	INFO_ZONE |
-			INIT_ZONE |
-			MGMT_TX_ZONE |
-			MGMT_RX_ZONE |
-			//DATA_TX_ZONE |
-			//DATA_RX_ZONE |
-			//FSM_ZONE |
-			//ISR_ZONE |
-			ERR_ZONE |
-			0;
+module_param(lmac_bcon_drop, bool, 0);
+module_param(standby_assoc_chain_sel, bool, 0);
+module_param(pwr_save_opt, ushort, 0);
+module_param(driver_mode_value, byte, 0);
+module_param(enable_40mhz_in_2g, bool, 0);
+MODULE_PARM_DESC(enable_40mhz_in_2g, "\nSupport of 40Mhz in 2.4Gh\n\
+'1' - Enable.\n'0' - Disable\n");
+
+
+u16 rsi_zone_enabled = ERR_ZONE;
 module_param(rsi_zone_enabled, ushort, S_IRUGO);
 MODULE_PARM_DESC(rsi_zone_enabled, "\nBIT(0) - ERROR ZONE\n\
 BIT(1) - INFO ZONE\nBIT(2) - INIT ZONE\nBIT(3) - MGMT TX ZONE\n\
 BIT(4) - MGMT RX ZONE\nBIT(5) - DATA TX ZONE\nBIT(6) - DATA RX ZONE\n\
-BIT(7) - FSM ZONE\nBIT(8) - ISR ZONE\n");
+BIT(7) - FSM ZONE\nBIT(8) - ISR ZONE\nBIT(9) - INT_MGMT_ZONE\n\
+BIT(10) - MGMT_DEBUG_ZONE\n");
 
 /* Default operating mode is Wi-Fi alone */
 int dev_oper_mode_count;
-#ifdef CONFIG_CARACALLA_BOARD
-#if defined (CONFIG_REDPINE_COEX_MODE) || defined(CONFIG_REDPINE_BT_ALONE)
-u16 dev_oper_mode = DEV_OPMODE_STA_BT_DUAL;
+#if (defined(CONFIG_CARACALLA_BOARD) && (defined(CONFIG_REDPINE_COEX_MODE) ||\
+		defined(CONFIG_REDPINE_BT_ALONE)))
+#ifdef CONFIG_REDPINE_MULTI_MODE
+u16 dev_oper_mode[5] = {DEV_OPMODE_STA_BT_DUAL,
+						0xff, 0xff, 0xff, 0xff};
 #else
-u16 dev_oper_mode = DEV_OPMODE_WIFI_ALONE;
+u16 dev_oper_mode = DEV_OPMODE_STA_BT_DUAL;
 #endif
 #else
 #ifdef CONFIG_REDPINE_MULTI_MODE
@@ -277,21 +395,30 @@ static char *opmode_str(int oper_mode)
 
 void rsi_print_version(struct rsi_common *common)
 {
+	struct rsi_hw *adapter = common->priv;
 	memcpy(common->driver_ver, DRV_VER, ARRAY_SIZE(DRV_VER));
 	common->driver_ver[ARRAY_SIZE(DRV_VER)] = '\0';
 
 	redpine_dbg(ERR_ZONE, "================================================\n");
 	redpine_dbg(ERR_ZONE, "================ RSI Version Info ==============\n");
 	redpine_dbg(ERR_ZONE, "================================================\n");
-	redpine_dbg(ERR_ZONE, "FW Version\t: %d.%d.%d.%d\n",
-		common->lmac_ver.major, common->lmac_ver.minor,
-		common->lmac_ver.release_num,common->lmac_ver.patch_num);
+	if (adapter->device_model == RSI_DEV_9116) {
+		redpine_dbg(ERR_ZONE, "FW Version\t: %d.%d.%d.%d\n",
+			common->lmac_ver.major, common->lmac_ver.minor,
+			common->lmac_ver.release_num,common->lmac_ver.patch_num);
+		redpine_dbg(ERR_ZONE, "RSI FW Version\t:  %04x.%x.%x.%x.%04x\n",
+			common->lmac_ver.chip_id, common->lmac_ver.major,
+			common->lmac_ver.minor, common->lmac_ver.customer_id,
+			common->lmac_ver.build_id);
+	} else {
+		redpine_dbg(ERR_ZONE, "FW Version\t: %d.%d.%d\n",
+			common->lmac_ver.major, common->lmac_ver.minor,
+			common->lmac_ver.release_num);
+	}
 	redpine_dbg(ERR_ZONE, "Driver Version\t: %s", common->driver_ver);
 	redpine_dbg(ERR_ZONE, "Operating mode\t: %d [%s]",
 		common->oper_mode, opmode_str(common->oper_mode));
-#ifndef CONFIG_REDPINE_PURISM
 	redpine_dbg(ERR_ZONE, "Firmware file\t: %s", common->priv->fw_file_name);
-#endif
 	redpine_dbg(ERR_ZONE, "================================================\n");
 }
 
@@ -486,8 +613,16 @@ static void rsi_tx_scheduler_thread(struct rsi_common *common)
 			break;
 		rsi_reset_event(&common->tx_thread.event);
 
-		if (common->init_done)
-			rsi_core_qos_processor(common);
+		if (common->init_done) {
+			status = redpine_set_clr_tx_intention(common, WLAN_ID, 1);
+			if (!status)
+				rsi_core_qos_processor(common);
+			else
+				redpine_dbg(ERR_ZONE,
+					"%s,%d:  Failed to get tx_access\n",
+					__func__, __LINE__);
+			redpine_set_clr_tx_intention(common, WLAN_ID, 0);
+		}
 	} while (atomic_read(&common->tx_thread.thread_done) == 0);
 	complete_and_exit(&common->tx_thread.completion, 0);
 }
@@ -581,24 +716,58 @@ struct rsi_hw *redpine_91x_init(void)
 	mutex_init(&common->mutex);
 	mutex_init(&common->tx_lock);
 	mutex_init(&common->rx_lock);
+	mutex_init(&common->bgscan_lock);
 	sema_init(&common->tx_bus_lock, 1);
-#ifdef CONFIG_REDPINE_HW_SCAN_OFFLOAD
+	sema_init(&common->tx_access_lock, 1);
+	init_waitqueue_head(&common->techs[WLAN_ID].tx_access_event);
+	init_waitqueue_head(&common->techs[COMMON_ID].tx_access_event);
+#ifdef CONFIG_REDPINE_COEX_MODE
+	init_waitqueue_head(&common->techs[BT_ZB_ID].tx_access_event);
+#endif
+	common->scan_workqueue =
+		create_singlethread_workqueue("rsi_scan_worker");
+#if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 20, 17)
 	rsi_init_event(&common->chan_set_event);
 	rsi_init_event(&common->probe_cfm_event);
 	rsi_init_event(&common->chan_change_event);
-	rsi_init_event(&common->cancel_hw_scan_event);
+#ifndef CONFIG_REDPINE_P2P
 	rsi_init_event(&common->mgmt_cfm_event);
-	common->scan_workqueue = 
-		create_singlethread_workqueue("rsi_scan_worker");
-	INIT_WORK(&common->scan_work, rsi_scan_start);
-	INIT_WORK(&common->scan_complete_work, rsi_scan_complete);
 #endif
+	INIT_WORK(&common->scan_work, rsi_scan_start);
+#endif
+	rsi_init_event(&common->cancel_hw_scan_event);
 #ifdef CONFIG_REDPINE_MULTI_MODE
 	common->dev_oper_mode[0] = dev_oper_mode_count;
 	memcpy(&common->dev_oper_mode[1], &dev_oper_mode, 5 * sizeof(u16));
 #else
 	common->dev_oper_mode = dev_oper_mode;
 #endif
+	common->lp_ps_handshake_mode = lp_handshake_mode;
+	common->ulp_ps_handshake_mode = ulp_handshake_mode;
+#if !defined(CONFIG_ARCH_HAVE_CUSTOM_GPIO_H)
+	if (ulp_handshake_mode == GPIO_HAND_SHAKE) {
+		/* CONFIG_ARCH_HAVE_CUSTOM_GPIO_H flag is not set in kernel,
+		 * Hence GPIO handshake is not possible, proceed with packet
+		 * based handshake.
+		 */
+		redpine_dbg(ERR_ZONE, "no custom gpio configuration in kernel\n");
+		common->lp_ps_handshake_mode = NO_HAND_SHAKE;
+		common->ulp_ps_handshake_mode = PACKET_HAND_SHAKE;
+	}
+#endif
+	if (common->ulp_ps_handshake_mode == GPIO_HAND_SHAKE) {
+		if (ulp_gpio_read == 0xff || ulp_gpio_write == 0xff) {
+			redpine_dbg(ERR_ZONE,
+				"%s: provide valid platform GPIO pins\n",
+				__func__);
+			goto err;
+		}
+		redpine_dbg(INIT_ZONE, "%s: read-gpio = %d, write-gpio = %d\n",
+			__func__, ulp_gpio_read, ulp_gpio_write);
+		common->ulp_gpio_read = ulp_gpio_read;
+		common->ulp_gpio_write = ulp_gpio_write;
+		common->sleep_ind_gpio_sel = sleep_ind_gpio_sel;
+	}
 	common->peer_dist = peer_dist;
 	common->bt_feature_bitmap = bt_feature_bitmap;
 	common->uart_debug = uart_debug;
@@ -608,7 +777,7 @@ struct rsi_hw *redpine_91x_init(void)
 	common->three_wire_coex = three_wire_coex;
 	common->anchor_point_gap = anchor_point_gap;
 	common->host_intf_on_demand = host_intf_on_demand;
-	common->crystal_as_sleep_clk = crystal_as_sleep_clk;
+	common->crystal_as_sleep_clk = sleep_clk_source_sel;
 	common->feature_bitmap_9116 = feature_bitmap_9116;
 	common->host_intf_on_demand = host_intf_on_demand;
 	common->bt_rf_type = bt_rf_type;
@@ -618,6 +787,13 @@ struct rsi_hw *redpine_91x_init(void)
 	common->ble_pwr_save_options = ble_pwr_save_options;
 	common->bt_rf_tx_power_mode = bt_rf_tx_power_mode;
 	common->bt_rf_rx_power_mode = bt_rf_rx_power_mode; 
+	common->w9116_features.ps_options = pwr_save_opt;
+	common->wlan_pwrsave_options = ((lmac_bcon_drop << 5) |
+					(standby_assoc_chain_sel << 4));
+	common->driver_mode = driver_mode_value;
+	common->enable_40mhz_in_2g = enable_40mhz_in_2g;
+	common->enabled_uapsd = enabled_uapsd;
+	common->max_sp_len = max_sp_len;
 
 	if (rsi_create_kthread(common,
 			       &common->tx_thread,
@@ -634,7 +810,7 @@ struct rsi_hw *redpine_91x_init(void)
 	}
 #endif
 	/* Power save related */
-	rsi_default_ps_params(adapter);
+	redpine_default_ps_params(adapter);
 	spin_lock_init(&adapter->ps_lock);
 	common->uapsd_bitmap = 0;
 	common->rsi_scan_count = 0;
@@ -675,11 +851,8 @@ void redpine_91x_deinit(struct rsi_hw *adapter)
 
 	redpine_dbg(INFO_ZONE, "%s: Deinit core module...\n", __func__);
 
-#ifdef CONFIG_REDPINE_HW_SCAN_OFFLOAD
 	flush_workqueue(common->scan_workqueue);
 	destroy_workqueue(common->scan_workqueue);
-#endif
-
 	rsi_kill_thread(&common->tx_thread);
 
 	for (ii = 0; ii < NUM_SOFT_QUEUES; ii++)
@@ -704,6 +877,10 @@ void redpine_91x_deinit(struct rsi_hw *adapter)
 	DRV_INSTANCE_SET(adapter->drv_instance_index, 0);
 #endif
 	common->init_done = false;
+#if defined(CONFIG_ARCH_HAVE_CUSTOM_GPIO_H)
+	if (common->ulp_ps_handshake_mode == GPIO_HAND_SHAKE)
+		redpine_gpio_deinit(common);
+#endif
 
 	kfree(common);
 	kfree(adapter->rsi_dev);

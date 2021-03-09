@@ -36,6 +36,7 @@ redpine_91x-y			+= rsi_91x_hal.o
 redpine_91x-y			+= rsi_91x_ps.o
 redpine_91x-$(CONFIG_REDPINE_DEBUGFS)	+= rsi_91x_debugfs.o
 redpine_91x-$(CONFIG_REDPINE_BT_ALONE)	+= rsi_91x_hci.o
+redpine_91x-$(CONFIG_RSI_BT_ANDROID) += rsi_91x_bluedroid.o
 redpine_91x-$(CONFIG_REDPINE_COEX_MODE)	+= rsi_91x_coex.o
 redpine_91x-$(CONFIG_REDPINE_COEX_MODE)	+= rsi_91x_hci.o
 redpine_91x-$(CONFIG_REDPINE_ZIGB)	+= rsi_91x_zigb.o

@@ -542,6 +542,7 @@ int rsi_prepare_frame_rpt(struct rsi_common *common, u8 *msg, int len)
 #else
 	u8 *rrm = NULL, tmp[6];
 #endif
+	int status = 0;
 	struct sk_buff *skb = NULL;
 	struct frame_report *frame_rpt;
 	u8 frame_len, frame_rpt_len;
@@ -560,6 +561,12 @@ int rsi_prepare_frame_rpt(struct rsi_common *common, u8 *msg, int len)
 	frame_rpt->action_body.action = IEEE80211_ACTION_RADIO_MEAS_RPT;
 #ifdef RSI_DEBUG_RRM
 	vif = rsi_get_vif(adapter, common->mac_addr);
+	if(!vif) {
+		redpine_dbg(ERR_ZONE,
+			"%s: Failed to get vif\n", __func__);
+		status = -ENOSPC;
+		goto err;
+	}
 	bss = &vif->bss_conf;
 	frame_rpt->mac_hdr.frame_control = IEEE80211_STYPE_ACTION;
 	frame_rpt->mac_hdr.duration_id = 0;
@@ -647,7 +654,12 @@ int rsi_prepare_frame_rpt(struct rsi_common *common, u8 *msg, int len)
 	rsi_core_xmit(common, skb);
 	dev_kfree_skb(common->rrm_pending_frame);
 
-	return 0;
+	return status;
+#ifdef RSI_DEBUG_RRM
+err:
+	dev_kfree_skb(skb);
+	return status;
+#endif
 }
 
 int rsi_prepare_beacon_rpt(struct rsi_common *common, u8 *msg, int len)
@@ -659,6 +671,7 @@ int rsi_prepare_beacon_rpt(struct rsi_common *common, u8 *msg, int len)
 #else
 	u8 tmp[6], *rrm = NULL;
 #endif
+	int status = 0;
 	u8 frame_len, bcon_rpt_len;
 	u8 extended_desc = msg[4], frame_body_len;
 	struct sk_buff *skb = NULL;
@@ -678,6 +691,12 @@ int rsi_prepare_beacon_rpt(struct rsi_common *common, u8 *msg, int len)
 	bcon_rpt->action_body.action = IEEE80211_ACTION_RADIO_MEAS_RPT;
 #ifdef RSI_DEBUG_RRM
 	vif = rsi_get_vif(adapter, common->mac_addr);
+	if(!vif) {
+		redpine_dbg(ERR_ZONE,
+			"%s: Failed to get vif\n", __func__);
+		status = -ENOSPC;
+		goto err;
+	}
 	bss = &vif->bss_conf;
 	bcon_rpt->mac_hdr.frame_control = IEEE80211_STYPE_ACTION;
 	bcon_rpt->mac_hdr.duration_id = 0;
@@ -736,7 +755,12 @@ int rsi_prepare_beacon_rpt(struct rsi_common *common, u8 *msg, int len)
 	rsi_core_xmit(common, skb);
 	dev_kfree_skb(common->rrm_pending_frame);
 
-	return 0;
+	return status;
+#ifdef RSI_DEBUG_RRM
+err:
+	dev_kfree_skb(skb);
+	return status;
+#endif
 }
 
 void rsi_rrm_recv_cmd_frame(struct rsi_common *common, u8 *msg, int len)

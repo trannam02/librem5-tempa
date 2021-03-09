@@ -32,7 +32,7 @@
 #include "rsi_main.h"
 #include "rsi_zigb.h"
 
-#define RSI_ZIGB_GENL_FAMILY "Obx-ZIGB0-genl"
+#define RSI_ZIGB_GENL_FAMILY "Obx-ZIGBgenl"
 
 #define RSI_USER_A_MAX	(__RSI_USER_A_MAX - 1)
 #define RSI_VERSION_NR	1
@@ -53,7 +53,9 @@ static struct nla_policy zigb_genl_policy[RSI_USER_A_MAX + 1] = {
 static struct genl_ops zigb_genl_ops = {
 	.cmd    = RSI_USER_C_CMD,
 	.flags  = 0,
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 2, 0))
 	.policy = zigb_genl_policy,
+#endif
 	.doit   = zigb_genl_recv,
 	.dumpit = NULL,
 };
@@ -420,21 +422,22 @@ int rsi_zigb_attach(void *priv, struct rsi_proto_ops *ops)
 	zigb_genl_family = kzalloc(sizeof(*zigb_genl_family), GFP_KERNEL);
 	if(!zigb_genl_family)
 		goto err;
+	zigb_genl_family->hdrsize = 0;
+	strncpy(zigb_genl_family->name, RSI_ZIGB_GENL_FAMILY, GENL_NAMSIZ);
 	/*
 	 * for multiple modules support differentiate the devices with
 	 * unique id, here we have obtained that from the common instance
 	 * id.
 	 */
 #ifdef CONFIG_REDPINE_MULTI_MODE
+	/*FIXME*/
 	zigb_genl_family->id = (int)(common->priv->drv_instance_index) - 1;
-#else
-	zigb_genl_family->id = 0;
-#endif
-	zigb_genl_family->hdrsize = 0;
-	strncpy(zigb_genl_family->name, RSI_ZIGB_GENL_FAMILY, GENL_NAMSIZ);
 	/* Below 8th byte differentiates family names. */
 	zigb_genl_family->name[8] = (char)(zigb_genl_family->id +
 					   ASCII_NUMERIC_OFFSET);
+#else
+	zigb_genl_family->id = 0;
+#endif
 	zigb_genl_family->version = RSI_VERSION_NR;
 	zigb_genl_family->maxattr = RSI_USER_A_MAX;
 	gcb->gc_family = zigb_genl_family;

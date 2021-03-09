@@ -58,18 +58,20 @@ struct rsi_ps_info {
 	u8 tx_hysterisis;
 	u8 rx_hysterisis;
 	u16 monitor_interval;
-	u32 listen_interval;
+	u32 listen_interval_duration;
 	u16 num_bcns_per_lis_int;
 	u32 dtim_interval_duration;
 	u16 num_dtims_per_sleep;
 	u32 deep_sleep_wakeup_period;
+	u8 uapsd_wakeup_period;
 } __packed;
 
+extern u8 redpine_ps_sleep_type;
 char *str_psstate(enum ps_state state);
 void rsi_enable_ps(struct rsi_hw *adapter);
 void rsi_disable_ps(struct rsi_hw *adapter);
 int rsi_handle_ps_confirm(struct rsi_hw *adapter, u8 *msg);
-void rsi_default_ps_params(struct rsi_hw *hw);
+void redpine_default_ps_params(struct rsi_hw *hw);
 int rsi_send_ps_request(struct rsi_hw *adapter, bool enable);
 void rsi_conf_uapsd(struct rsi_hw *adapter);
 

@@ -96,18 +96,22 @@ static void rsi_coex_scheduler_thread(struct rsi_common *common)
 	int status = 0;
 	struct rsi_coex_ctrl_block *coex_cb =
 		(struct rsi_coex_ctrl_block *)common->coex_cb;
-
 	u32 timeout = EVENT_WAIT_FOREVER;
 
 	do {
-		status = rsi_wait_event(&coex_cb->coex_tx_thread.event, timeout);
+		status = rsi_wait_event(&coex_cb->coex_tx_thread.event,
+					timeout);
 		if (status < 0)
 			break;
 		rsi_reset_event(&coex_cb->coex_tx_thread.event);
-
-		rsi_coex_sched_tx_pkts(coex_cb);
+		status = redpine_set_clr_tx_intention(common, BT_ZB_ID, 1);
+		if (!status)
+			rsi_coex_sched_tx_pkts(coex_cb);
+		else
+			redpine_dbg(ERR_ZONE, "%s,%d:  Failed to get tx_access\n",
+				__func__, __LINE__);
+		redpine_set_clr_tx_intention(common, BT_ZB_ID, 0);
 	} while (atomic_read(&coex_cb->coex_tx_thread.thread_done) == 0);
-
 	complete_and_exit(&coex_cb->coex_tx_thread.completion, 0);
 }
 

@@ -103,13 +103,16 @@ static int rsi_hci_send_pkt(struct sk_buff *skb)
 static int rsi_hci_send_pkt(struct hci_dev *hdev, struct sk_buff *skb)
 #endif
 {
-	struct rsi_hci_adapter *h_adapter;
+	struct rsi_hci_adapter *h_adapter = NULL;
 	struct sk_buff *new_skb = NULL;
 #if LINUX_VERSION_CODE < KERNEL_VERSION (3, 13, 0)
 	struct hci_dev *hdev = (struct hci_dev *)skb->dev;
 #endif
 	int status = 0;
-
+	if (!hdev) {
+		status = -ENOMEM;
+		goto fail;
+	}
 	if (skb->len <= 0) {
 		redpine_dbg(ERR_ZONE, "Zero length packet\n");
 		//hdev->sta.err_tx++;
@@ -132,12 +135,13 @@ static int rsi_hci_send_pkt(struct hci_dev *hdev, struct sk_buff *skb)
 	}
 #endif
 
+#ifndef CONFIG_REDPINE_BT_ANDROID
 	if (h_adapter->priv->bt_fsm_state != BT_DEVICE_READY) {
 		redpine_dbg(ERR_ZONE, "BT Device not ready\n");
 		status = -ENODEV;
 		goto fail;
 	}
-
+#endif
 	if (!test_bit(HCI_RUNNING, &hdev->flags)) {
 		status = -EBUSY;
 		goto fail;
@@ -173,7 +177,7 @@ static int rsi_hci_send_pkt(struct hci_dev *hdev, struct sk_buff *skb)
 #else
 		bt_cb(new_skb)->pkt_type = bt_cb((skb))->pkt_type;
 #endif
-		kfree_skb(skb);
+		dev_kfree_skb(skb);
 		skb = new_skb;
 		if (!IS_ALIGNED((unsigned long)skb->data, RSI_DMA_ALIGN))
 			skb = rsi_get_aligned_skb(skb);
@@ -189,7 +193,11 @@ static int rsi_hci_send_pkt(struct hci_dev *hdev, struct sk_buff *skb)
 	return 0;
 
 fail:
+#ifndef CONFIG_REDPINE_BT_ANDROID
+	kfree_skb(skb);
+#else
 	dev_kfree_skb(skb);
+#endif
 	return status;
 }
 
@@ -322,6 +330,11 @@ int rsi_hci_recv_pkt(struct rsi_common *common, u8 *pkt)
 	skb->dev = (void *)hdev;
 	bt_cb(skb)->pkt_type = pkt[14];
 
+#ifdef CONFIG_REDPINE_BT_ANDROID
+	rsi_send_to_stack(common, skb);
+	dev_kfree_skb(skb);
+	return 0;
+#endif
 #if LINUX_VERSION_CODE < KERNEL_VERSION(3,13,0)
 	return hci_recv_frame(skb);
 #else
@@ -392,8 +405,20 @@ int rsi_hci_attach(struct rsi_common *common)
 			__func__, status);
 		goto err;
 	}
+#ifdef CONFIG_REDPINE_BT_ANDROID
+	rsi_init_event(&common->rsi_btchr_read_wait);
+	status = rsi_bdroid_init(common);
+	if (status < 0) {
+		redpine_dbg(ERR_ZONE,
+			"%s: HCI registration failed with errcode %d\n",
+			__func__, status);
+		goto err;
+	}
+#endif
+#ifndef CONFIG_REDPINE_BT_ANDROID
 	redpine_dbg(INIT_ZONE, "HCI Interface Created with name \'%s\'\n",
 		hdev->name);
+#endif
 	common->bt_fsm_state = BT_DEVICE_READY;
 	redpine_dbg(ERR_ZONE, " HCI module init done...\n");
 
@@ -429,6 +454,9 @@ void rsi_hci_detach(struct rsi_common *common)
 	if (!h_adapter)
 		return;
 
+#ifdef CONFIG_REDPINE_BT_ANDROID
+	rsi_bdroid_deinit(common);
+#endif
 	hdev = h_adapter->hdev;
 	if (hdev) {
                 //hci_dev_hold(hdev);

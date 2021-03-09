@@ -35,6 +35,7 @@
 #include "rsi_mgmt.h"
 #include "rsi_common.h"
 #include "rsi_ps.h"
+#include "rsi_gpio.h"
 
 /**
  * str_psstate() - return the ps state in string format.
@@ -79,30 +80,31 @@ static inline void rsi_modify_ps_state(struct rsi_hw *adapter,
 }
 
 /**
- * rsi_default_ps_params() - Initalization of default powersave parameters.
+ * redpine_default_ps_params() - Initalization of default powersave parameters.
  *
  * @adapter: pointer to rsi_hw structure.
  *
  * return: void.
  */
-void rsi_default_ps_params(struct rsi_hw *adapter)
+void redpine_default_ps_params(struct rsi_hw *adapter)
 {
 	struct rsi_ps_info *ps_info = &adapter->ps_info;
 
 	ps_info->enabled = true;
-	ps_info->sleep_type = 1; /* LP */
+	ps_info->sleep_type = redpine_ps_sleep_type;
 	ps_info->tx_threshold = 0;
 	ps_info->rx_threshold = 0;
 	ps_info->tx_hysterisis = 0;
 	ps_info->rx_hysterisis = 0;
 	ps_info->monitor_interval = 0;
-	ps_info->listen_interval = 2 * 100;
+	ps_info->listen_interval_duration = 0;
 	ps_info->num_bcns_per_lis_int = 0;
 	ps_info->dtim_interval_duration = 0;
-	ps_info->num_dtims_per_sleep = 0;
-	ps_info->deep_sleep_wakeup_period = 0;
+	ps_info->num_dtims_per_sleep = 1;
+	ps_info->deep_sleep_wakeup_period = 10;
+	ps_info->uapsd_wakeup_period = RSI_UAPSD_WAKEUP_PERIOD;
 }
-EXPORT_SYMBOL_GPL(rsi_default_ps_params);
+EXPORT_SYMBOL_GPL(redpine_default_ps_params);
 
 /**
  * rsi_enable_ps() - enable power save
@@ -200,3 +202,163 @@ int rsi_handle_ps_confirm(struct rsi_hw *adapter, u8 *msg)
 
 	return 0;
 }
+
+int redpine_protocol_tx_access(struct rsi_common *common)
+{
+	u8 ii = 0;
+
+	for (ii = 0; ii < MAX_IDS; ii++) {
+		if (common->techs[ii].tx_intention)
+			return 1;
+	}
+	return 0;
+}
+EXPORT_SYMBOL(redpine_protocol_tx_access);
+
+void redpine_sleep_exit_recvd(struct rsi_common *common)
+{
+	u8 proto_id = 0;
+
+	down(&common->tx_access_lock);
+	common->common_hal_tx_access = true;
+	up(&common->tx_access_lock);
+	while (proto_id < MAX_IDS) {
+		if (common->techs[proto_id].wait_for_tx_access) {
+			common->techs[proto_id].wait_for_tx_access = 0;
+			redpine_dbg(INFO_ZONE,
+				"Waking up Event for proto %d\n", proto_id);
+			wake_up(&common->techs[proto_id].tx_access_event);
+		}
+		proto_id++;
+	}
+}
+EXPORT_SYMBOL(redpine_sleep_exit_recvd);
+
+#if defined(CONFIG_ARCH_HAVE_CUSTOM_GPIO_H)
+#define MAX_RETRY_LIMIT 30
+/*
+ * process_tx_gpio_hand_shake() - This function performs GPIO handshake
+ * between host driver and LMAC to grant tx_access for host.
+ *
+ * @proto_id: ID of the protocol that calls the function.
+ * @set: Used to set/reset tx_intention for host.
+ *
+ * Return: None.
+ */
+int process_tx_gpio_handshake(struct rsi_common *common, u8 proto_id, u8 set)
+{
+	struct wireless_techs *tech;
+	int retry_count = 0;
+
+	tech = &common->techs[proto_id];
+	if (!set) {
+		tech->tx_intention = false;
+		/*
+		 * Every thread sets their tx_intention bits indivdually before
+		 * dequeuing their respective packets, once if any thread
+		 * finishes its job it should clear its tx_intention bit, but
+		 * it needs to check all the other threads tx_intention bits
+		 * before pulling the host gpio down, because other threads
+		 * still need the tx access.
+		 */
+		if (!redpine_protocol_tx_access(common)) {
+			common->common_hal_tx_access = false;
+			redpine_set_host_status(set, common);
+		}
+		return 0;
+	}
+	/* Set intention */
+	redpine_set_host_status(set, common);
+	tech->tx_intention = true;
+
+retry_to_wake_lmac:
+	if (!redpine_get_device_status(common)) {
+		while (1) {
+			msleep(1); // Device need some delay to wake up
+			if (redpine_get_device_status(common)) {
+				/*
+				 * Check the GPIO status after some delay, just
+				 * to confirm its stablity.
+				 */
+				msleep(2);
+				if (redpine_get_device_status(common)) {
+					common->common_hal_tx_access = true;
+					break;
+				}
+				continue;
+			}
+			if (retry_count++ > MAX_RETRY_LIMIT) {
+				redpine_dbg(ERR_ZONE, "%s: Retry limit crossed\n",
+					__func__);
+				return -ETIME;
+			}
+		}
+	} else {
+		msleep(2);
+		if (redpine_get_device_status(common))
+			common->common_hal_tx_access = true;
+		else
+			goto retry_to_wake_lmac;
+	}
+	return 0;
+}
+#endif
+int redpine_set_clr_tx_intention(struct rsi_common *common, u8 proto_id, u8 set)
+{
+	struct wireless_techs *tech;
+	struct rsi_hw *adapter;
+	int status = 0;	
+
+	adapter = common->priv;
+	tech = &common->techs[proto_id];
+	down(&common->tx_access_lock);
+#if defined(CONFIG_ARCH_HAVE_CUSTOM_GPIO_H)
+	if (common->lp_ps_handshake_mode == GPIO_HAND_SHAKE ||
+	    common->ulp_ps_handshake_mode == GPIO_HAND_SHAKE)
+	{
+		status =  process_tx_gpio_handshake(common, proto_id, set);
+		up(&common->tx_access_lock);
+		return status;
+	}
+#endif
+	if (!set) {
+		tech->tx_intention = 0;
+		if (common->sleep_entry_received &&
+		    !common->ulp_sleep_ack_sent) {
+			if (!redpine_protocol_tx_access(common)) {
+				common->common_hal_tx_access = false;
+				redpine_send_ack_for_ulp_entry(common);
+			}
+		}
+		up(&common->tx_access_lock);
+	}else {
+		tech->tx_intention = 1;
+		if (adapter->rsi_host_intf == RSI_HOST_INTF_USB && 
+				adapter->usb_intf_in_suspend) {
+			redpine_dbg(INFO_ZONE,
+					"Changing resume timeout as pkt in pending\n");
+			mod_timer(&common->suspend_timer,
+					msecs_to_jiffies(1) + jiffies);
+		}
+		up(&common->tx_access_lock);
+		if (!common->common_hal_tx_access) {
+			tech->wait_for_tx_access = true;
+			if (wait_event_timeout(tech->tx_access_event,
+						tech->wait_for_tx_access == 0,
+						msecs_to_jiffies(6000))) {
+				if (!common->common_hal_tx_access) {
+					redpine_dbg(ERR_ZONE,
+							"%s,%d: Unable to get tx_access\n",
+							__func__, __LINE__);
+					return -EPERM;
+				}
+			} else {
+				redpine_dbg(ERR_ZONE, "%s,%d: Wait event failed\n",
+						__func__, __LINE__);
+				return -ETIME;
+			}
+		}
+	}
+	return status;
+}
+EXPORT_SYMBOL(redpine_set_clr_tx_intention);

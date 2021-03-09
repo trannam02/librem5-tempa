@@ -37,8 +37,6 @@
 #include "rsi_ps.h"
 #include "rsi_hal.h"
 
-int g_bgscan_enable;
-
 static const struct ieee80211_channel rsi_2ghz_channels[] = {
 	{ .band = NL80211_BAND_2GHZ, .center_freq = 2412,
 	  .hw_value = 1 }, /* Channel 1 */
@@ -216,12 +214,31 @@ static struct reg_map rsi_caracalla_reg_db[MAX_REG_COUNTRIES] = {
 };
 #endif
 
+
+/**
+ * rsi_start_ap() - This function is used to configure the AP params 
+ *                  check the validity.
+ * @hw: Pointer to the hw structure.
+ * @vif: Pointer to virtual interface structure.
+ *
+ * Return: Status of validity of params.
+ */
+int rsi_start_ap(struct ieee80211_hw *hw, struct ieee80211_vif *vif)
+{
+	if((vif->bss_conf.beacon_int < MIN_BEACON_INTVL) ||
+		(vif->bss_conf.beacon_int > MAX_BEACON_INTVL)){
+		redpine_dbg(ERR_ZONE, "%s: Please configure beacon interval within the supported range from 56ms to 1000ms\n", __func__);
+		return -EINVAL;
+	}
+	return 0;
+}
+
 static int rsi_validate_mac_addr(struct rsi_common *common, u8 *addr_t)
 {
 	u8 addr[ETH_ALEN] = {0};
 
 	if (!memcmp(addr, addr_t, ETH_ALEN)) {
-		redpine_dbg(ERR_ZONE, "%s: MAC addr is NULL\n", __func__);
+		redpine_dbg(ERR_ZONE, "%s: MAC addr is NULL \n", __func__);
 		return -1;
 	} else if (memcmp(common->mac_addr, addr_t, ETH_ALEN)) {
 		memcpy(common->mac_addr, addr_t, ETH_ALEN);
@@ -233,25 +250,12 @@ static int rsi_mac80211_get_chan_survey(struct ieee80211_hw *hw,
 					int idx, struct survey_info *survey)
 {
 	int ret = 0;
-	struct ieee80211_supported_band *sband;
 	struct rsi_hw *adapter = hw->priv;
 
 	if (!idx)
 		redpine_dbg(INFO_ZONE, "Copying ACS survey results\n");
 
-#if (LINUX_VERSION_CODE > KERNEL_VERSION(4, 6, 0))
-	sband = hw->wiphy->bands[NL80211_BAND_2GHZ];
-#else
-	sband = hw->wiphy->bands[IEEE80211_BAND_2GHZ];
-#endif
-	if (!sband) {
-#if (LINUX_VERSION_CODE > KERNEL_VERSION(4, 6, 0))
-		sband = hw->wiphy->bands[NL80211_BAND_5GHZ];
-#else
-		sband = hw->wiphy->bands[IEEE80211_BAND_5GHZ];
-#endif
-	}
-	if (!sband || idx >= sband->n_channels)
+	if (idx >= adapter->idx)
 		return  -ENOENT;
 
 	memcpy(survey, &adapter->rsi_survey[idx], sizeof(struct survey_info));
@@ -307,7 +311,10 @@ bool rsi_is_cipher_wep(struct rsi_common *common)
 static void rsi_register_rates_channels(struct rsi_hw *adapter, int band)
 {
 	struct ieee80211_supported_band *sbands = &adapter->sbands[band];
+	struct rsi_common *common = adapter->priv;
 	void *channels = NULL;
+	memset(&sbands->ht_cap, 0, sizeof(struct ieee80211_sta_ht_cap));
+	sbands->ht_cap.ht_supported = true;
 
 	if (band == NL80211_BAND_2GHZ) {
 		channels = kzalloc(sizeof(rsi_2ghz_channels), GFP_KERNEL);
@@ -318,6 +325,11 @@ static void rsi_register_rates_channels(struct rsi_hw *adapter, int band)
 		sbands->n_channels = ARRAY_SIZE(rsi_2ghz_channels);
 		sbands->bitrates = rsi_rates;
 		sbands->n_bitrates = ARRAY_SIZE(rsi_rates);
+		sbands->ht_cap.cap = (IEEE80211_HT_CAP_SGI_20);
+		if(common->enable_40mhz_in_2g) {
+			sbands->ht_cap.cap |= (IEEE80211_HT_CAP_SUP_WIDTH_20_40 |
+					IEEE80211_HT_CAP_SGI_40);
+		}
 	} else {
 		channels = kzalloc(sizeof(rsi_5ghz_channels), GFP_KERNEL);
 		memcpy(channels,
@@ -327,15 +339,12 @@ static void rsi_register_rates_channels(struct rsi_hw *adapter, int band)
 		sbands->n_channels = ARRAY_SIZE(rsi_5ghz_channels);
 		sbands->bitrates = &rsi_rates[4];
 		sbands->n_bitrates = ARRAY_SIZE(rsi_rates) - 4;
+		sbands->ht_cap.cap = (IEEE80211_HT_CAP_SUP_WIDTH_20_40 |
+				IEEE80211_HT_CAP_SGI_20 |
+				IEEE80211_HT_CAP_SGI_40);
 	}
 
 	sbands->channels = channels;
-
-	memset(&sbands->ht_cap, 0, sizeof(struct ieee80211_sta_ht_cap));
-	sbands->ht_cap.ht_supported = true;
-	sbands->ht_cap.cap = (IEEE80211_HT_CAP_SUP_WIDTH_20_40 |
-			      IEEE80211_HT_CAP_SGI_20 |
-			      IEEE80211_HT_CAP_SGI_40);
 	sbands->ht_cap.ampdu_factor = IEEE80211_HT_MAX_AMPDU_16K;
 	sbands->ht_cap.ampdu_density = IEEE80211_HT_MPDU_DENSITY_NONE;
 	sbands->ht_cap.mcs.rx_mask[0] = 0xff;
@@ -420,7 +429,6 @@ static void rsi_trigger_antenna_change(struct rsi_common *common)
 	return;
 }
 
-#ifdef CONFIG_REDPINE_HW_SCAN_OFFLOAD
 #define MAX_HW_SCAN_SSID 1
 static int rsi_mac80211_hw_scan_start(struct ieee80211_hw *hw,
 				      struct ieee80211_vif *vif,
@@ -432,6 +440,7 @@ static int rsi_mac80211_hw_scan_start(struct ieee80211_hw *hw,
 	struct rsi_common *common = adapter->priv;
 	struct ieee80211_bss_conf *bss = &adapter->vifs[0]->bss_conf;
 	int ii = 0, n;
+	common->scan_request = scan_req;
 
 	redpine_dbg(INFO_ZONE, "***** Hardware scan start *****\n");
 
@@ -441,52 +450,79 @@ static int rsi_mac80211_hw_scan_start(struct ieee80211_hw *hw,
 	if (common->wow_flags & RSI_WOW_ENABLED)
 		return -ENETDOWN;
 #endif
+	if (!bss->assoc) {
+		if (common->antenna_diversity)
+			rsi_trigger_antenna_change(common);
+		if (vif->type == NL80211_IFTYPE_AP) {
+			if (adapter->auto_chan_sel == ACS_DISABLE) {
+				adapter->auto_chan_sel = ACS_ENABLE;
+				adapter->n_channels = scan_req->n_channels;
+				redpine_dbg(MGMT_DEBUG_ZONE, "Auto Channel selection scan start\n");
+			}
+			adapter->idx = 0;
+		}
+#if LINUX_VERSION_CODE > KERNEL_VERSION(4, 20, 17)
+		/* If STA is not connected, return with special value 1,
+		 * in order to start sw_scan in mac80211
+		 */
+		return 1;
+#else
 	if (scan_req->n_channels == 0)
 		return -EINVAL;
 	/* Scan already in progress. So return */
 	if (common->scan_in_prog)
 		return -EBUSY;
-	if (rsi_validate_mac_addr(common, vif->addr))
+
+	if(rsi_validate_mac_addr(common, vif->addr))
 		return -ENODEV;
-
 	cancel_work_sync(&common->scan_work);
-	cancel_work_sync(&common->scan_complete_work);
 	mutex_lock(&common->mutex);
-
-	if (!bss->assoc) {
-		if (common->antenna_diversity)
-			rsi_trigger_antenna_change(common);
-
-		common->scan_request = scan_req;
-		common->scan_vif = vif;
-		common->scan_in_prog = false;
-		common->hwscan_en = false;
-		queue_work(common->scan_workqueue, &common->scan_work);
+	common->scan_vif = vif;
+	common->scan_in_prog = false;
+	common->bgscan_en = false;
+	common->hwscan_en = false;
+	queue_work(common->scan_workqueue, &common->scan_work);
+#endif
 	} else {
 		/* Upon connection, make scan count to 0 */
 		common->rsi_scan_count = 0;
 
 		/* Wait for EAPOL4 completion before starting bg scan */
-		if ((bss->assoc_capability & BIT(4))) {	
+		if ((bss->assoc_capability & BIT(4))) {
 			if (!common->start_bgscan) {
 				mutex_unlock(&common->mutex);
 				return -EBUSY;
 			}
 		}
-		if (common->bgscan_en) {
-			queue_work(common->scan_workqueue, &common->scan_complete_work);
-			mutex_unlock(&common->mutex);
-			return 0;
-		}
-		if (!common->debugfs_bgscan) {
-			common->bgscan_info.num_user_channels = scan_req->n_channels;
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(4, 2, 0))
+		if (common->num_supp_bands > 1) {
+			if (common->hw_scan_count < 2) {
+				for (ii = 0; ii < scan_req->n_channels; ii++) {
+					common->user_channels_list[ii + common->user_channels_count] =
+						scan_req->channels[ii]->hw_value;
+				}
+				common->user_channels_count += scan_req->n_channels;
+				common->hw_scan_count++;
+
+			}
+		} else {
+			common->user_channels_count = scan_req->n_channels;
 			for (ii = 0; ii < scan_req->n_channels; ii++) {
-				common->bgscan_info.user_channels[ii] =
+				common->user_channels_list[ii] =
 					scan_req->channels[ii]->hw_value;
 			}
 		}
+#endif
+		common->bgscan_info.num_user_channels = scan_req->n_channels;
+		for (ii = 0; ii < scan_req->n_channels; ii++) {
+			common->bgscan_info.user_channels[ii] =
+				scan_req->channels[ii]->hw_value;
+		}
 		common->hwscan_en = true;
 		if (!rsi_send_bgscan_params(common, 1)) {
+			mutex_lock(&common->bgscan_lock);
+			common->bgscan_in_prog = true;
+			mutex_unlock(&common->bgscan_lock);
 			if (scan_req->n_ssids > MAX_HW_SCAN_SSID) {
 				n = 0;
 				cfg_ssid = &scan_req->ssids[n];
@@ -494,7 +530,6 @@ static int rsi_mac80211_hw_scan_start(struct ieee80211_hw *hw,
 					"hw scan ssid's\n", cfg_ssid->ssid,
 					scan_req->n_ssids);
 			}
-			rsi_send_probe_request(common, scan_req, n, 0, 1);
 			if (!rsi_send_bgscan_probe_req(common)) {
 				redpine_dbg(INFO_ZONE,
 					"Background scan started\n");
@@ -507,7 +542,7 @@ static int rsi_mac80211_hw_scan_start(struct ieee80211_hw *hw,
         return 0;
 }
 
-void rsi_mac80211_hw_scan_cancel(struct ieee80211_hw *hw,
+void redpine_mac80211_hw_scan_cancel(struct ieee80211_hw *hw,
 				 struct ieee80211_vif *vif)
 {
 	struct rsi_hw *adapter = hw->priv;
@@ -519,7 +554,7 @@ void rsi_mac80211_hw_scan_cancel(struct ieee80211_hw *hw,
 	mutex_lock(&common->mutex);
 
 	common->hw_scan_cancel = true;
-
+#if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 20, 17)
 	if (common->scan_in_prog) {
 		common->scan_in_prog = false;
 		rsi_wait_event(&common->cancel_hw_scan_event,
@@ -527,14 +562,13 @@ void rsi_mac80211_hw_scan_cancel(struct ieee80211_hw *hw,
 		rsi_reset_event(&common->cancel_hw_scan_event);
 		common->scan_request = NULL;
 	}
-	
-	if (common->bgscan_en) {
+#endif
+	if (common->bgscan_in_prog) {
 		if (bss->assoc) {
 			rsi_wait_event(&common->cancel_hw_scan_event,
 				       EVENT_WAIT_FOREVER);
 			rsi_reset_event(&common->cancel_hw_scan_event);
 		} else {
-			common->bgscan_en = 0;
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0))
 			info.aborted = false;
 			ieee80211_scan_completed(adapter->hw, &info);
@@ -546,8 +580,7 @@ void rsi_mac80211_hw_scan_cancel(struct ieee80211_hw *hw,
 	common->hw_scan_cancel = false;
 	mutex_unlock(&common->mutex);
 }
-EXPORT_SYMBOL_GPL(rsi_mac80211_hw_scan_cancel);
-#endif
+EXPORT_SYMBOL_GPL(redpine_mac80211_hw_scan_cancel);
 
 /**
  * redpine_mac80211_detach() - This function is used to de-initialize the
@@ -559,9 +592,7 @@ EXPORT_SYMBOL_GPL(rsi_mac80211_hw_scan_cancel);
 void redpine_mac80211_detach(struct rsi_hw *adapter)
 {
 	struct ieee80211_hw *hw = adapter->hw;
-#ifdef CONFIG_REDPINE_HW_SCAN_OFFLOAD
 	struct rsi_common *common = adapter->priv;
-#endif
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 7, 0))
 	enum nl80211_band band;
 #else
@@ -570,9 +601,7 @@ void redpine_mac80211_detach(struct rsi_hw *adapter)
 
 	redpine_dbg(INFO_ZONE, "Detach mac80211...\n");
 
-#ifdef CONFIG_REDPINE_HW_SCAN_OFFLOAD
 	flush_workqueue(common->scan_workqueue);
-#endif
 	if (hw) {
 		ieee80211_stop_queues(hw);
 		ieee80211_unregister_hw(hw);
@@ -654,12 +683,10 @@ static void rsi_mac80211_tx(struct ieee80211_hw *hw,
 	struct ieee80211_vif *vif = adapter->vifs[adapter->sc_nvifs - 1];
 	struct ieee80211_bss_conf *bss = &adapter->vifs[0]->bss_conf;
 
-#ifndef CONFIG_REDPINE_P2P
 	if (rsi_validate_mac_addr(common, wlh->addr2)) {
 		ieee80211_free_txskb(common->priv->hw, skb);
 		return;
 	}
-#endif
 
 #ifdef CONFIG_REDPINE_WOW
 	if (common->wow_flags & RSI_WOW_ENABLED) {
@@ -671,19 +698,9 @@ static void rsi_mac80211_tx(struct ieee80211_hw *hw,
 		ieee80211_free_txskb(common->priv->hw, skb);
 		return;
 	}
-	if ((!bss->assoc) && (vif->type == NL80211_IFTYPE_AP) &&
+	if (((!bss->assoc) || (vif->type == NL80211_IFTYPE_AP)) &&
 	    (adapter->ps_state == PS_ENABLED))
 		rsi_disable_ps(adapter);
-
-	if ((common->coex_mode == 4) &&
-	    (vif->type == NL80211_IFTYPE_STATION) &&
-	    ((ieee80211_is_probe_req(wlh->frame_control) ||
-	      (ieee80211_is_auth(wlh->frame_control))))) {
-		redpine_dbg(ERR_ZONE,
-			"Dropping Station packets in AP+BT dual mode\n");
-		ieee80211_free_txskb(common->priv->hw, skb);
-		return;
-	}
 
 #if defined(CONFIG_REDPINE_BT_ALONE) && !defined(CONFIG_REDPINE_COEX_MODE)
         ieee80211_free_txskb(common->priv->hw, skb); 
@@ -705,15 +722,15 @@ static int rsi_mac80211_start(struct ieee80211_hw *hw)
 	struct rsi_hw *adapter = hw->priv;
 	struct rsi_common *common = adapter->priv;
 
-	redpine_dbg(ERR_ZONE, "===> Interface UP <===\n");
+	redpine_dbg(ERR_ZONE, "<==== Interface UP ====>\n");
 	mutex_lock(&common->mutex);
-
-#ifdef CONFIG_REDPINE_HW_SCAN_OFFLOAD
+#if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 20, 17)
 	common->scan_in_prog = false;
 #endif
 	common->iface_down = false;
         wiphy_rfkill_start_polling(hw->wiphy);
-	rsi_send_rx_filter_frame(common, 0);
+	if (common->driver_mode != SNIFFER_MODE)
+		rsi_send_rx_filter_frame(common, 0);
 
 	mutex_unlock(&common->mutex);
 
@@ -731,27 +748,29 @@ static void rsi_mac80211_stop(struct ieee80211_hw *hw)
 	struct rsi_hw *adapter = hw->priv;
 	struct rsi_common *common = adapter->priv;
 	
-	redpine_dbg(ERR_ZONE, "===> Interface DOWN <===\n");
+	redpine_dbg(ERR_ZONE, "<==== Interface DOWN ====>\n");
 
-#ifdef CONFIG_REDPINE_HW_SCAN_OFFLOAD
+#if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 20, 17)
 	cancel_work_sync(&common->scan_work);
-	cancel_work_sync(&common->scan_complete_work);
 #endif
 	mutex_lock(&common->mutex);
 	
 	common->iface_down = true;
-#ifdef CONFIG_REDPINE_HW_SCAN_OFFLOAD
+#if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 20, 17)
 	if (common->scan_in_prog) 
 		common->scan_in_prog = false;
 #endif
-
 	wiphy_rfkill_stop_polling(hw->wiphy);
 
 	/* Block all rx frames */
-	if (common->fsm_state == FSM_MAC_INIT_DONE)
-		rsi_send_rx_filter_frame(common, 0xffff);
+	if (common->driver_mode != SNIFFER_MODE) {
+		if (common->fsm_state == FSM_MAC_INIT_DONE)
+			rsi_send_rx_filter_frame(common, 0xffff);
+	}
 	
 	mutex_unlock(&common->mutex);
+	/* Let the device be in power save, even if the interface is down.*/
+	rsi_enable_ps(adapter);
 }
 
 /**
@@ -777,10 +796,11 @@ static int rsi_mac80211_add_interface(struct ieee80211_hw *hw,
 	if (!adapter)
 		return -ENODEV;
 	common = adapter->priv;
-
+	if (common->enabled_uapsd) {
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 0, 0))
-	vif->driver_flags |= IEEE80211_VIF_SUPPORTS_UAPSD;
+		vif->driver_flags |= IEEE80211_VIF_SUPPORTS_UAPSD;
 #endif
+	}
 
 	mutex_lock(&common->mutex);
 
@@ -819,6 +839,10 @@ static int rsi_mac80211_add_interface(struct ieee80211_hw *hw,
 		intf_mode = P2P_CLIENT_OPMODE;
 		common->p2p_enabled = 1;
 		break;
+	case NL80211_IFTYPE_MONITOR:
+		redpine_dbg(INFO_ZONE, "Monitor mode ");
+		intf_mode = STA_OPMODE;
+		break;
 	default:
 		redpine_dbg(ERR_ZONE, "Unsupported mode");
 		ret = -EINVAL;
@@ -841,13 +865,19 @@ static int rsi_mac80211_add_interface(struct ieee80211_hw *hw,
 			vap_status = VAP_UPDATE;
 		}
 	}
-	ret = rsi_set_vap_capabilities(common, intf_mode,
-				       vif->addr, vif_info->vap_id,
-				       vap_status);
-	if (ret) {
-		redpine_dbg(ERR_ZONE, "Failed to set VAP capabilities\n");
-		goto out;
+	if (common->driver_mode != SNIFFER_MODE) {
+		ret = rsi_set_vap_capabilities(common, intf_mode,
+						vif->addr, vif_info->vap_id,
+						vap_status);
+		if (ret) {
+			redpine_dbg(ERR_ZONE, "Failed to set VAP capabilities\n");
+			goto out;
+		}
+	} else {
+		mutex_unlock(&common->mutex);
+		return 0;
 	}
+
 	memset(vif_info->rx_bcmc_pn, 0, IEEE80211_CCMP_PN_LEN);
 	vif_info->rx_pn_valid = false;
 	vif_info->key = NULL;
@@ -1054,11 +1084,6 @@ static int rsi_channel_change(struct ieee80211_hw *hw)
 			return -EINVAL;
 		}
 		common->ap_channel = curchan;
-		if (vif->type == NL80211_IFTYPE_AP &&
-		    adapter->auto_chan_sel) {
-			redpine_dbg(INFO_ZONE, "ACS Final Channel selection");
-			adapter->auto_chan_sel = ACS_DISABLE;
-		}
 		return 0;
 	}
 	common->mac80211_cur_channel = channel;
@@ -1159,19 +1184,16 @@ static int rsi_mac80211_config(struct ieee80211_hw *hw,
 	mutex_lock(&common->mutex);
 
 	/* channel */
-	if (changed & IEEE80211_CONF_CHANGE_CHANNEL)
+	if (changed & IEEE80211_CONF_CHANGE_CHANNEL) {
+		if (!bss->assoc && (adapter->ps_state == PS_ENABLED))
+			rsi_disable_ps(adapter);
 		status = rsi_channel_change(hw);
+	}
 
 	/* listen interval */
 	if (changed & IEEE80211_CONF_CHANGE_LISTEN_INTERVAL) {
 		redpine_dbg(INFO_ZONE,
 			"listen_int = %d\n", conf->listen_interval);
-		if (bss->dtim_period < conf->listen_interval)
-			adapter->ps_info.num_bcns_per_lis_int =
-				bss->dtim_period;
-		else
-			adapter->ps_info.num_bcns_per_lis_int =
-				conf->listen_interval;
 	}
 
 	/* tx power */
@@ -1191,7 +1213,8 @@ static int rsi_mac80211_config(struct ieee80211_hw *hw,
 		unsigned long flags;
 
 		spin_lock_irqsave(&adapter->ps_lock, flags);
-		if ((conf->flags & IEEE80211_CONF_PS) && (adapter->ps_state == PS_NONE))
+		if ((conf->flags & IEEE80211_CONF_PS) &&
+			(adapter->ps_state == PS_NONE))
 			rsi_enable_ps(adapter);
 		else if (adapter->ps_state == PS_ENABLED)
 			rsi_disable_ps(adapter);
@@ -1202,7 +1225,7 @@ static int rsi_mac80211_config(struct ieee80211_hw *hw,
 	/* RTS threshold */
 	if (changed & WIPHY_PARAM_RTS_THRESHOLD) {
 		redpine_dbg(INFO_ZONE,"RTS threshold\n");
-		if ((common->rts_threshold) <= IEEE80211_MAX_RTS_THRESHOLD) {
+		if ((common->rts_threshold) < IEEE80211_MAX_RTS_THRESHOLD) {
 			redpine_dbg(INFO_ZONE,
 				"%s: Sending vap updates....\n", __func__);
 			status = rsi_send_vap_dynamic_update(common);
@@ -1291,6 +1314,7 @@ static void rsi_mac80211_bss_info_changed(struct ieee80211_hw *hw,
 	struct ieee80211_bss_conf *bss = &vif->bss_conf;
 	struct ieee80211_conf *conf = &hw->conf;
 	u16 rx_filter_word = 0;
+	u8 addr[ETH_ALEN] = {0};
 
 	redpine_dbg(INFO_ZONE, "%s: BSS status changed; changed=%08x\n",
 		__func__, changed);
@@ -1311,6 +1335,8 @@ static void rsi_mac80211_bss_info_changed(struct ieee80211_hw *hw,
 					  ALLOW_CTRL_ASSOC_PEER |
 					  ALLOW_MGMT_ASSOC_PEER |
 					  0);
+			if (adapter->device_model == RSI_DEV_9116)
+				rx_filter_word |= DISALLOW_BEACONS;
 			rsi_send_rx_filter_frame(common, rx_filter_word);
 		}
 		redpine_dbg(INFO_ZONE,
@@ -1327,11 +1353,8 @@ static void rsi_mac80211_bss_info_changed(struct ieee80211_hw *hw,
 				      bss->bssid, bss->qos, bss->aid, NULL, 0,
 				      bss->assoc_capability);
 
-		/* Update DTIM period and listen interval */
-		adapter->ps_info.dtim_interval_duration = bss->dtim_period;
-		adapter->ps_info.listen_interval = conf->listen_interval;
 		redpine_dbg(INFO_ZONE, "Beacon_Int = %d Lis_Int = %d Dtim = %d\n",
-			bss->beacon_int, adapter->ps_info.num_bcns_per_lis_int,
+			bss->beacon_int, conf->listen_interval,
 			bss->dtim_period);
 
 		/* If UAPSD is updated send ps params */
@@ -1342,6 +1365,18 @@ static void rsi_mac80211_bss_info_changed(struct ieee80211_hw *hw,
 			}
 		} else
 			common->uapsd_bitmap = 0;
+	}
+
+	if ((vif->type == NL80211_IFTYPE_STATION) &&
+		    changed & BSS_CHANGED_BSSID) {
+		if(common->peer_notify_state == true && !bss_conf->assoc &&
+			!(changed & BSS_CHANGED_ASSOC) && !(memcmp(bss_conf->bssid, addr, ETH_ALEN))) {
+			rsi_send_sta_notify_frame(common, STA_OPMODE,
+						  STA_DISCONNECTED,
+						  common->sta_bssid, bss_conf->qos,
+						  bss_conf->aid, 0);
+
+		}
 	}
 
 	if ((vif->type == NL80211_IFTYPE_STATION) &&
@@ -1363,9 +1398,13 @@ static void rsi_mac80211_bss_info_changed(struct ieee80211_hw *hw,
 	if (changed & BSS_CHANGED_BEACON_INT) {
 		redpine_dbg(INFO_ZONE, "%s: Changed Beacon interval: %d\n",
 			__func__, bss_conf->beacon_int);
-		common->beacon_interval = bss->beacon_int; 
-		adapter->ps_info.listen_interval =
-			bss->beacon_int * adapter->ps_info.num_bcns_per_lis_int;
+		if (common->beacon_interval != bss->beacon_int) {
+			common->beacon_interval = bss->beacon_int;
+			if(vif->type == NL80211_IFTYPE_AP) 
+				rsi_set_vap_capabilities(common, AP_OPMODE,
+						vif->addr, common->last_vap_id,
+						VAP_UPDATE);
+		}
 	}
 
 	if ((changed & BSS_CHANGED_BEACON_ENABLED) &&
@@ -1378,6 +1417,19 @@ static void rsi_mac80211_bss_info_changed(struct ieee80211_hw *hw,
 			redpine_dbg(INFO_ZONE, "===> BEACON DISABLED <===\n");
 			common->beacon_enabled = 0;
 		}
+	}
+	if ((vif->type == NL80211_IFTYPE_AP) && common->beacon_enabled &&
+			adapter->auto_chan_sel) {
+		redpine_dbg(MGMT_DEBUG_ZONE, "ACS Final Channel selection\n");
+		adapter->auto_chan_sel = ACS_DISABLE;
+	}
+	if (changed & BSS_CHANGED_ERP_CTS_PROT) {
+		redpine_dbg(ERR_ZONE, "%s: Change of ERP INFO: %d\n",
+				__func__, bss_conf->use_cts_prot);
+		common->use_protection = bss_conf->use_cts_prot;
+		redpine_dbg(ERR_ZONE,
+				"%s: Sending vap updates....\n", __func__);
+		rsi_send_vap_dynamic_update(common);
 	}
 
 	mutex_unlock(&common->mutex);
@@ -1427,6 +1479,7 @@ static int rsi_mac80211_conf_tx(struct ieee80211_hw *hw,
 	struct rsi_hw *adapter = hw->priv;
 	struct rsi_common *common = adapter->priv;
 	u8 idx = 0;
+	bool wmm_config_complete = 0;
 
 	if (queue >= IEEE80211_NUM_ACS)
 		return 0;
@@ -1464,6 +1517,10 @@ static int rsi_mac80211_conf_tx(struct ieee80211_hw *hw,
 		common->uapsd_bitmap |= idx;
 	else
 		common->uapsd_bitmap &= (~idx);
+	if (queue == (IEEE80211_NUM_ACS - 1))
+		wmm_config_complete = 1;
+	if ((common->beacon_enabled && wmm_config_complete))
+		rsi_load_radio_caps(common);
 
 	mutex_unlock(&common->mutex);
 	return 0;
@@ -1493,7 +1550,7 @@ static int rsi_hal_key_config(struct ieee80211_hw *hw,
 	else
 		key_type = RSI_GROUP_KEY;
 
-	redpine_dbg(ERR_ZONE, "%s: Cipher 0x%x key_type: %d key_len: %d\n",
+	redpine_dbg(INFO_ZONE, "%s: Cipher 0x%x key_type: %d key_len: %d\n",
 		__func__, key->cipher, key_type, key->keylen);
 	redpine_dbg(INFO_ZONE, "hw_key_idx %d\n", key->hw_key_idx);
 
@@ -1564,7 +1621,10 @@ static int rsi_mac80211_set_key(struct ieee80211_hw *hw,
 	mutex_lock(&common->mutex);
 	switch (cmd) {
 	case SET_KEY:
-		secinfo->security_enable = true;
+		redpine_dbg(MGMT_DEBUG_ZONE,
+			"<==== SENDING INSTALL %s KEY FRAME ====>\n",
+			(key->flags & IEEE80211_KEY_FLAG_PAIRWISE) ?
+			"PAIR_WISE":"GROUP");
 		status = rsi_hal_key_config(hw, vif, key, sta);
 		if (status) {
 			mutex_unlock(&common->mutex);
@@ -1618,15 +1678,13 @@ static int rsi_mac80211_set_key(struct ieee80211_hw *hw,
 		}
 		key->hw_key_idx = key->keyidx;
 		key->flags |= IEEE80211_KEY_FLAG_GENERATE_IV;
-
-		redpine_dbg(ERR_ZONE, "%s: RSI set_key\n", __func__);
 		break;
 
 	case DISABLE_KEY:
-		if ((vif->type == NL80211_IFTYPE_STATION) ||
-		    (vif->type == NL80211_IFTYPE_P2P_CLIENT))
-			secinfo->security_enable = false;
-		redpine_dbg(ERR_ZONE, "%s: RSI del key\n", __func__);
+		redpine_dbg(MGMT_DEBUG_ZONE,
+			"<==== SENDING DELETE %s KEY FRAME ====>\n",
+			(key->flags & IEEE80211_KEY_FLAG_PAIRWISE) ?
+			"PAIR_WISE":"GROUP");
 		if (vif_info->key) {
 			vif_info->prev_keyid = vif_info->key->keyidx;
 			memcpy(vif_info->rx_bcmc_pn_prev, vif_info->rx_bcmc_pn,
@@ -1662,7 +1720,6 @@ static int rsi_mac80211_set_key(struct ieee80211_hw *hw,
  *
  * Return: status: 0 on success, negative error code on failure.
  */
-#ifndef CONFIG_CARACALLA_BOARD
 #if (LINUX_VERSION_CODE < KERNEL_VERSION(4, 4, 0))
 static int rsi_mac80211_ampdu_action(struct ieee80211_hw *hw,
 				     struct ieee80211_vif *vif,
@@ -1688,12 +1745,6 @@ static int rsi_mac80211_ampdu_action(struct ieee80211_hw *hw,
 				     struct ieee80211_vif *vif,
 				     struct ieee80211_ampdu_params *params)
 #endif
-#else
-static int rsi_mac80211_ampdu_action(struct ieee80211_hw *hw,
-				     struct ieee80211_vif *vif,
-				     struct ieee80211_ampdu_params *params)
-#endif
-	
 {
 	int status = 1;
 	struct rsi_hw *adapter = hw->priv;
@@ -1705,8 +1756,7 @@ static int rsi_mac80211_ampdu_action(struct ieee80211_hw *hw,
 
 #if (((LINUX_VERSION_CODE >= KERNEL_VERSION(4, 4, 69)) && \
       (LINUX_VERSION_CODE < KERNEL_VERSION(4, 5, 0))) || \
-     (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 6, 0)) || \
-     (defined(CONFIG_CARACALLA_BOARD)))
+     (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 6, 0)))
 	u16 tid = params->tid;
 	u8 buf_size = params->buf_size;
 	enum ieee80211_ampdu_mlme_action action = params->action;
@@ -1722,8 +1772,7 @@ static int rsi_mac80211_ampdu_action(struct ieee80211_hw *hw,
 
 #if (((LINUX_VERSION_CODE >= KERNEL_VERSION(4, 4, 69)) && \
       (LINUX_VERSION_CODE < KERNEL_VERSION(4, 5, 0))) || \
-     (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 6, 0)) || \
-     (defined(CONFIG_CARACALLA_BOARD)))
+     (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 6, 0)))
 	seq_no = params->ssn;
 #else
 	if (ssn != NULL)
@@ -1839,9 +1888,37 @@ static int rsi_mac80211_set_rts_threshold(struct ieee80211_hw *hw,
 
 	mutex_lock(&common->mutex);
 	common->rts_threshold = value;
+	rsi_send_vap_dynamic_update(common);
 	mutex_unlock(&common->mutex);
 
 	return 0;
+}
+
+/**
+ * rsi_get_rate_code() - This function parse the bitmap to find the rate code.
+ * @bitmap: bitmap containing rate indices.
+ * @band: band info of the current state
+ * @mcs: 1 -> bitmap is containing mcs rate indices.
+ *       0 -> bitmap is containing legacy rate indices.
+ * Return: returns rate code.
+ */
+static u16 rsi_get_rate_code(u16 bitmap, enum nl80211_band band, bool mcs) 
+{
+	int i = 0;
+	if(bitmap & (bitmap - 1)) /*Making sure only 1 bit is set in bitmap*/
+		return 0xFF;
+
+	while(!(bitmap & BIT(i)) && (i < 16)) {
+		i++;
+	}
+
+	if(mcs) 
+		return (u16)rsi_mcsrates[i];
+	else {
+		if(band == NL80211_BAND_5GHZ) 
+			i += 4;
+		return (u16)(rsi_rates[i].hw_value);
+	}
 }
 
 /**
@@ -1859,19 +1936,54 @@ static int rsi_mac80211_set_rate_mask(struct ieee80211_hw *hw,
 	struct rsi_hw *adapter = hw->priv;
 	struct rsi_common *common = adapter->priv;
 	enum nl80211_band band = hw->conf.chandef.chan->band;
+	u16 legacy = 0 ,rate = 0, reject_command;
+	u8 mcs = 0;
+	int status = 0;
 
 	mutex_lock(&common->mutex);
 	common->fixedrate_mask[band] = 0;
 
+#if 0
 	if (mask->control[band].legacy == 0xfff) {
 		common->fixedrate_mask[band] =
 			(mask->control[band].ht_mcs[0] << 12);
 	} else {
 		common->fixedrate_mask[band] = mask->control[band].legacy;
 	}
+#endif
+
+	mcs = mask->control[band].ht_mcs[0];
+	legacy = mask->control[band].legacy;
+
+	reject_command = (mcs == MCS_RATE_MAP) && 
+		(legacy == (band ? _5G_LEGACY_RATE_MAP : _2G_LEGACY_RATE_MAP));
+
+	if(reject_command) {
+		mutex_unlock(&common->mutex);
+		return -EINVAL;
+	}
+
+	if((mcs == 0) || (legacy == 0))  /* Disabling the fixed rate */
+		common->fixed_rate_en = 0;
+	else {  /* Selecting the fixed rate */
+		if (mcs != MCS_RATE_MAP)
+			rate = rsi_get_rate_code((u16)mcs, band, true);
+		else
+			rate = rsi_get_rate_code(legacy, band, false);
+
+		if(rate == 0xFF) {
+			mutex_unlock(&common->mutex);
+			return -EINVAL;
+		}
+
+		common->fixed_rate_en = 1;
+		common->fixed_rate = rate;
+	}
+	status = rsi_send_vap_dynamic_update(common);
+
 	mutex_unlock(&common->mutex);
 
-	return 0;
+	return status;
 }
 
 /**
@@ -2077,7 +2189,10 @@ static int rsi_fill_rx_status(struct ieee80211_hw *hw,
 
 	rxs->signal = -(rssi);
 
-	rxs->band = common->band;
+	if (channel >= 1 && channel <= 14)
+		rxs->band = NL80211_BAND_2GHZ;
+	else if (channel >= 32 && channel <= 173)
+		rxs->band = NL80211_BAND_5GHZ;
 
 	freq = ieee80211_channel_to_frequency(channel, rxs->band);
 
@@ -2089,21 +2204,24 @@ static int rsi_fill_rx_status(struct ieee80211_hw *hw,
 			memmove(skb->data + 4, skb->data, hdrlen);
 			skb_pull(skb, 4);
 		} else {
-			if (skb->len < (hdrlen + IEEE80211_CCMP_HDR_LEN)) {
-				redpine_dbg(ERR_ZONE, "Invalid encrypted packet\n");
-				dev_kfree_skb(skb);
-				return -EINVAL;
+			if (common->driver_mode != SNIFFER_MODE) {
+				if (skb->len < (hdrlen + IEEE80211_CCMP_HDR_LEN)) {
+					redpine_dbg(ERR_ZONE,
+						"Invalid encrypted packet\n");
+					dev_kfree_skb(skb);
+					return -EINVAL;
+				}
+				if (rsi_validate_pn(adapter, hdr) < 0) {
+					redpine_dbg(INFO_ZONE,
+							"Invalid RX PN; Dropping\n");
+					dev_kfree_skb(skb);
+					return -EINVAL;
+				}
+				memmove(skb->data + IEEE80211_CCMP_HDR_LEN,
+					skb->data, hdrlen);
+				skb_pull(skb, IEEE80211_CCMP_HDR_LEN);
+				rxs->flag |= RX_FLAG_MMIC_STRIPPED;
 			}
-			if (rsi_validate_pn(adapter, hdr) < 0) {
-				redpine_dbg(INFO_ZONE,
-					"Invalid RX PN; Dropping\n");
-				dev_kfree_skb(skb);
-				return -EINVAL;
-			}
-			memmove(skb->data + IEEE80211_CCMP_HDR_LEN, skb->data,
-				hdrlen);
-			skb_pull(skb, IEEE80211_CCMP_HDR_LEN);
-			rxs->flag |= RX_FLAG_MMIC_STRIPPED;
 		}
 		rxs->flag |= RX_FLAG_DECRYPTED;
 		rxs->flag |= RX_FLAG_IV_STRIPPED;
@@ -2147,6 +2265,14 @@ void rsi_indicate_pkt_to_os(struct rsi_common *common,
 	if (rsi_fill_rx_status(hw, skb, common, rx_status))
 		return;
 
+	if (common->driver_mode == SNIFFER_MODE) {
+		if (skb->len <= 4) {
+			redpine_dbg(ERR_ZONE,
+			"Dropping pkt of length less than or equal to FCS\n");
+			dev_kfree_skb(skb);
+			return;
+		}
+	}
 	redpine_dbg(MGMT_RX_ZONE, "RX Packet Type: %s\n",
 		dot11_pkt_type(skb->data[0]));
 	rsi_hex_dump(DATA_RX_ZONE, "802.11 RX packet", skb->data, skb->len);
@@ -2339,93 +2465,22 @@ static int rsi_mac80211_sta_remove(struct ieee80211_hw *hw,
 		common->vif_info[0].seq_start = 0;
 		common->secinfo.ptk_cipher = 0;
 		common->secinfo.gtk_cipher = 0;
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(4, 2, 0))
+		common->hw_scan_count = 0;
+		common->user_channels_count = 0;
+#endif
+		common->send_initial_bgscan_chan = false;
 		if (common->bgscan_en) {
-			if (!rsi_send_bgscan_params(common, 0)) {
+			if (!rsi_send_bgscan_params(common, 0))
 				common->bgscan_en = 0;
-			}
 			common->hwscan_en = false;
 		}
-
 		if (!common->iface_down)
 			rsi_send_rx_filter_frame(common, 0);
 	}
 	mutex_unlock(&common->mutex);
 	return 0;
 }
-
-#ifndef CONFIG_REDPINE_HW_SCAN_OFFLOAD
-#if (LINUX_VERSION_CODE <= KERNEL_VERSION(3, 18, 0))
-static void rsi_mac80211_sw_scan_start(struct ieee80211_hw *hw)
-#else
-static void rsi_mac80211_sw_scan_start(struct ieee80211_hw *hw,
-				       struct ieee80211_vif *vif,
-				       const u8 *mac_addr)
-#endif
-{
-	struct rsi_hw *adapter = hw->priv;
-	struct rsi_common *common = adapter->priv;
-	struct ieee80211_bss_conf *bss = &adapter->vifs[0]->bss_conf;
-
-	if (common->fsm_state != FSM_MAC_INIT_DONE)
-		return;
-
-#ifdef CONFIG_REDPINE_WOW
-	if (common->wow_flags & RSI_WOW_ENABLED)
-		return;
-#endif
-
-	if (common->p2p_enabled)
-		return;
-	if (!bss->assoc) {
-		if (common->antenna_diversity)
-			rsi_trigger_antenna_change(common);
-		return;
-	}
-
-	/* Upon connection, make scan count to 0 */
-	common->rsi_scan_count = 0;
-	mutex_lock(&common->mutex);
-
-	if (!rsi_send_bgscan_params(common, 1)) {
-		if (!rsi_send_bgscan_probe_req(common)) {
-			redpine_dbg(INFO_ZONE,
-				"Background scan started\n");
-			common->bgscan_en = 1;
-		}
-	}
-	
-	mutex_unlock(&common->mutex);
-
-	return ;
-}
-
-#if (LINUX_VERSION_CODE <= KERNEL_VERSION(3, 18, 0))
-static void rsi_mac80211_sw_scan_stop(struct ieee80211_hw *hw)
-#else
-static void rsi_mac80211_sw_scan_stop(struct ieee80211_hw *hw,
-				      struct ieee80211_vif *vif)
-#endif
-{
-	struct rsi_hw *adapter = hw->priv;
-	struct rsi_common *common = adapter->priv;
-
-	if (common->p2p_enabled)
-		return;
-
-	mutex_lock(&common->mutex);
-	
-	if (common->bgscan_en) {
-		if (!rsi_send_bgscan_params(common, 0)) {
-			common->bgscan_en = 0;
-			redpine_dbg(INFO_ZONE,"Bg scan stopped");
-		}
-	}
-
-	mutex_unlock(&common->mutex);
-
-	return;
-}
-#endif
 
 /**
  * rsi_mac80211_set_antenna() - This function is used to configure
@@ -2594,7 +2649,6 @@ static void rsi_reg_notify(struct wiphy *wiphy,
 		}
 	}
 
-#ifndef CONFIG_REDPINE_HW_SCAN_OFFLOAD 
 	/* If DFS region or country is changed configure back ground scan
 	 * params to device again */
 	if ((adapter->dfs_region != region_code) ||
@@ -2607,7 +2661,6 @@ static void rsi_reg_notify(struct wiphy *wiphy,
 			common->bgscan_en = 1;
 		}
 	}
-#endif
 
 	if (region_code == NL80211_DFS_UNSET)
 		region_code = NL80211_DFS_WORLD;
@@ -2733,7 +2786,6 @@ static int rsi_mac80211_suspend(struct ieee80211_hw *hw,
 	/* Cancel back ground scan in suspend */
 	if (common->bgscan_en) {
 		if (!rsi_send_bgscan_params(common, 0)) {
-			common->bgscan_en = 0;
 			redpine_dbg(INFO_ZONE,"Bg scan canceled");
 		}
 	}
@@ -2770,6 +2822,11 @@ static int rsi_mac80211_resume(struct ieee80211_hw *hw)
 			  ALLOW_MGMT_ASSOC_PEER |
 			  0);
 	rsi_send_rx_filter_frame(common, rx_filter_word);
+	if (common->bgscan_en) {
+		if (!rsi_send_bgscan_params(common, 1)) {
+			redpine_dbg(INFO_ZONE,"Bg scan enabled");
+		}
+	}
 	mutex_unlock(&common->mutex);
 #endif
 
@@ -2869,10 +2926,18 @@ void rsi_roc_timeout(struct timer_list *t)
 	mutex_unlock(&common->mutex);
 }
 
+#if (LINUX_VERSION_CODE > KERNEL_VERSION(5, 4, 0))
 static int rsi_mac80211_cancel_roc(struct ieee80211_hw *hw, struct ieee80211_vif *vif)
 {
 	struct rsi_hw *adapter = hw->priv;
 	struct rsi_common *common = adapter->priv;
+#else
+static int rsi_mac80211_cancel_roc(struct ieee80211_hw *hw)
+{
+	struct rsi_hw *adapter = hw->priv;
+	struct rsi_common *common = adapter->priv;
+	struct ieee80211_vif *vif = common->roc_vif;
+#endif
 	struct vif_priv *vif_info = (struct vif_priv *)vif->drv_priv;
 	enum opmode intf_mode; 
 	
@@ -2976,7 +3041,7 @@ out:
 	return status;
 }
 
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 1, 0))
+#if (LINUX_VERSION_CODE > KERNEL_VERSION(4, 1, 0))
 static void rsi_mac80211_event_callback(struct ieee80211_hw *hw,
 					struct ieee80211_vif *vif,
 					const struct ieee80211_event *event)
@@ -2986,9 +3051,15 @@ static void rsi_mac80211_event_callback(struct ieee80211_hw *hw,
 	struct ieee80211_bss_conf *bss = &adapter->vifs[0]->bss_conf;
 
 	if (event->type == MLME_EVENT && event->u.mlme.data == ASSOC_EVENT &&
-	    event->u.mlme.status == MLME_TIMEOUT) {
-		redpine_dbg(ERR_ZONE, "%s: ASSOC Timeout: reason = %d\n",
-			__func__, event->u.mlme.reason);
+	   (event->u.mlme.status == MLME_TIMEOUT ||
+	    event->u.mlme.status == MLME_DENIED)) {
+		if (event->u.mlme.status == MLME_TIMEOUT) {
+			redpine_dbg(ERR_ZONE, "%s: ASSOC Timeout: reason = %d\n",
+				 __func__, event->u.mlme.reason);
+		} else {
+			redpine_dbg(ERR_ZONE, "%s: ASSOC Denied: reason = %d\n",
+				 __func__, event->u.mlme.reason);
+		}
 		rsi_send_sta_notify_frame(common, STA_OPMODE,
 					  STA_DISCONNECTED,
 					  bss->bssid, bss->qos,
@@ -3022,18 +3093,14 @@ static struct ieee80211_ops mac80211_ops = {
 	.suspend = rsi_mac80211_suspend,
 	.resume  = rsi_mac80211_resume,
 #endif
-#ifdef CONFIG_REDPINE_HW_SCAN_OFFLOAD
 	.hw_scan          = rsi_mac80211_hw_scan_start,
-	.cancel_hw_scan   = rsi_mac80211_hw_scan_cancel, 
-#else
-	.sw_scan_start = rsi_mac80211_sw_scan_start,
-	.sw_scan_complete = rsi_mac80211_sw_scan_stop,
-#endif
+	.cancel_hw_scan   = redpine_mac80211_hw_scan_cancel, 
 	.remain_on_channel = rsi_mac80211_roc,
 	.cancel_remain_on_channel = rsi_mac80211_cancel_roc,
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 1, 0))
+#if (LINUX_VERSION_CODE > KERNEL_VERSION(4, 1, 0))
 	.event_callback = rsi_mac80211_event_callback,
 #endif
+	.start_ap = rsi_start_ap,
 };
 
 /**
@@ -3071,20 +3138,32 @@ int rsi_mac80211_attach(struct rsi_common *common)
 	ieee80211_hw_set(hw, AMPDU_AGGREGATION);
 	ieee80211_hw_set(hw, SUPPORTS_PS);
 	ieee80211_hw_set(hw, SUPPORTS_DYNAMIC_PS);
-//	ieee80211_hw_set(hw, CONNECTION_MONITOR);
+	if (adapter->device_model == RSI_DEV_9116)
+		ieee80211_hw_set(hw, CONNECTION_MONITOR);
 	ieee80211_hw_set(hw, SPECTRUM_MGMT);
 	ieee80211_hw_set(hw, MFP_CAPABLE);
 	ieee80211_hw_set(hw, SINGLE_SCAN_ON_ALL_BANDS);
+	if (common->driver_mode == SNIFFER_MODE) {
+		ieee80211_hw_set(hw, RX_INCLUDES_FCS);
+		ieee80211_hw_set(hw, WANT_MONITOR_VIF);
+	}
+
 #else
 	hw->flags = IEEE80211_HW_SIGNAL_DBM |
 		    IEEE80211_HW_HAS_RATE_CONTROL |
 		    IEEE80211_HW_AMPDU_AGGREGATION |
 		    IEEE80211_HW_SUPPORTS_PS |
 		    IEEE80211_HW_SUPPORTS_DYNAMIC_PS |
-	//	    IEEE80211_HW_CONNECTION_MONITOR |
 		    IEEE80211_HW_SPECTRUM_MGMT |
 		    IEEE80211_HW_MFP_CAPABLE |
 		    0;
+	if (adapter->device_model == RSI_DEV_9116)
+		hw->flags |= IEEE80211_HW_CONNECTION_MONITOR;
+	if (common->driver_mode == SNIFFER_MODE) {
+		hw->flags |= IEEE80211_HW_RX_INCLUDES_FCS |
+			IEEE80211_HW_WANT_MONITOR_VIF;
+	}
+
 #endif
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 6, 0))
@@ -3097,9 +3176,13 @@ int rsi_mac80211_attach(struct rsi_common *common)
 	hw->max_rates = 1;
 	hw->max_rate_tries = MAX_RETRIES;
 	hw->uapsd_queues = IEEE80211_MARKALL_UAPSD_QUEUES;
-	hw->uapsd_max_sp_len = IEEE80211_WMM_IE_STA_QOSINFO_SP_ALL;
-	hw->max_tx_aggregation_subframes = 8;
-	hw->max_rx_aggregation_subframes = 8;
+	hw->uapsd_max_sp_len = common->max_sp_len;
+	if (adapter->device_model == RSI_DEV_9116)
+		hw->max_tx_aggregation_subframes = TX_AGGR_LIMIT_FOR_RS9116;
+	else
+		hw->max_tx_aggregation_subframes = TX_AGGR_LIMIT_FOR_RS9113;
+
+	hw->max_rx_aggregation_subframes = RX_AGGR_LIMIT_FOR_RS9116;
 
 	rsi_register_rates_channels(adapter, NL80211_BAND_2GHZ);
 	wiphy->bands[NL80211_BAND_2GHZ] =
@@ -3118,6 +3201,7 @@ int rsi_mac80211_attach(struct rsi_common *common)
 
 	wiphy->interface_modes = BIT(NL80211_IFTYPE_STATION) |
 				 BIT(NL80211_IFTYPE_AP) |
+				 BIT(NL80211_IFTYPE_MONITOR) |
 				 BIT(NL80211_IFTYPE_P2P_DEVICE) |
 				 BIT(NL80211_IFTYPE_P2P_CLIENT) |
 				 BIT(NL80211_IFTYPE_P2P_GO);
@@ -3132,18 +3216,16 @@ int rsi_mac80211_attach(struct rsi_common *common)
 
 	wiphy->max_ap_assoc_sta = rsi_max_ap_stas[common->oper_mode - 1];
 	common->max_stations = wiphy->max_ap_assoc_sta;
-	redpine_dbg(ERR_ZONE, "Max Stations Allowed = %d\n", common->max_stations);
+	redpine_dbg(INFO_ZONE, "Max Stations Allowed = %d\n", common->max_stations);
 
 	wiphy->max_scan_ssids = 16;
-#ifdef CONFIG_REDPINE_HW_SCAN_OFFLOAD
 	wiphy->max_scan_ie_len = 256;
-#endif	
 	/* AP Parameters */
 	wiphy->flags = WIPHY_FLAG_REPORTS_OBSS;
 	wiphy->flags |= WIPHY_FLAG_AP_UAPSD;
-	wiphy->features |= NL80211_FEATURE_INACTIVITY_TIMER;
+	/* wiphy->features |= NL80211_FEATURE_INACTIVITY_TIMER;
 
-	/*wiphy->regulatory_flags = (REGULATORY_STRICT_REG |
+	wiphy->regulatory_flags = (REGULATORY_STRICT_REG |
 				   REGULATORY_CUSTOM_REG);
 	wiphy_apply_custom_regulatory(wiphy,&rsi_regdom);*/
 	wiphy->reg_notifier = rsi_reg_notify;
@@ -3164,11 +3246,17 @@ int rsi_mac80211_attach(struct rsi_common *common)
 //			    NL80211_FEATURE_P2P_GO_OPPPS);
 #endif
 
+	if (common->coex_mode > 1)
+		wiphy->flags |= WIPHY_FLAG_PS_ON_BY_DEFAULT;
+
 	status = ieee80211_register_hw(hw);
 	if (status) {
 		redpine_dbg(ERR_ZONE, "Failed to register to mac80211\n");
 		return status;
 	}
-
+	/* Interface is just enabled, if nothing(station or AP) is running
+	 * on this wifi interface, better let it be in power save mode.
+	 */
+	rsi_enable_ps(adapter);
 	return redpine_init_dbgfs(adapter);
 }
