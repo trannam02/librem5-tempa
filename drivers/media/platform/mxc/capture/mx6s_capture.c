@@ -1818,6 +1818,37 @@ static int mx6s_vidioc_s_ctrl(struct file *file, void *fh,
 	return v4l2_s_ctrl(fh, ctrl_handler, a);
 }
 
+static int mx6s_vidioc_g_ctrl(struct file *file, void *fh,
+			      struct v4l2_control *a)
+{
+	struct mx6s_csi_dev *csi_dev = video_drvdata(file);
+	struct v4l2_subdev *sd = csi_dev->sd;
+	struct v4l2_ctrl_handler *ctrl_handler = sd->ctrl_handler;
+	return v4l2_g_ctrl(ctrl_handler, a);
+}
+
+static int mx6s_vidioc_g_ext_ctrls(struct file *file, void *fh,
+					struct v4l2_ext_controls *ctls)
+{
+	struct mx6s_csi_dev *csi_dev = video_drvdata(file);
+	struct v4l2_subdev *sd = csi_dev->sd;
+	struct v4l2_ctrl_handler *ctrl_handler = sd->ctrl_handler;
+	struct media_device *md = csi_dev->v4l2_dev.mdev;
+	struct video_device *vd = sd->devnode;
+	return v4l2_g_ext_ctrls(ctrl_handler, vd, md, ctls);
+}
+
+static int mx6s_vidioc_s_ext_ctrls(struct file *file, void *fh,
+		struct v4l2_ext_controls *ctls)
+{
+	struct mx6s_csi_dev *csi_dev = video_drvdata(file);
+	struct v4l2_subdev *sd = csi_dev->sd;
+	struct v4l2_ctrl_handler *ctrl_handler = sd->ctrl_handler;
+	struct media_device *md = csi_dev->v4l2_dev.mdev;
+	struct video_device *vd = sd->devnode;
+	return v4l2_s_ext_ctrls(fh, ctrl_handler, vd, md, ctls);
+}
+
 static int mx6s_vidioc_enum_framesizes(struct file *file, void *priv,
 					 struct v4l2_frmsizeenum *fsize)
 {
@@ -1921,6 +1952,9 @@ static const struct v4l2_ioctl_ops mx6s_csi_ioctl_ops = {
 	.vidioc_s_parm        = mx6s_vidioc_s_parm,
 	.vidioc_queryctrl	= mx6s_vidioc_queryctrl,
 	.vidioc_s_ctrl		= mx6s_vidioc_s_ctrl,
+	.vidioc_g_ctrl		= mx6s_vidioc_g_ctrl,
+	.vidioc_s_ext_ctrls	= mx6s_vidioc_s_ext_ctrls,
+	.vidioc_g_ext_ctrls	= mx6s_vidioc_g_ext_ctrls,
 	.vidioc_enum_framesizes = mx6s_vidioc_enum_framesizes,
 	.vidioc_enum_frameintervals = mx6s_vidioc_enum_frameintervals,
 };
