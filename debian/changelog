@@ -1,3 +1,13 @@
+linux-librem5 (5.11.6pureos1) byzantium; urgency=medium
+
+  [ Elias Rudberg ]
+  * [51877d8] Remove vdo part of tps6598x_rx_identity_reg struct
+
+  [ Martin Kepplinger ]
+  * [c7b208d] Merge tag 'v5.11.6' into stable/5.11.6
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 16 Mar 2021 12:02:49 +0100
+
 linux-librem5 (5.11.4pureos1~amber1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
