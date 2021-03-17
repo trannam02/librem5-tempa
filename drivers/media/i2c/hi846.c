@@ -43,16 +43,11 @@ struct hi846_mode {
 	/* Horizontal timing size */
 	u32 llp;
 
-	/* Default vertical timining size */
-	u32 fll_def;
-
-	/* Min vertical timining size */
-	u32 fll_min;
-
 	/* Link frequency needed for this resolution */
 	u8 link_freq_index;
 
 	u16 fps;
+	/* vertical timining size */
 	u16 frame_len;
 	const struct hi846_reg_list reg_list_config;
 	const struct hi846_reg_list reg_list_2lane;
@@ -379,9 +374,7 @@ static const struct hi846_mode supported_modes[] = {
 		.link_freq_index = FREQ_INDEX_640,
 		.fps = 120,
 		.frame_len = 631,
-		.fll_def = 0x0277,
-		.fll_min = 0x0277,
-		.llp = 0x0ed8,
+		.llp = HI846_LINE_LENGTH,
 		.reg_list_config = {
 			.num_of_regs = ARRAY_SIZE(mode_640x480_config),
 			.regs = mode_640x480_config,
@@ -397,9 +390,7 @@ static const struct hi846_mode supported_modes[] = {
 		.link_freq_index = FREQ_INDEX_1280,
 		.fps = 90,
 		.frame_len = 842,
-		.fll_def = 0x034a,
-		.fll_min = 0x034a,
-		.llp = 0x0ed8,
+		.llp = HI846_LINE_LENGTH,
 		.reg_list_config = {
 			.num_of_regs = ARRAY_SIZE(mode_1280x720_config),
 			.regs = mode_1280x720_config,
@@ -419,8 +410,6 @@ static const struct hi846_mode supported_modes[] = {
 		.link_freq_index = FREQ_INDEX_1280,
 		.fps = 30,
 		.frame_len = 2526,
-		.fll_def = 2526,
-		.fll_min = 2526,
 		.llp = HI846_LINE_LENGTH,
 		.reg_list_config = {
 			.num_of_regs = ARRAY_SIZE(mode_1632x1224_config),
@@ -441,8 +430,6 @@ static const struct hi846_mode supported_modes[] = {
 		.link_freq_index = FREQ_INDEX_3264,
 		.fps = 30,
 		.frame_len = 2526,
-		.fll_def = 2526,
-		.fll_min = 2526,
 		.llp = HI846_LINE_LENGTH,
 		.reg_list_config = {
 			.num_of_regs = ARRAY_SIZE(mode_3264x2448_config),
@@ -812,11 +799,11 @@ static int hi846_init_controls(struct hi846 *hi846)
 			     hi846_calc_pixel_rate(hi846));
 	hi846->vblank = v4l2_ctrl_new_std(ctrl_hdlr, &hi846_ctrl_ops,
 					  V4L2_CID_VBLANK,
-					  hi846->cur_mode->fll_min -
+					  hi846->cur_mode->frame_len -
 					  hi846->cur_mode->height,
 					  HI846_FLL_MAX -
 					  hi846->cur_mode->height, 1,
-					  hi846->cur_mode->fll_def -
+					  hi846->cur_mode->frame_len -
 					  hi846->cur_mode->height);
 
 	h_blank = hi846->cur_mode->llp - hi846->cur_mode->width;
@@ -833,7 +820,7 @@ static int hi846_init_controls(struct hi846 *hi846)
 	v4l2_ctrl_new_std(ctrl_hdlr, &hi846_ctrl_ops, V4L2_CID_DIGITAL_GAIN,
 			  HI846_DGTL_GAIN_MIN, HI846_DGTL_GAIN_MAX,
 			  HI846_DGTL_GAIN_STEP, HI846_DGTL_GAIN_DEFAULT);
-	exposure_max = hi846->cur_mode->fll_def - HI846_EXPOSURE_MAX_MARGIN;
+	exposure_max = hi846->cur_mode->frame_len - HI846_EXPOSURE_MAX_MARGIN;
 	hi846->exposure = v4l2_ctrl_new_std(ctrl_hdlr, &hi846_ctrl_ops,
 					    V4L2_CID_EXPOSURE,
 					    HI846_EXPOSURE_MIN, exposure_max,
@@ -1184,9 +1171,9 @@ static int hi846_set_format(struct v4l2_subdev *sd,
 				 hi846_calc_pixel_rate(hi846));
 
 	/* Update limits and set FPS to default */
-	vblank_def = hi846->cur_mode->fll_def - hi846->cur_mode->height;
+	vblank_def = hi846->cur_mode->frame_len - hi846->cur_mode->height;
 	__v4l2_ctrl_modify_range(hi846->vblank,
-				 hi846->cur_mode->fll_min - hi846->cur_mode->height,
+				 hi846->cur_mode->frame_len - hi846->cur_mode->height,
 				 HI846_FLL_MAX - hi846->cur_mode->height, 1,
 				 vblank_def);
 	__v4l2_ctrl_s_ctrl(hi846->vblank, vblank_def);
