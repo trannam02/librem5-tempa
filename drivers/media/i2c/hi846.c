@@ -605,6 +605,8 @@ static const struct hi846_mode supported_modes[] = {
 			.num_of_regs = ARRAY_SIZE(mode_1632x1224_mipi_4lane),
 			.regs = mode_1632x1224_mipi_4lane,
 		},
+/* FIXME mipi errors on this mode */
+#if 0
 	},
 	{
 		.width = 3264,
@@ -625,6 +627,7 @@ static const struct hi846_mode supported_modes[] = {
 			.num_of_regs = ARRAY_SIZE(mode_3264x2448_mipi_4lane),
 			.regs = mode_3264x2448_mipi_4lane,
 		},
+#endif
 	}
 };
 
