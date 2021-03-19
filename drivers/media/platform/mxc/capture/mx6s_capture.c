@@ -14,6 +14,7 @@
 
 #include <asm/dma.h>
 #include <linux/clk.h>
+#include <linux/debugfs.h>
 #include <linux/dma-mapping.h>
 #include <linux/delay.h>
 #include <linux/device.h>
@@ -358,6 +359,8 @@ struct mx6s_csi_dev {
 
 	struct icc_path			*icc_path;
 	s32				icc_path_bw;
+
+	u8 debug_baseaddr_switch;
 };
 
 static const struct of_device_id mx6s_csi_dt_ids[];
@@ -468,6 +471,10 @@ static void csisw_reset(struct mx6s_csi_dev *csi_dev)
 	csi_write(csi_dev, isr, CSI_CSISR);
 
 	cr18 |= csi_dev->soc->baseaddr_switch;
+	if (csi_dev->debug_baseaddr_switch == 1) {
+		cr18 &= ~(BIT_BASEADDR_SWITCH_EN | BIT_BASEADDR_SWITCH_SEL);
+		dev_dbg(csi_dev->dev, "baseaddr switch atomically on DMA COMPLETE\n");
+	}
 
 	/* Enable csi  */
 	cr18 |= BIT_CSI_ENABLE;
@@ -2083,6 +2090,8 @@ static int mx6s_csi_probe(struct platform_device *pdev)
 	struct video_device *vdev;
 	struct resource *res;
 	int ret = 0;
+	struct dentry *debug;
+	char debugdir_name[20];
 
 	dev_info(dev, "initialising\n");
 
@@ -2207,6 +2216,13 @@ static int mx6s_csi_probe(struct platform_device *pdev)
 		goto err_irq;
 
 	pm_runtime_enable(csi_dev->dev);
+
+	snprintf(debugdir_name, sizeof(debugdir_name), "mx6s_capture_%d", csi_dev->vdev->num);
+
+	debug = debugfs_create_dir(debugdir_name, NULL);
+	csi_dev->debug_baseaddr_switch = 0;
+	debugfs_create_u8("imx8mq_baseaddr_switch_on_dma_complete", S_IRUSR | S_IWUSR, debug, &csi_dev->debug_baseaddr_switch);
+
 	return 0;
 
 err_irq:
