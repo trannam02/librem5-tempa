@@ -74,26 +74,49 @@ int rsi_sdio_master_access_msword(struct rsi_hw *adapter,
 	return status;
 }
 
-static void rsi_rx_handler(struct rsi_hw *adapter);
-
 void rsi_sdio_rx_thread(struct rsi_common *common)
 {
 	struct rsi_hw *adapter = common->priv;
 	struct rsi_91x_sdiodev *sdev = adapter->rsi_dev;
+	struct sk_buff *skb;
 	int status;
+	bool done = false;
 
 	do {
-		status = rsi_wait_event(&sdev->rx_thread.event,
+		status = rsi_wait_event(&sdev->rx_thread.event, 
 					EVENT_WAIT_FOREVER);
 		if (status < 0)
 			break;
 
-		rsi_reset_event(&sdev->rx_thread.event);
-		rsi_rx_handler(adapter);
+		if (atomic_read(&sdev->rx_thread.thread_done))
+			break;
 
-	} while (!atomic_read(&sdev->rx_thread.thread_done));
+		while (true) {
+			skb = skb_dequeue(&sdev->rx_q.head);
+			if (!skb)
+				break;
+			status = redpine_read_pkt(common, skb->data, skb->len);
+			if (status) {
+				redpine_dbg(ERR_ZONE, "Failed to read the packet\n");
+				dev_kfree_skb(skb);
+				return;
+			}
+			dev_kfree_skb(skb);
+			if (sdev->rx_q.num_rx_pkts > 0)
+				sdev->rx_q.num_rx_pkts--;
+			
+			if (atomic_read(&sdev->rx_thread.thread_done)) {
+				done = true;
+				break;
+			}
+		}
+		rsi_reset_event(&sdev->rx_thread.event);
+		if (done)
+			break;
+	} while (1);
 
 	redpine_dbg(INFO_ZONE, "%s: Terminated SDIO RX thread\n", __func__);
+	skb_queue_purge(&sdev->rx_q.head);
 	atomic_inc(&sdev->rx_thread.thread_done);
 	complete_and_exit(&sdev->rx_thread.completion, 0);
 }
@@ -115,6 +138,7 @@ static int rsi_process_pkt(struct rsi_common *common)
 	int status = 0;
 	u8 value = 0;
 	u8 protocol = 0, unaggr_pkt = 0;
+	struct sk_buff *skb;
 
 
 #define COEX_PKT 0
@@ -155,18 +179,41 @@ static int rsi_process_pkt(struct rsi_common *common)
 		unaggr_pkt = 1;
 
 	rcv_pkt_len = (num_blks * 256);
+	if (dev->rx_q.num_rx_pkts >= RSI_SDIO_MAX_RX_PKTS)
+	{
+		redpine_dbg(ISR_ZONE, "%s,%d: Reached MAX RX_Q size,"
+				 "dropping the packet\n",__func__,__LINE__);
+		goto DROP_PKT;
+	}
 
-	status = rsi_sdio_host_intf_read_pkt(adapter, dev->pktbuffer, rcv_pkt_len);
+	skb = dev_alloc_skb(rcv_pkt_len);
+
+	if (!skb)
+	{
+		redpine_dbg(ERR_ZONE, "%s,%d: Failed to allocate rx packet buffer,"
+				 "dropping packet\n",__func__,__LINE__);
+		goto DROP_PKT;
+	}
+
+	skb_put(skb, rcv_pkt_len);
+	status = rsi_sdio_host_intf_read_pkt(adapter, skb->data, skb->len);
 	if (status) {
 		redpine_dbg(ERR_ZONE, "%s,%d: Failed to read packet from card\n",
 			__func__,__LINE__);
+		dev_kfree_skb(skb);
 		return status;
 	}
-	status = redpine_read_pkt(common, dev->pktbuffer, rcv_pkt_len);
-	if (status) {
-		redpine_dbg(ERR_ZONE, "Failed to read the packet\n");
-		return status;
-	}
+	skb_queue_tail(&dev->rx_q.head, skb);
+	dev->rx_q.num_rx_pkts++;
+	rsi_set_event(&dev->rx_thread.event);
+	return 0;
+DROP_PKT:
+	status = rsi_sdio_host_intf_read_pkt(adapter, dev->temp_rcv_buf, rcv_pkt_len);
+	if (status)
+		redpine_dbg(ERR_ZONE, "%s,%d: Failed to read packet from card\n",
+			__func__,__LINE__);
+
+	rsi_set_event(&dev->rx_thread.event);
 	return 0;
 }
 
@@ -273,17 +320,18 @@ int rsi_read_intr_status_reg(struct rsi_hw *adapter)
 }
 
 /**
- * rsi_rx_handler() - This function read and process SDIO interrupts.
+ * rsi_interrupt_handler() - This function read and process SDIO interrupts.
  * @adapter: Pointer to the adapter structure.
  *
  * Return: None.
  */
-static void rsi_rx_handler(struct rsi_hw *adapter)
+void rsi_interrupt_handler(struct rsi_hw *adapter)
 {
 	struct rsi_common *common = adapter->priv;
 	struct rsi_91x_sdiodev *dev =
 		(struct rsi_91x_sdiodev *)adapter->rsi_dev;
 	int status;
+	enum sdio_interrupt_type isr_type;
 	u8 isr_status = 0;
 	u8 fw_status = 0;
 
