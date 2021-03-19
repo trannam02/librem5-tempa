@@ -58,7 +58,10 @@
 
 #define HI846_REG_UNKNOWN_006A		0x006a
 
-/* Long exposure time. Actually, 4 bits of 0x0073 too */
+/* Long exposure time. Actually, exposure is a 20 bit value that
+ * includes the lower 4 bits of 0x0073 too. only 16 bit are used
+ * right now
+ */
 #define HI846_REG_EXPOSURE		0x0074
 #define HI846_EXPOSURE_MIN		6
 #define HI846_EXPOSURE_MAX_MARGIN	2
