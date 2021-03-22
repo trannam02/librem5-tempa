@@ -622,9 +622,7 @@ static void csi_dmareq_rff_enable(struct mx6s_csi_dev *csi_dev)
 		break;
 	case V4L2_PIX_FMT_SBGGR8:
 	case V4L2_PIX_FMT_SBGGR10:
-		/* Bayer Starting point GR/RG/BG/GB [20:19] */
-		/* BG */
-		cr2 |= 0x00100000;
+		dev_dbg(csi_dev->dev, "%s: Bayer format\n", __func__);
 		break;
 	default:
 		dev_dbg(csi_dev->dev, "%s: fmt not handled\n", __func__);
