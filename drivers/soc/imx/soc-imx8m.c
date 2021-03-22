@@ -73,20 +73,29 @@ static u32 __init imx8mq_soc_revision(struct device *dev)
 	rev = imx8mq_soc_revision_from_atf();
 	if (!rev) {
 		magic = readl_relaxed(ocotp_base + IMX8MQ_SW_INFO_B1);
-		if (magic == IMX8MQ_SW_MAGIC_B1)
+		if (magic == IMX8MQ_SW_MAGIC_B1) {
 			rev = REV_B1;
+		}
 	}
+
+	pr_info("SoC revision %X\n", rev);
 
 	if (dev) {
 		int ret;
+
+		pr_info("SoC revision via nvmem\n");
 
 		ret = nvmem_cell_read_u64(dev, "soc_unique_id", &soc_uid);
 		if (ret) {
 			iounmap(ocotp_base);
 			of_node_put(np);
+			dev_err(dev, "SoC revision via nvmem read failed: %d\n",
+				ret);
 			return ret;
 		}
 	} else {
+		pr_info("SoC revision via ocotp\n");
+
 		soc_uid = readl_relaxed(ocotp_base + OCOTP_UID_HIGH);
 		soc_uid <<= 32;
 		soc_uid |= readl_relaxed(ocotp_base + OCOTP_UID_LOW);
