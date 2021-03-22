@@ -14,6 +14,7 @@
 
 #include <asm/dma.h>
 #include <linux/clk.h>
+#include <linux/debugfs.h>
 #include <linux/dma-mapping.h>
 #include <linux/delay.h>
 #include <linux/device.h>
@@ -332,6 +333,8 @@ struct mx6s_csi_dev {
 	u32 bytesperline;
 	v4l2_std_id std;
 	struct mx6s_fmt		*fmt;
+	u32 width;
+	u32 height;
 	struct v4l2_pix_format pix;
 	u32 mbus_code;
 
@@ -356,6 +359,8 @@ struct mx6s_csi_dev {
 
 	struct icc_path			*icc_path;
 	s32				icc_path_bw;
+
+	u8 debug_baseaddr_switch;
 };
 
 static const struct of_device_id mx6s_csi_dt_ids[];
@@ -466,6 +471,10 @@ static void csisw_reset(struct mx6s_csi_dev *csi_dev)
 	csi_write(csi_dev, isr, CSI_CSISR);
 
 	cr18 |= csi_dev->soc->baseaddr_switch;
+	if (csi_dev->debug_baseaddr_switch == 1) {
+		cr18 &= ~(BIT_BASEADDR_SWITCH_EN | BIT_BASEADDR_SWITCH_SEL);
+		dev_dbg(csi_dev->dev, "baseaddr switch atomically on DMA COMPLETE\n");
+	}
 
 	/* Enable csi  */
 	cr18 |= BIT_CSI_ENABLE;
@@ -490,7 +499,8 @@ static void csi_init_interface(struct mx6s_csi_dev *csi_dev)
 	val |= BIT_MCLKEN;
 	__raw_writel(val, csi_dev->regbase + CSI_CSICR1);
 
-	imag_para = (640 << 16) | 960;
+	// This parameter might have been set at a previous open(), so it needs to be restored.
+	imag_para = (csi_dev->width << 16) | csi_dev->height;
 	__raw_writel(imag_para, csi_dev->regbase + CSI_CSIIMAG_PARA);
 
 	val = BIT_DMA_REFLASH_RFF;
@@ -652,6 +662,9 @@ static void csi_set_imagpara(struct mx6s_csi_dev *csi,
 	int imag_para = 0;
 	unsigned long cr3 = __raw_readl(csi->regbase + CSI_CSICR3);
 	int rx_count;
+
+	csi->width = width;
+	csi->height = height;
 
 	rx_count = (width * height) >> 2;
 	__raw_writel(rx_count, csi->regbase + CSI_CSIRXCNT);
@@ -2111,6 +2124,8 @@ static int mx6s_csi_probe(struct platform_device *pdev)
 	struct video_device *vdev;
 	struct resource *res;
 	int ret = 0;
+	struct dentry *debug;
+	char debugdir_name[20];
 
 	dev_info(dev, "initialising\n");
 
@@ -2120,6 +2135,11 @@ static int mx6s_csi_probe(struct platform_device *pdev)
 		dev_err(dev, "Can't allocate private structure\n");
 		return -ENODEV;
 	}
+
+	// Not sure if thos values should just be there.
+	// Is the sensor forced to initialize anything before streaming?
+	csi_dev->width = 640;
+	csi_dev->height = 480;
 
 	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
 	csi_dev->irq = platform_get_irq(pdev, 0);
@@ -2230,6 +2250,13 @@ static int mx6s_csi_probe(struct platform_device *pdev)
 		goto err_irq;
 
 	pm_runtime_enable(csi_dev->dev);
+
+	snprintf(debugdir_name, sizeof(debugdir_name), "mx6s_capture_%d", csi_dev->vdev->num);
+
+	debug = debugfs_create_dir(debugdir_name, NULL);
+	csi_dev->debug_baseaddr_switch = 0;
+	debugfs_create_u8("imx8mq_baseaddr_switch_on_dma_complete", S_IRUSR | S_IWUSR, debug, &csi_dev->debug_baseaddr_switch);
+
 	return 0;
 
 err_irq:
@@ -2293,7 +2320,7 @@ static const struct mx6s_csi_soc mx6sl_soc = {
 };
 static const struct mx6s_csi_soc mx8mq_soc = {
 	.rx_fifo_rst = true,
-	.baseaddr_switch = 0x80000,
+	.baseaddr_switch = 0x80030,
 };
 
 static const struct of_device_id mx6s_csi_dt_ids[] = {

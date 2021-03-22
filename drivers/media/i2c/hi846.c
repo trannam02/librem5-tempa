@@ -16,12 +16,192 @@
 #include <media/v4l2-ctrls.h>
 #include <media/v4l2-device.h>
 #include <media/v4l2-fwnode.h>
+#include <linux/debugfs.h>
 
-#include "hi846.h"
 
 #define HI846_MEDIA_BUS_FORMAT		MEDIA_BUS_FMT_SBGGR10_1X10
 #define HI846_RGB_DEPTH			10
 #define DEFAULT_FPS			30
+
+/* Frame length lines / Vertical timings */
+#define HI846_REG_FLL			0x0006
+#define HI846_FLL_MAX			0xffff
+
+/* Horizontal timing */
+#define HI846_REG_LLP			0x0008
+#define HI846_LINE_LENGTH		3800
+
+#define HI846_REG_BINNING_MODE		0x000c
+
+#define HI846_REG_IMAGE_ORIENTATION	0x000e
+
+#define HI846_REG_UNKNOWN_0022		0x0022
+
+#define HI846_REG_Y_ADDR_START_VACT_H	0x0026
+#define HI846_REG_Y_ADDR_START_VACT_L	0x0027
+#define HI846_REG_UNKNOWN_0028		0x0028
+
+#define HI846_REG_Y_ADDR_END_VACT_H	0x002c
+#define HI846_REG_Y_ADDR_END_VACT_L	0x002d
+
+#define HI846_REG_Y_ODD_INC_FOBP	0x002e
+#define HI846_REG_Y_EVEN_INC_FOBP	0x002f
+
+#define HI846_REG_Y_ODD_INC_VACT	0x0032
+#define HI846_REG_Y_EVEN_INC_VACT	0x0033
+
+#define HI846_REG_GROUPED_PARA_HOLD	0x0046
+
+#define HI846_REG_TG_ENABLE		0x004c
+
+#define HI846_REG_UNKNOWN_005C		0x005c
+
+#define HI846_REG_UNKNOWN_006A		0x006a
+
+/* Long exposure time. Actually, exposure is a 20 bit value that
+ * includes the lower 4 bits of 0x0073 too. only 16 bit are used
+ * right now
+ */
+#define HI846_REG_EXPOSURE		0x0074
+#define HI846_EXPOSURE_MIN		6
+#define HI846_EXPOSURE_MAX_MARGIN	2
+#define HI846_EXPOSURE_STEP		1
+
+/* Analog gain controls from sensor */
+#define HI846_REG_ANALOG_GAIN		0x0076
+#define HI846_ANAL_GAIN_MIN		0
+#define HI846_ANAL_GAIN_MAX		240
+#define HI846_ANAL_GAIN_STEP		8
+
+/* Digital gain controls from sensor */
+#define HI846_REG_MWB_GR_GAIN_H		0x0078
+#define HI846_REG_MWB_GR_GAIN_L		0x0079
+#define HI846_REG_MWB_GB_GAIN_H		0x007a
+#define HI846_REG_MWB_GB_GAIN_L		0x007b
+#define HI846_REG_MWB_R_GAIN_H		0x007c
+#define HI846_REG_MWB_R_GAIN_L		0x007d
+#define HI846_REG_MWB_B_GAIN_H		0x007e
+#define HI846_REG_MWB_B_GAIN_L		0x007f
+#define HI846_DGTL_GAIN_MIN		0
+#define HI846_DGTL_GAIN_MAX		8191
+#define HI846_DGTL_GAIN_STEP		1
+#define HI846_DGTL_GAIN_DEFAULT		256
+
+#define HI846_REG_X_ADDR_START_HACT_H	0x0120
+#define HI846_REG_X_ADDR_END_HACT_H	0x0122
+
+#define HI846_REG_UNKNOWN_012A		0x012a
+
+#define HI846_REG_UNKNOWN_0200		0x0200
+
+#define HI846_REG_UNKNOWN_021C		0x021c
+#define HI846_REG_UNKNOWN_021E		0x021e
+
+#define HI846_REG_UNKNOWN_0402		0x0402
+#define HI846_REG_UNKNOWN_0404		0x0404
+#define HI846_REG_UNKNOWN_0408		0x0408
+#define HI846_REG_UNKNOWN_0410		0x0410
+#define HI846_REG_UNKNOWN_0412		0x0412
+#define HI846_REG_UNKNOWN_0414		0x0414
+
+#define HI846_REG_UNKNOWN_0418		0x0418
+
+#define HI846_REG_UNKNOWN_051E		0x051e
+
+/* Formatter */
+#define HI846_REG_X_START_H		0x0804
+#define HI846_REG_X_START_L		0x0805
+
+/* MIPI */
+#define HI846_REG_UNKNOWN_0900		0x0900
+#define HI846_REG_MIPI_TX_OP_EN		0x0901
+#define HI846_REG_MIPI_TX_OP_MODE	0x0902
+#define HI846_RAW8			BIT(5)
+
+#define HI846_REG_UNKNOWN_090C		0x090c
+#define HI846_REG_UNKNOWN_090E		0x090e
+
+#define HI846_REG_UNKNOWN_0914		0x0914
+#define HI846_REG_TLPX			0x0915
+#define HI846_REG_TCLK_PREPARE		0x0916
+#define HI846_REG_TCLK_ZERO		0x0917
+#define HI846_REG_UNKNOWN_0918		0x0918
+#define HI846_REG_THS_PREPARE		0x0919
+#define HI846_REG_THS_ZERO		0x091a
+#define HI846_REG_THS_TRAIL		0x091b
+#define HI846_REG_TCLK_POST		0x091c
+#define HI846_REG_TCLK_TRAIL_MIN	0x091d
+#define HI846_REG_UNKNOWN_091E		0x091e
+
+#define HI846_REG_UNKNOWN_0954		0x0954
+#define HI846_REG_UNKNOWN_0956		0x0956
+#define HI846_REG_UNKNOWN_0958		0x0958
+#define HI846_REG_UNKNOWN_095A		0x095a
+
+/* ISP Common */
+#define HI846_REG_MODE_SELECT		0x0a00
+#define HI846_MODE_STANDBY		0x00
+#define HI846_MODE_STREAMING		0x01
+#define HI846_REG_FAST_STANDBY_MODE	0x0a02
+#define HI846_REG_ISP_EN_H		0x0a04
+
+/* Test Pattern Control */
+#define HI846_REG_ISP			0x0a05
+#define HI846_REG_ISP_TPG_EN		0x01
+#define HI846_REG_TEST_PATTERN		0x020a /* 1-9 */
+
+#define HI846_REG_UNKNOWN_0A0C		0x0a0c
+
+/* Windowing */
+#define HI846_REG_X_OUTPUT_SIZE_H	0x0a12
+#define HI846_REG_X_OUTPUT_SIZE_L	0x0a13
+#define HI846_REG_Y_OUTPUT_SIZE_H	0x0a14
+#define HI846_REG_Y_OUTPUT_SIZE_L	0x0a15
+
+/* ISP Common */
+#define HI846_REG_PEDESTAL_EN		0x0a1a
+
+#define HI846_REG_UNKNOWN_0A1E		0x0a1e
+
+/* Horizontal Binning Mode */
+#define HI846_REG_HBIN_MODE		0x0a22
+
+#define HI846_REG_UNKNOWN_0A24		0x0a24
+#define HI846_REG_UNKNOWN_0B02		0x0b02
+#define HI846_REG_UNKNOWN_0B10		0x0b10
+#define HI846_REG_UNKNOWN_0B12		0x0b12
+#define HI846_REG_UNKNOWN_0B14		0x0b14
+
+/* BLC (Black Level Calibration) */
+#define HI846_REG_BLC_CTL0		0x0c00
+
+#define HI846_REG_UNKNOWN_0C06		0x0c06
+#define HI846_REG_UNKNOWN_0C10		0x0c10
+#define HI846_REG_UNKNOWN_0C12		0x0c12
+#define HI846_REG_UNKNOWN_0C14		0x0c14
+#define HI846_REG_UNKNOWN_0C16		0x0c16
+
+#define HI846_REG_UNKNOWN_0E04		0x0e04
+
+#define HI846_REG_CHIP_ID_L		0x0f16
+#define HI846_REG_CHIP_ID_H		0x0f17
+#define HI846_CHIP_ID_L			0x46
+#define HI846_CHIP_ID_H			0x08
+
+#define HI846_REG_UNKNOWN_0F04		0x0f04
+#define HI846_REG_UNKNOWN_0F08		0x0f08
+
+/* PLL */
+#define HI846_REG_PLL_CFG_MIPI2_H	0x0f2a
+#define HI846_REG_PLL_CFG_MIPI2_L	0x0f2b
+
+#define HI846_REG_UNKNOWN_0F30		0x0f30
+#define HI846_REG_PLL_CFG_RAMP1_H	0x0f32
+#define HI846_REG_UNKNOWN_0F36		0x0f36
+#define HI846_REG_PLL_CFG_MIPI1_H	0x0f38
+
+#define HI846_REG_UNKNOWN_2008		0x2008
+#define HI846_REG_UNKNOWN_326E		0x326e
 
 struct hi846_reg {
 	u16 address;
@@ -43,16 +223,11 @@ struct hi846_mode {
 	/* Horizontal timing size */
 	u32 llp;
 
-	/* Default vertical timining size */
-	u32 fll_def;
-
-	/* Min vertical timining size */
-	u32 fll_min;
-
 	/* Link frequency needed for this resolution */
 	u8 link_freq_index;
 
 	u16 fps;
+	/* vertical timining size */
 	u16 frame_len;
 	const struct hi846_reg_list reg_list_config;
 	const struct hi846_reg_list reg_list_2lane;
@@ -379,9 +554,7 @@ static const struct hi846_mode supported_modes[] = {
 		.link_freq_index = FREQ_INDEX_640,
 		.fps = 120,
 		.frame_len = 631,
-		.fll_def = 0x0277,
-		.fll_min = 0x0277,
-		.llp = 0x0ed8,
+		.llp = HI846_LINE_LENGTH,
 		.reg_list_config = {
 			.num_of_regs = ARRAY_SIZE(mode_640x480_config),
 			.regs = mode_640x480_config,
@@ -397,9 +570,7 @@ static const struct hi846_mode supported_modes[] = {
 		.link_freq_index = FREQ_INDEX_1280,
 		.fps = 90,
 		.frame_len = 842,
-		.fll_def = 0x034a,
-		.fll_min = 0x034a,
-		.llp = 0x0ed8,
+		.llp = HI846_LINE_LENGTH,
 		.reg_list_config = {
 			.num_of_regs = ARRAY_SIZE(mode_1280x720_config),
 			.regs = mode_1280x720_config,
@@ -419,8 +590,6 @@ static const struct hi846_mode supported_modes[] = {
 		.link_freq_index = FREQ_INDEX_1280,
 		.fps = 30,
 		.frame_len = 2526,
-		.fll_def = 2526,
-		.fll_min = 2526,
 		.llp = HI846_LINE_LENGTH,
 		.reg_list_config = {
 			.num_of_regs = ARRAY_SIZE(mode_1632x1224_config),
@@ -434,6 +603,8 @@ static const struct hi846_mode supported_modes[] = {
 			.num_of_regs = ARRAY_SIZE(mode_1632x1224_mipi_4lane),
 			.regs = mode_1632x1224_mipi_4lane,
 		},
+/* FIXME mipi errors on this mode */
+#if 0
 	},
 	{
 		.width = 3264,
@@ -441,8 +612,6 @@ static const struct hi846_mode supported_modes[] = {
 		.link_freq_index = FREQ_INDEX_3264,
 		.fps = 30,
 		.frame_len = 2526,
-		.fll_def = 2526,
-		.fll_min = 2526,
 		.llp = HI846_LINE_LENGTH,
 		.reg_list_config = {
 			.num_of_regs = ARRAY_SIZE(mode_3264x2448_config),
@@ -456,6 +625,7 @@ static const struct hi846_mode supported_modes[] = {
 			.num_of_regs = ARRAY_SIZE(mode_3264x2448_mipi_4lane),
 			.regs = mode_3264x2448_mipi_4lane,
 		},
+#endif
 	}
 };
 
@@ -472,6 +642,15 @@ enum hi846_gpio_id {
 struct hi846_datafmt {
 	u32 code;
 	enum v4l2_colorspace colorspace;
+};
+
+#define REGSTABLE_SIZE 4096
+
+struct hi846_reg debug_regstable[REGSTABLE_SIZE];
+
+struct hi846_reg_list debug_regstable_list = {
+	.num_of_regs = 0,
+	.regs = debug_regstable,
 };
 
 struct hi846 {
@@ -505,6 +684,9 @@ struct hi846 {
 
 	/* Streaming on/off */
 	bool streaming;
+
+	u16 debug_address;
+	struct hi846_reg_list *debug_regs;
 };
 
 static struct hi846_datafmt hi846_colour_fmts[] = {
@@ -812,11 +994,11 @@ static int hi846_init_controls(struct hi846 *hi846)
 			     hi846_calc_pixel_rate(hi846));
 	hi846->vblank = v4l2_ctrl_new_std(ctrl_hdlr, &hi846_ctrl_ops,
 					  V4L2_CID_VBLANK,
-					  hi846->cur_mode->fll_min -
+					  hi846->cur_mode->frame_len -
 					  hi846->cur_mode->height,
 					  HI846_FLL_MAX -
 					  hi846->cur_mode->height, 1,
-					  hi846->cur_mode->fll_def -
+					  hi846->cur_mode->frame_len -
 					  hi846->cur_mode->height);
 
 	h_blank = hi846->cur_mode->llp - hi846->cur_mode->width;
@@ -833,7 +1015,7 @@ static int hi846_init_controls(struct hi846 *hi846)
 	v4l2_ctrl_new_std(ctrl_hdlr, &hi846_ctrl_ops, V4L2_CID_DIGITAL_GAIN,
 			  HI846_DGTL_GAIN_MIN, HI846_DGTL_GAIN_MAX,
 			  HI846_DGTL_GAIN_STEP, HI846_DGTL_GAIN_DEFAULT);
-	exposure_max = hi846->cur_mode->fll_def - HI846_EXPOSURE_MAX_MARGIN;
+	exposure_max = hi846->cur_mode->frame_len - HI846_EXPOSURE_MAX_MARGIN;
 	hi846->exposure = v4l2_ctrl_new_std(ctrl_hdlr, &hi846_ctrl_ops,
 					    V4L2_CID_EXPOSURE,
 					    HI846_EXPOSURE_MIN, exposure_max,
@@ -921,6 +1103,17 @@ static int hi846_start_streaming(struct hi846 *hi846)
 	}
 
 	hi846_set_video_mode(hi846, hi846->cur_mode->fps);
+
+	if (hi846->debug_regs->num_of_regs) {
+		dev_dbg(&client->dev, "OVERWRITING with %d debug regs\n",
+			hi846->debug_regs->num_of_regs);
+
+		ret = hi846_write_reg_list(hi846, hi846->debug_regs);
+		if (ret) {
+			dev_err(&client->dev, "failed to write debug regs: %d\n", ret);
+			return ret;
+		}
+	}
 
 	ret = __v4l2_ctrl_handler_setup(hi846->sd.ctrl_handler);
 	if (ret)
@@ -1184,9 +1377,9 @@ static int hi846_set_format(struct v4l2_subdev *sd,
 				 hi846_calc_pixel_rate(hi846));
 
 	/* Update limits and set FPS to default */
-	vblank_def = hi846->cur_mode->fll_def - hi846->cur_mode->height;
+	vblank_def = hi846->cur_mode->frame_len - hi846->cur_mode->height;
 	__v4l2_ctrl_modify_range(hi846->vblank,
-				 hi846->cur_mode->fll_min - hi846->cur_mode->height,
+				 hi846->cur_mode->frame_len - hi846->cur_mode->height,
 				 HI846_FLL_MAX - hi846->cur_mode->height, 1,
 				 vblank_def);
 	__v4l2_ctrl_s_ctrl(hi846->vblank, vblank_def);
@@ -1452,11 +1645,55 @@ static int hi846_remove(struct i2c_client *client)
 	return 0;
 }
 
+static int debug_add(void *data, u64 value)
+{
+	struct hi846 *hi846 = data;
+	struct hi846_reg entry = {
+		.address = hi846->debug_address,
+		.val = (u16)value,
+	};
+	struct i2c_client *c = v4l2_get_subdevdata(&hi846->sd);
+
+	dev_dbg(&c->dev, "debug add override nr. %d: 0x%04x 0x%04x\n",
+		hi846->debug_regs->num_of_regs, entry.address, entry.val);
+
+	if (hi846->debug_regs->num_of_regs >= REGSTABLE_SIZE)
+		return -EINVAL;
+
+	if (value != entry.val)
+                return -EINVAL;
+
+	memcpy((void *)&hi846->debug_regs->regs[hi846->debug_regs->num_of_regs],
+		&entry,
+		sizeof(entry));
+	hi846->debug_regs->num_of_regs++;
+
+	return 0;
+}
+
+static int debug_clear(void *data, u64 value)
+{
+	struct hi846 *hi846 = data;
+	struct i2c_client *c = v4l2_get_subdevdata(&hi846->sd);
+
+	(void)value;
+
+	dev_dbg(&c->dev, "debug clear\n");
+
+	hi846->debug_regs->num_of_regs = 0;
+
+	return 0;
+}
+
+DEFINE_SIMPLE_ATTRIBUTE(debug_add_ops, NULL, debug_add, "%llx\n");
+DEFINE_SIMPLE_ATTRIBUTE(debug_clear_ops, NULL, debug_clear, "%llu\n");
+
 static int hi846_probe(struct i2c_client *client)
 {
 	struct hi846 *hi846;
 	int ret;
 	u8 lanes;
+	struct dentry *d;
 
 	ret = hi846_check_hwcfg(&client->dev, &lanes);
 	if (ret) {
@@ -1552,6 +1789,16 @@ static int hi846_probe(struct i2c_client *client)
 
 	pm_runtime_set_autosuspend_delay(&client->dev, 1000);
 	pm_runtime_use_autosuspend(&client->dev);
+
+	hi846->debug_regs = &debug_regstable_list;
+
+	d = debugfs_create_dir("hi846", NULL);
+	if (IS_ERR(d))
+		dev_err(&client->dev, "debugfs create dir error\n");
+
+	debugfs_create_x16("address", S_IRUSR | S_IWUSR, d, &hi846->debug_address);
+	debugfs_create_file("add_value", S_IWUSR, d, (void *)hi846, &debug_add_ops);
+	debugfs_create_file("clear", S_IWUSR, d, (void *)hi846, &debug_clear_ops);
 
 	return 0;
 
