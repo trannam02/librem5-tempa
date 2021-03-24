@@ -1098,12 +1098,11 @@ static int hi846_start_streaming(struct hi846 *hi846)
 
 	dev_dbg(&client->dev, "%s: STARTED\n", __func__);
 
-	/* If 0x0034[2] bit is disabled , Visible pixel width and height is 0 */
 	ret = hi846_read_reg(hi846, 0x0034, &val);
 	if (ret)
 		return ret;
-
-	dev_dbg(&client->dev, "read 0x0034 for bit 2: 0x%02X\n", val);
+	if (!(val & BIT(2)))
+		dev_info(&client->dev, "visible pixel width and height is 0\n");
 
 	return 0;
 }
