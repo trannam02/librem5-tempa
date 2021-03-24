@@ -227,8 +227,10 @@ struct hi846_mode {
 	u8 link_freq_index;
 
 	u16 fps;
+
 	/* vertical timining size */
 	u16 frame_len;
+
 	const struct hi846_reg_list reg_list_config;
 	const struct hi846_reg_list reg_list_2lane;
 	const struct hi846_reg_list reg_list_4lane;
@@ -664,23 +666,14 @@ struct hi846 {
 	struct v4l2_ctrl_handler ctrl_handler;
 	u8 nr_lanes;
 
-	/* V4L2 Controls */
 	struct v4l2_ctrl *link_freq;
 	struct v4l2_ctrl *pixel_rate;
 	struct v4l2_ctrl *vblank;
 	struct v4l2_ctrl *hblank;
 	struct v4l2_ctrl *exposure;
 
-	/* Current mode */
 	const struct hi846_mode *cur_mode;
-
-	/* TODO cleanup mode struct */
-	/* TODO save copy of state values here */
-
-	/* To serialize asynchronus callbacks */
 	struct mutex mutex;
-
-	/* Streaming on/off */
 	bool streaming;
 
 	u16 debug_address;
@@ -700,19 +693,6 @@ static struct hi846_datafmt *hi846_find_datafmt(u32 code)
 			return hi846_colour_fmts + i;
 
 	return NULL;
-}
-
-static int get_capturemode(int width, int height)
-{
-	int i;
-
-	for (i = 0; i < ARRAY_SIZE(supported_modes); i++) {
-		if ((supported_modes[i].width == width) &&
-		    (supported_modes[i].height == height))
-			return i;
-	}
-
-	return -1;
 }
 
 static inline u8 hi846_get_link_freq_index(struct hi846 *hi846)
@@ -1305,7 +1285,6 @@ static int hi846_set_format(struct v4l2_subdev *sd,
 	struct v4l2_mbus_framefmt *mf = &format->format;
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
 	struct hi846_datafmt *fmt = hi846_find_datafmt(mf->code);
-	int capturemode;
 	u32 tgt_fps;
 	s32 vblank_def, h_blank;
 
@@ -1320,14 +1299,6 @@ static int hi846_set_format(struct v4l2_subdev *sd,
 		return 0;
 
 	hi846->fmt = fmt;
-
-	/* TODO remove when v4l2 below works */
-	capturemode = get_capturemode(mf->width, mf->height);
-	dev_dbg(&client->dev, "%s: found mode %d: %dx%d\n", __func__, capturemode, mf->width, mf->height);
-	if (capturemode < 0) {
-		dev_err(&client->dev, "%s: capturemode: %d wrong\n", __func__, capturemode);
-		return -EINVAL;
-	}
 
 	hi846->cur_mode = v4l2_find_nearest_size(supported_modes,
 				      ARRAY_SIZE(supported_modes), width,
@@ -1360,8 +1331,8 @@ static int hi846_set_format(struct v4l2_subdev *sd,
 	__v4l2_ctrl_modify_range(hi846->hblank, h_blank, h_blank, 1,
 				 h_blank);
 
-	dev_dbg(&client->dev, "Set format w=%d h=%d mode=%d code=0x%x colorspace=0x%x\n",
-		mf->width, mf->height, capturemode,
+	dev_dbg(&client->dev, "Set format w=%d h=%d code=0x%x colorspace=0x%x\n",
+		mf->width, mf->height,
 		fmt->code, fmt->colorspace);
 
 	dev_dbg(&client->dev, "--------------------------------------------\n");
