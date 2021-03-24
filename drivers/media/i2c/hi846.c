@@ -662,8 +662,6 @@ struct hi846 {
 	struct v4l2_subdev sd;
 	struct media_pad pad;
 	struct v4l2_ctrl_handler ctrl_handler;
-	struct v4l2_pix_format pix;
-	struct v4l2_captureparm streamcap;
 	u8 nr_lanes;
 
 	/* V4L2 Controls */
@@ -1285,27 +1283,6 @@ error_regulator:
 	return ret;
 }
 
-static int hi846_set_frame_interval(struct v4l2_subdev *sd,
-				    struct v4l2_subdev_frame_interval *f_interval)
-{
-	struct hi846 *hi846 = to_hi846(sd);
-	struct i2c_client *client = v4l2_get_subdevdata(sd);
-	struct v4l2_fract *timeperframe = &f_interval->interval;
-
-	dev_dbg(&client->dev, "starting %s: %d / %d\n", __func__,
-		timeperframe->numerator, timeperframe->denominator);
-
-	if ((timeperframe->numerator == 0) ||
-	    (timeperframe->denominator == 0)) {
-		timeperframe->denominator = DEFAULT_FPS;
-		timeperframe->numerator = 1;
-	}
-
-	hi846->streamcap.timeperframe = f_interval->interval;
-
-	return 0;
-}
-
 static int hi846_get_frame_interval(struct v4l2_subdev *sd,
 				    struct v4l2_subdev_frame_interval *f_interval)
 {
@@ -1314,10 +1291,8 @@ static int hi846_get_frame_interval(struct v4l2_subdev *sd,
 
 	dev_dbg(&client->dev, "starting %s\n", __func__);
 
-	memset(f_interval, 0, sizeof(*f_interval));
-
-	dev_dbg(&client->dev, "%s: 1 / %d\n", __func__, hi846->streamcap.timeperframe.denominator);
-	f_interval->interval = hi846->streamcap.timeperframe;
+	f_interval->interval.numerator = 1;
+	f_interval->interval.denominator = hi846->cur_mode->fps;
 
 	return 0;
 }
@@ -1367,10 +1342,6 @@ static int hi846_set_format(struct v4l2_subdev *sd,
 	mf->height = hi846->cur_mode->height;
 	mf->code = HI846_MEDIA_BUS_FORMAT;
 	mf->field = V4L2_FIELD_NONE;
-
-	hi846->streamcap.capturemode = capturemode;
-	hi846->pix.width = mf->width;
-	hi846->pix.height = mf->height;
 
 	__v4l2_ctrl_s_ctrl(hi846->link_freq, hi846_get_link_freq_index(hi846));
 	__v4l2_ctrl_s_ctrl_int64(hi846->pixel_rate,
@@ -1498,7 +1469,7 @@ static int hi846_s_power(struct v4l2_subdev *sd, int on)
 
 static const struct v4l2_subdev_video_ops hi846_video_ops = {
 	.s_stream = hi846_set_stream,
-	.s_frame_interval = hi846_set_frame_interval,
+	.s_frame_interval = hi846_get_frame_interval,
 	.g_frame_interval = hi846_get_frame_interval,
 };
 
@@ -1743,12 +1714,6 @@ static int hi846_probe(struct i2c_client *client)
 		goto probe_error_regulator;
 
 	msleep(100);
-
-	hi846->streamcap.capability = V4L2_MODE_HIGHQUALITY |
-					V4L2_CAP_TIMEPERFRAME;
-	hi846->streamcap.capturemode = 0;
-	hi846->streamcap.timeperframe.denominator = DEFAULT_FPS;
-	hi846->streamcap.timeperframe.numerator = 1;
 
 	hi846_gpio_assert(hi846, RST, true);
 
