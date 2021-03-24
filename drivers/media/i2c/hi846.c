@@ -505,13 +505,6 @@ static const struct hi846_reg mode_3264x2448_mipi_4lane[] = {
 	{HI846_REG_TG_ENABLE,			0x0100},
 };
 
-static const struct hi846_reg hi846_set_test_pattern[] = {
-	{HI846_REG_MODE_SELECT,			0x0000},
-	{HI846_REG_ISP_EN_H,			0x017B},
-	{HI846_REG_TEST_PATTERN,		0x0300},
-	{HI846_REG_MODE_SELECT,			0x0100},
-};
-
 static const char * const hi846_test_pattern_menu[] = {
 	"Disabled",
 	"Solid Colour",
@@ -542,11 +535,6 @@ static const struct hi846_reg_list hi846_init_regs_list_2lane = {
 static const struct hi846_reg_list hi846_init_regs_list_4lane = {
 	.num_of_regs = ARRAY_SIZE(hi846_init_4lane),
 	.regs = hi846_init_4lane,
-};
-
-static const struct hi846_reg_list hi846_set_test_pattern_regs_list = {
-	.num_of_regs = ARRAY_SIZE(hi846_set_test_pattern),
-	.regs = hi846_set_test_pattern,
 };
 
 static const struct hi846_mode supported_modes[] = {
@@ -1097,22 +1085,12 @@ static int hi846_start_streaming(struct hi846 *hi846)
 	if (ret)
 		return ret;
 
-#if 1
 	ret = hi846_write_reg(hi846, HI846_REG_MODE_SELECT,
 			      HI846_MODE_STREAMING);
 	if (ret) {
 		dev_err(&client->dev, "failed to start stream");
 		return ret;
 	}
-#endif
-
-#if 0
-	ret = hi846_write_reg_list(hi846, &hi846_set_test_pattern_regs_list);
-	if (ret) {
-		dev_err(&client->dev, "failed to set test pattern: %d\n", ret);
-		return ret;
-	}
-#endif
 
 	hi846->streaming = 1;
 
