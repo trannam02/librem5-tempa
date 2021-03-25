@@ -1481,29 +1481,28 @@ static int hi846_identify_module(struct hi846 *hi846)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&hi846->sd);
 	int ret;
-	u8 val;
+	u8 hi, lo;
 
-	ret = hi846_read_reg(hi846, HI846_REG_CHIP_ID_L, &val);
+	ret = hi846_read_reg(hi846, HI846_REG_CHIP_ID_L, &lo);
 	if (ret)
 		return ret;
 
-	if (val != HI846_CHIP_ID_L) {
-		dev_err(&client->dev, "wrong chip id low byte: %x", val);
+	if (lo != HI846_CHIP_ID_L) {
+		dev_err(&client->dev, "wrong chip id low byte: %x", lo);
 		return -ENXIO;
-	} else {
-		dev_info(&client->dev, "chip id low byte correct: %X\n", val);
 	}
 
-	ret = hi846_read_reg(hi846, HI846_REG_CHIP_ID_H, &val);
+	ret = hi846_read_reg(hi846, HI846_REG_CHIP_ID_H, &hi);
 	if (ret)
 		return ret;
 
-	if (val != HI846_CHIP_ID_H) {
-		dev_err(&client->dev, "wrong chip id high byte: %x", val);
+	if (hi != HI846_CHIP_ID_H) {
+		dev_err(&client->dev, "wrong chip id high byte: %x", hi);
 		return -ENXIO;
-	} else {
-		dev_info(&client->dev, "chip id high byte correct: %X\n", val);
 	}
+
+	dev_info(&client->dev, "chip id %02X %02X / %d mipi lanes\n", hi, lo,
+		 hi846->nr_lanes);
 
 	return 0;
 }
@@ -1626,7 +1625,6 @@ static int hi846_probe(struct i2c_client *client)
 		return -ENOMEM;
 
 	hi846->nr_lanes = lanes;
-	dev_info(&client->dev, "hw config: %d MIPI lanes", lanes);
 
 	v4l2_i2c_subdev_init(&hi846->sd, client, &hi846_subdev_ops);
 
