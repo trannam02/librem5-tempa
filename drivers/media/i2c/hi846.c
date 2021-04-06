@@ -19,7 +19,7 @@
 #include <linux/debugfs.h>
 
 
-#define HI846_MEDIA_BUS_FORMAT		MEDIA_BUS_FMT_SBGGR10_1X10
+#define HI846_MEDIA_BUS_FORMAT		MEDIA_BUS_FMT_SGBRG10_1X10
 #define HI846_RGB_DEPTH			10
 #define DEFAULT_FPS			30
 
@@ -227,8 +227,10 @@ struct hi846_mode {
 	u8 link_freq_index;
 
 	u16 fps;
+
 	/* vertical timining size */
 	u16 frame_len;
+
 	const struct hi846_reg_list reg_list_config;
 	const struct hi846_reg_list reg_list_2lane;
 	const struct hi846_reg_list reg_list_4lane;
@@ -503,13 +505,6 @@ static const struct hi846_reg mode_3264x2448_mipi_4lane[] = {
 	{HI846_REG_TG_ENABLE,			0x0100},
 };
 
-static const struct hi846_reg hi846_set_test_pattern[] = {
-	{HI846_REG_MODE_SELECT,			0x0000},
-	{HI846_REG_ISP_EN_H,			0x017B},
-	{HI846_REG_TEST_PATTERN,		0x0300},
-	{HI846_REG_MODE_SELECT,			0x0100},
-};
-
 static const char * const hi846_test_pattern_menu[] = {
 	"Disabled",
 	"Solid Colour",
@@ -540,11 +535,6 @@ static const struct hi846_reg_list hi846_init_regs_list_2lane = {
 static const struct hi846_reg_list hi846_init_regs_list_4lane = {
 	.num_of_regs = ARRAY_SIZE(hi846_init_4lane),
 	.regs = hi846_init_4lane,
-};
-
-static const struct hi846_reg_list hi846_set_test_pattern_regs_list = {
-	.num_of_regs = ARRAY_SIZE(hi846_set_test_pattern),
-	.regs = hi846_set_test_pattern,
 };
 
 static const struct hi846_mode supported_modes[] = {
@@ -662,27 +652,16 @@ struct hi846 {
 	struct v4l2_subdev sd;
 	struct media_pad pad;
 	struct v4l2_ctrl_handler ctrl_handler;
-	struct v4l2_pix_format pix;
-	struct v4l2_captureparm streamcap;
 	u8 nr_lanes;
 
-	/* V4L2 Controls */
 	struct v4l2_ctrl *link_freq;
 	struct v4l2_ctrl *pixel_rate;
 	struct v4l2_ctrl *vblank;
 	struct v4l2_ctrl *hblank;
 	struct v4l2_ctrl *exposure;
 
-	/* Current mode */
 	const struct hi846_mode *cur_mode;
-
-	/* TODO cleanup mode struct */
-	/* TODO save copy of state values here */
-
-	/* To serialize asynchronus callbacks */
 	struct mutex mutex;
-
-	/* Streaming on/off */
 	bool streaming;
 
 	u16 debug_address;
@@ -702,19 +681,6 @@ static struct hi846_datafmt *hi846_find_datafmt(u32 code)
 			return hi846_colour_fmts + i;
 
 	return NULL;
-}
-
-static int get_capturemode(int width, int height)
-{
-	int i;
-
-	for (i = 0; i < ARRAY_SIZE(supported_modes); i++) {
-		if ((supported_modes[i].width == width) &&
-		    (supported_modes[i].height == height))
-			return i;
-	}
-
-	return -1;
 }
 
 static inline u8 hi846_get_link_freq_index(struct hi846 *hi846)
@@ -1119,22 +1085,12 @@ static int hi846_start_streaming(struct hi846 *hi846)
 	if (ret)
 		return ret;
 
-#if 1
 	ret = hi846_write_reg(hi846, HI846_REG_MODE_SELECT,
 			      HI846_MODE_STREAMING);
 	if (ret) {
 		dev_err(&client->dev, "failed to start stream");
 		return ret;
 	}
-#endif
-
-#if 0
-	ret = hi846_write_reg_list(hi846, &hi846_set_test_pattern_regs_list);
-	if (ret) {
-		dev_err(&client->dev, "failed to set test pattern: %d\n", ret);
-		return ret;
-	}
-#endif
 
 	hi846->streaming = 1;
 
@@ -1142,12 +1098,11 @@ static int hi846_start_streaming(struct hi846 *hi846)
 
 	dev_dbg(&client->dev, "%s: STARTED\n", __func__);
 
-	/* If 0x0034[2] bit is disabled , Visible pixel width and height is 0 */
 	ret = hi846_read_reg(hi846, 0x0034, &val);
 	if (ret)
 		return ret;
-
-	dev_dbg(&client->dev, "read 0x0034 for bit 2: 0x%02X\n", val);
+	if (!(val & BIT(2)))
+		dev_info(&client->dev, "visible pixel width and height is 0\n");
 
 	return 0;
 }
@@ -1285,27 +1240,6 @@ error_regulator:
 	return ret;
 }
 
-static int hi846_set_frame_interval(struct v4l2_subdev *sd,
-				    struct v4l2_subdev_frame_interval *f_interval)
-{
-	struct hi846 *hi846 = to_hi846(sd);
-	struct i2c_client *client = v4l2_get_subdevdata(sd);
-	struct v4l2_fract *timeperframe = &f_interval->interval;
-
-	dev_dbg(&client->dev, "starting %s: %d / %d\n", __func__,
-		timeperframe->numerator, timeperframe->denominator);
-
-	if ((timeperframe->numerator == 0) ||
-	    (timeperframe->denominator == 0)) {
-		timeperframe->denominator = DEFAULT_FPS;
-		timeperframe->numerator = 1;
-	}
-
-	hi846->streamcap.timeperframe = f_interval->interval;
-
-	return 0;
-}
-
 static int hi846_get_frame_interval(struct v4l2_subdev *sd,
 				    struct v4l2_subdev_frame_interval *f_interval)
 {
@@ -1314,10 +1248,8 @@ static int hi846_get_frame_interval(struct v4l2_subdev *sd,
 
 	dev_dbg(&client->dev, "starting %s\n", __func__);
 
-	memset(f_interval, 0, sizeof(*f_interval));
-
-	dev_dbg(&client->dev, "%s: 1 / %d\n", __func__, hi846->streamcap.timeperframe.denominator);
-	f_interval->interval = hi846->streamcap.timeperframe;
+	f_interval->interval.numerator = 1;
+	f_interval->interval.denominator = hi846->cur_mode->fps;
 
 	return 0;
 }
@@ -1330,7 +1262,6 @@ static int hi846_set_format(struct v4l2_subdev *sd,
 	struct v4l2_mbus_framefmt *mf = &format->format;
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
 	struct hi846_datafmt *fmt = hi846_find_datafmt(mf->code);
-	int capturemode;
 	u32 tgt_fps;
 	s32 vblank_def, h_blank;
 
@@ -1346,14 +1277,6 @@ static int hi846_set_format(struct v4l2_subdev *sd,
 
 	hi846->fmt = fmt;
 
-	/* TODO remove when v4l2 below works */
-	capturemode = get_capturemode(mf->width, mf->height);
-	dev_dbg(&client->dev, "%s: found mode %d: %dx%d\n", __func__, capturemode, mf->width, mf->height);
-	if (capturemode < 0) {
-		dev_err(&client->dev, "%s: capturemode: %d wrong\n", __func__, capturemode);
-		return -EINVAL;
-	}
-
 	hi846->cur_mode = v4l2_find_nearest_size(supported_modes,
 				      ARRAY_SIZE(supported_modes), width,
 				      height, mf->width,
@@ -1367,10 +1290,6 @@ static int hi846_set_format(struct v4l2_subdev *sd,
 	mf->height = hi846->cur_mode->height;
 	mf->code = HI846_MEDIA_BUS_FORMAT;
 	mf->field = V4L2_FIELD_NONE;
-
-	hi846->streamcap.capturemode = capturemode;
-	hi846->pix.width = mf->width;
-	hi846->pix.height = mf->height;
 
 	__v4l2_ctrl_s_ctrl(hi846->link_freq, hi846_get_link_freq_index(hi846));
 	__v4l2_ctrl_s_ctrl_int64(hi846->pixel_rate,
@@ -1389,8 +1308,8 @@ static int hi846_set_format(struct v4l2_subdev *sd,
 	__v4l2_ctrl_modify_range(hi846->hblank, h_blank, h_blank, 1,
 				 h_blank);
 
-	dev_dbg(&client->dev, "Set format w=%d h=%d mode=%d code=0x%x colorspace=0x%x\n",
-		mf->width, mf->height, capturemode,
+	dev_dbg(&client->dev, "Set format w=%d h=%d code=0x%x colorspace=0x%x\n",
+		mf->width, mf->height,
 		fmt->code, fmt->colorspace);
 
 	dev_dbg(&client->dev, "--------------------------------------------\n");
@@ -1498,7 +1417,7 @@ static int hi846_s_power(struct v4l2_subdev *sd, int on)
 
 static const struct v4l2_subdev_video_ops hi846_video_ops = {
 	.s_stream = hi846_set_stream,
-	.s_frame_interval = hi846_set_frame_interval,
+	.s_frame_interval = hi846_get_frame_interval,
 	.g_frame_interval = hi846_get_frame_interval,
 };
 
@@ -1562,29 +1481,28 @@ static int hi846_identify_module(struct hi846 *hi846)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&hi846->sd);
 	int ret;
-	u8 val;
+	u8 hi, lo;
 
-	ret = hi846_read_reg(hi846, HI846_REG_CHIP_ID_L, &val);
+	ret = hi846_read_reg(hi846, HI846_REG_CHIP_ID_L, &lo);
 	if (ret)
 		return ret;
 
-	if (val != HI846_CHIP_ID_L) {
-		dev_err(&client->dev, "wrong chip id low byte: %x", val);
+	if (lo != HI846_CHIP_ID_L) {
+		dev_err(&client->dev, "wrong chip id low byte: %x", lo);
 		return -ENXIO;
-	} else {
-		dev_info(&client->dev, "chip id low byte correct: %X\n", val);
 	}
 
-	ret = hi846_read_reg(hi846, HI846_REG_CHIP_ID_H, &val);
+	ret = hi846_read_reg(hi846, HI846_REG_CHIP_ID_H, &hi);
 	if (ret)
 		return ret;
 
-	if (val != HI846_CHIP_ID_H) {
-		dev_err(&client->dev, "wrong chip id high byte: %x", val);
+	if (hi != HI846_CHIP_ID_H) {
+		dev_err(&client->dev, "wrong chip id high byte: %x", hi);
 		return -ENXIO;
-	} else {
-		dev_info(&client->dev, "chip id high byte correct: %X\n", val);
 	}
+
+	dev_info(&client->dev, "chip id %02X %02X / %d mipi lanes\n", hi, lo,
+		 hi846->nr_lanes);
 
 	return 0;
 }
@@ -1707,7 +1625,6 @@ static int hi846_probe(struct i2c_client *client)
 		return -ENOMEM;
 
 	hi846->nr_lanes = lanes;
-	dev_info(&client->dev, "hw config: %d MIPI lanes", lanes);
 
 	v4l2_i2c_subdev_init(&hi846->sd, client, &hi846_subdev_ops);
 
@@ -1743,12 +1660,6 @@ static int hi846_probe(struct i2c_client *client)
 		goto probe_error_regulator;
 
 	msleep(100);
-
-	hi846->streamcap.capability = V4L2_MODE_HIGHQUALITY |
-					V4L2_CAP_TIMEPERFRAME;
-	hi846->streamcap.capturemode = 0;
-	hi846->streamcap.timeperframe.denominator = DEFAULT_FPS;
-	hi846->streamcap.timeperframe.numerator = 1;
 
 	hi846_gpio_assert(hi846, RST, true);
 
