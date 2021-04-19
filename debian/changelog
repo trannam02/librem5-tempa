@@ -1,3 +1,20 @@
+linux-librem5 (5.11.15pureos1) byzantium; urgency=medium
+
+  [ Dorota Czaplejewicz ]
+  * [e275912] s5k3l6xx: Partial cleanups
+
+  [ Angus Ainslie ]
+  * [75837bd] net: wireless: redpine: try to load from FW flash
+  * [41dc510] net: wireless: redpine: print the module fw version
+  * [696c704] arm64: configs: librem5 allow FW load from rootfs
+  * [88b9aff] net: wireless: redpine: load flash rps file to ram
+
+  [ Martin Kepplinger ]
+  * [d054bcb] Revert "usb: dwc3: gadget: Clear DEP flags after stop transfers in ep disable"
+  * [263f642] Merge tag 'v5.11.15' into stable/5.11.15
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 19 Apr 2021 15:08:33 +0200
+
 linux-librem5 (5.11.11pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
