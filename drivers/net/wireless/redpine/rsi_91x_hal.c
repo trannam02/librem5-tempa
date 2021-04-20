@@ -58,7 +58,7 @@ static struct ta_metadata metadata_flash_content[] = {
 
 };
 
-#ifndef CONFIG_RS9116_FLASH_MODE
+#if !defined(CONFIG_REDPINE_LOAD_FW_FROM_FLASH_ONLY)
 static struct ta_metadata metadata[] = {{"pmemdata_dummy", 0x00000000},
 	{"pmemdata", 0x00000000},
 	{"pmemdata_wlan_bt_classic", 0x00000000},
@@ -68,7 +68,9 @@ static struct ta_metadata metadata[] = {{"pmemdata_dummy", 0x00000000},
 	{"pmemdata_zigb_coordinator", 0x00000000},
 	{"pmemdata_zigb_router", 0x00000000}
 };
-#elif !defined(CONFIG_REDPINE_LOAD_FW_FROM_FLASH_ONLY)
+#endif
+
+#ifdef CONFIG_RS9116_FLASH_MODE
 static struct ta_metadata metadata_9116_flash[] = {
 	{"flash_content", 0x00010000},
 	{"RS9116_NLINK_WLAN_IMAGE.rps", 0x00010000},
@@ -1342,8 +1344,9 @@ static int rsi_load_9116_flash_fw(struct rsi_hw *adapter)
 	return 0;
 
 }
-#else
-static int rsi_load_9116_firmware(struct rsi_hw *adapter)
+#endif
+
+static int rsi_load_9116_firmware_to_ram(struct rsi_hw *adapter, const struct firmware *fw_entry)
 {
 	struct rsi_common *common = adapter->priv;
 	struct rsi_host_intf_ops *hif_ops = adapter->host_intf_ops;
@@ -1351,7 +1354,6 @@ static int rsi_load_9116_firmware(struct rsi_hw *adapter)
 	struct ta_metadata *metadata_p = NULL;
 	u8 *firmware_ptr;
 	u32 instructions_sz = 0;
-	const struct firmware *fw_entry = NULL;
 	int ii;
 	struct bootload_ds bootload_ds;
 	u32 base_address;
@@ -1369,19 +1371,10 @@ static int rsi_load_9116_firmware(struct rsi_hw *adapter)
 
 	metadata_p = &metadata[adapter->priv->coex_mode];
 
-	redpine_dbg(INIT_ZONE, "%s: loading file %s\n", __func__, metadata_p->name);
-	adapter->fw_file_name = metadata_p->name;
-
-	if ((request_firmware(&fw_entry, metadata_p->name,
-			      adapter->device)) < 0) {
-		redpine_dbg(ERR_ZONE, "%s: Failed to open file %s\n",
-			__func__, metadata_p->name);
-		return -EINVAL;
-	}
 	firmware_ptr = (u8 *)fw_entry->data;
 	instructions_sz = fw_entry->size;
 	version_info =  (struct lmac_version_info *)&fw_entry->data[LMAC_VER_OFFSET_RS9116];
-	redpine_dbg(INFO_ZONE, "FW Length = %d bytes\n", instructions_sz);
+	redpine_dbg(INIT_ZONE, "FW Length = %d bytes\n", instructions_sz);
 	common->lmac_ver.major = version_info->major_id;
 	common->lmac_ver.minor = version_info->minor_id;
 	common->lmac_ver.build_id = (u16)((version_info->build_msb << 8) | version_info->build_lsb);
@@ -1391,7 +1384,7 @@ static int rsi_load_9116_firmware(struct rsi_hw *adapter)
 	if (instructions_sz % 4)
 		instructions_sz += (4 - (instructions_sz % 4));
 
-	redpine_dbg(INFO_ZONE, "instructions_sz : %d\n", instructions_sz);
+	redpine_dbg(INIT_ZONE, "instructions_sz : %d\n", instructions_sz);
 
 	base_address = metadata_p->address;
 
@@ -1443,7 +1436,7 @@ static int rsi_load_9116_firmware(struct rsi_hw *adapter)
 		redpine_dbg(ERR_ZONE,
 			"%s: Unable to load %s blk\n",
 			__func__, metadata_p->name);
-		goto fail_free_fw;
+		return status;
 	}
 
 	redpine_dbg(INIT_ZONE, "%s: Successfully loaded %s instructions\n",
@@ -1455,9 +1448,64 @@ static int rsi_load_9116_firmware(struct rsi_hw *adapter)
 			redpine_dbg(ERR_ZONE, "Unable to put ta in reset\n");
 	}
 
-fail_free_fw:
-	release_firmware(fw_entry);
 	return status;
+}
+
+#ifndef CONFIG_RS9116_FLASH_MODE
+static int rsi_load_9116_firmware(struct rsi_hw *adapter)
+{
+	int status = 0;
+	struct ta_metadata *metadata_p = NULL;
+	const struct firmware *fw_entry = NULL;
+
+	metadata_p = &metadata[adapter->priv->coex_mode];
+
+	redpine_dbg(INIT_ZONE, "%s: loading file %s\n", __func__, metadata_p->name);
+	adapter->fw_file_name = metadata_p->name;
+
+	if ((request_firmware(&fw_entry, metadata_p->name,
+			      adapter->device)) < 0) {
+		redpine_dbg(ERR_ZONE, "%s: Failed to open file %s\n",
+			__func__, metadata_p->name);
+		return -EINVAL;
+	}
+
+	status = rsi_load_9116_firmware_to_ram(adapter, fw_entry);
+
+	release_firmware(fw_entry);
+
+	return status;
+}
+#endif
+
+#ifdef CONFIG_RS9116_FLASH_MODE
+static int rsi_read_flash_fw_version( struct rsi_hw *adapter )
+{
+	struct rsi_common *common = adapter->priv;
+	struct rsi_host_intf_ops *hif_ops = adapter->host_intf_ops;
+	u8 flash_read[RSI_MAX_FLASH_OFFSET_SIZE];
+
+	if ((hif_ops->master_reg_read(adapter, RSI_FLASH_READ_FW_VER,
+			(int *)flash_read,
+			4)) < 0) {
+	redpine_dbg(ERR_ZONE, "%s: RSI_FLASH_READ_FW_VER failed\n", __func__);
+		return -EINVAL;
+	}
+	common->lmac_ver.build_id = (u16)((flash_read[1] << 8) | flash_read[0]);
+	common->lmac_ver.major = flash_read[2];
+	common->lmac_ver.minor = flash_read[3];
+	if ((hif_ops->master_reg_read(adapter, RSI_FLASH_READ_FW_VER1,
+			(int *)flash_read,
+			4)) < 0) {
+	redpine_dbg(ERR_ZONE, "%s: RSI_FLASH_READ_FW_VER failed\n", __func__);
+		return -EINVAL;
+	}
+	common->lmac_ver.chip_id = (u16)((flash_read[3] << 8) | flash_read[2]);
+	common->lmac_ver.release_num = flash_read[0];
+	common->lmac_ver.customer_id = flash_read[1];
+	common->lmac_ver.patch_num = flash_read[2];
+
+	return 0;
 }
 #endif
 
@@ -1473,16 +1521,17 @@ static int rsi_load_firmware(struct rsi_hw *adapter)
 	struct rsi_common *common = adapter->priv;
 	struct rsi_host_intf_ops *hif_ops = adapter->host_intf_ops;
 	const struct firmware *fw_entry = NULL;
+	struct firmware ram_fw_entry;
 	u32 regout_val = 0;
 	u16 tmp_regout_val = 0;
 	u32 content_size = 0;
 
 #ifdef CONFIG_RS9116_FLASH_MODE
 	u32 flash_data_start = 0;
-	u8 flash_read[RSI_MAX_FLASH_OFFSET_SIZE];
 #endif
 	struct ta_metadata *metadata_p;
 	int status;
+	int fw_ret = 0;
 
 	bl_start_cmd_timer(adapter, BL_CMD_TIMEOUT);
 #ifdef CONFIG_RS9116_FLASH_MODE
@@ -1528,7 +1577,7 @@ static int rsi_load_firmware(struct rsi_hw *adapter)
 	}
 	bl_stop_cmd_timer(adapter);
 
-	redpine_dbg(INFO_ZONE, "Received Board Version Number: %x\n",
+	redpine_dbg(ERR_ZONE, "Received Board Version Number: %x\n",
 		(regout_val & 0xff));
 
 	if ((hif_ops->master_reg_write(adapter,
@@ -1545,29 +1594,8 @@ static int rsi_load_firmware(struct rsi_hw *adapter)
 		if (flash_data_start == 0x5aa5) {
 			status = rsi_load_9116_flash_fw(adapter);
 			mdelay(3000);
-			if ((hif_ops->master_reg_read(adapter,
-					RSI_FLASH_READ_FW_VER,
-					(int *)flash_read,
-					4)) < 0) {
-			redpine_dbg(ERR_ZONE,
-				"%s: RSI_FLASH_READ_FW_VER failed\n", __func__);
-				goto bl_cmd_fail;
-			}
-			common->lmac_ver.build_id = (u16)((flash_read[1] << 8) | flash_read[0]);
-			common->lmac_ver.major = flash_read[2];
-			common->lmac_ver.minor = flash_read[3];
-			if ((hif_ops->master_reg_read(adapter,
-					RSI_FLASH_READ_FW_VER1,
-					(int *)flash_read,
-					4)) < 0) {
-			redpine_dbg(ERR_ZONE,
-				"%s: RSI_FLASH_READ_FW_VER failed\n", __func__);
-				goto bl_cmd_fail;
-			}
-			common->lmac_ver.chip_id = (u16)((flash_read[3] << 8) | flash_read[2]);
-			common->lmac_ver.release_num = flash_read[0];
-			common->lmac_ver.customer_id = flash_read[1];
-			common->lmac_ver.patch_num = flash_read[2];
+			if (rsi_read_flash_fw_version(adapter) < 0)
+			    goto bl_cmd_fail;
 			rsi_print_version(common);
 			if (adapter->rsi_host_intf == RSI_HOST_INTF_USB) {
 				if (bl_cmd(adapter, POLLING_MODE,
@@ -1587,30 +1615,43 @@ static int rsi_load_firmware(struct rsi_hw *adapter)
 		redpine_dbg(ERR_ZONE, "%s: Loading file %s\n", __func__,
 			metadata_p->name);
 		adapter->fw_file_name = metadata_p->name;
-		if ((request_firmware(&fw_entry, metadata_p->name,
-				      adapter->device)) < 0) {
+		fw_ret = request_firmware(&fw_entry, metadata_p->name, adapter->device);
+		if (fw_ret < 0) {
 			redpine_dbg(ERR_ZONE, "%s: Failed to open file %s\n",
 				__func__, metadata_p->name);
-			goto fail;
-		}
-		if (flash_data_start == 0x5aa5) {
-			if (rsi_check_firmware(adapter, fw_entry)) {
-				return -EINVAL;
-			} else {
-				if (rsi_check_crc(adapter))
-					goto upgrade_9116_flash_fw;
-			}
 		} else {
-			redpine_dbg(ERR_ZONE, " *** Flash is Empty ***\n");
-			if (rsi_check_firmware(adapter, fw_entry)) {
-				release_firmware(fw_entry);
-				return -EINVAL;
+			if (flash_data_start == 0x5aa5) {
+				if (rsi_check_firmware(adapter, fw_entry)) {
+					redpine_dbg(ERR_ZONE, " *** rsi_check_firmware failed ***\n");
+					return -EINVAL;
+				} else {
+					if (rsi_check_crc(adapter)) {
+						redpine_dbg(ERR_ZONE, " *** rsi_check_crc failed - \
+							    will try reflash ***\n");
+						goto upgrade_9116_flash_fw;
+					} else {
+						redpine_dbg(ERR_ZONE, " *** Flash CRC passed ***\n");
+					}
+				}
+			} else {
+				redpine_dbg(ERR_ZONE, " *** Flash is Empty ***\n");
+				if (rsi_check_firmware(adapter, fw_entry)) {
+					release_firmware(fw_entry);
+					return -EINVAL;
+				}
+				goto upgrade_9116_flash_fw;
 			}
-			goto upgrade_9116_flash_fw;
 		}
 load_9116_flash_fw:
+		if (flash_data_start != 0x5aa5)
+			redpine_dbg(ERR_ZONE, " *** No FW magic will try to load anyway ***\n");
 		status = rsi_load_9116_flash_fw(adapter);
-		release_firmware(fw_entry);
+		mdelay(3000);
+		if (rsi_read_flash_fw_version(adapter) < 0)
+		    goto bl_cmd_fail;
+		rsi_print_version(common);
+		if (fw_ret >= 0)
+			release_firmware(fw_entry);
 		return status;
 upgrade_9116_flash_fw:
 		adapter->flash_capacity = RSI_9116_FLASH_SIZE;
@@ -1629,8 +1670,22 @@ upgrade_9116_flash_fw:
 			}
 			goto load_9116_flash_fw;
 		}
-		redpine_dbg(ERR_ZONE, "Firmware upgrade failed\n");
-		goto fail;
+		redpine_dbg(ERR_ZONE, "Firmware upgrade failed - attempt RAM load\n");
+		/* As a last resort try loading the flash file to RAM - drop the 64 byte header
+		 * first */
+		ram_fw_entry.data = &fw_entry->data[64];
+		ram_fw_entry.size = fw_entry->size-64;
+		ram_fw_entry.priv = fw_entry->priv;
+		redpine_dbg(ERR_ZONE, "Ram file magic 0x%x size %ld\n", ram_fw_entry.data[0]<<8 |
+			    ram_fw_entry.data[1], ram_fw_entry.size);
+		if ((ram_fw_entry.data[0]<<8 | ram_fw_entry.data[1]) != 0xa55a) {
+			redpine_dbg(ERR_ZONE, "Bad ram FW magic\n");
+			goto fail;
+		}
+		if (rsi_load_9116_firmware_to_ram(adapter, (const struct firmware *)&ram_fw_entry) < 0)
+			goto fail;
+		redpine_dbg(ERR_ZONE, "RAM load successful\n");
+		goto success;
 
 #endif
 #else
