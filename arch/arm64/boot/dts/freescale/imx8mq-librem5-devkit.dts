@@ -280,6 +280,18 @@
 	};
 };
 
+/delete-node/ &dcss_dsi_out;
+/delete-node/ &mipi_dsi_dcss_in;
+&dcss {
+	status = "okay";
+
+	port@0 {
+		dcss_hdmi_out: endpoint {
+			remote-endpoint = <&hdmi_in>;
+		};
+	};
+};
+
 &dphy {
 	status = "okay";
 };
@@ -313,6 +325,17 @@
 		gpios = <3 GPIO_ACTIVE_LOW>;
 		output-low;
 		line-name = "spk-mute";
+	};
+};
+
+&hdmi {
+	compatible = "nxp,imx8mq-cdns-hdmi";
+	lane-mapping = <0xe4>;
+	status = "okay";
+	port@0 {
+		hdmi_in: endpoint {
+			remote-endpoint = <&dcss_hdmi_out>;
+		};
 	};
 };
 
