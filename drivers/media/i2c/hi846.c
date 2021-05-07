@@ -1419,6 +1419,7 @@ static const struct v4l2_subdev_pad_ops hi846_pad_ops = {
 
 static struct v4l2_subdev_core_ops hi846_core_ops = {
 	.s_power = hi846_s_power,
+	.log_status = v4l2_ctrl_subdev_log_status,
 };
 
 static const struct v4l2_subdev_ops hi846_subdev_ops = {
