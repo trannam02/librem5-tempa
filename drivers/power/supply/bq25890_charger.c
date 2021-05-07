@@ -446,7 +446,8 @@ enum bq25890_chrg_fault {
 enum bq25890_ntc_fault {
 	NTC_FAULT_NORMAL = 0,
 	NTC_FAULT_WARM = 2,
-	NTC_FAULT_COOL = 3,
+	NTC_FAULT_BUCK_COLD = 3,
+	NTC_FAULT_BUCK_HOT = 4,
 	NTC_FAULT_COLD = 5,
 	NTC_FAULT_HOT = 6,
 };
@@ -550,14 +551,19 @@ static int bq25890_power_supply_get_property(struct power_supply *psy,
 		break;
 
 	case POWER_SUPPLY_PROP_HEALTH:
-		if (!state.chrg_fault && !state.bat_fault && !state.boost_fault)
+		if (!state.chrg_fault && !state.bat_fault && !state.boost_fault && !state.ntc_fault)
 			val->intval = POWER_SUPPLY_HEALTH_GOOD;
 		else if (state.bat_fault)
 			val->intval = POWER_SUPPLY_HEALTH_OVERVOLTAGE;
 		else if (state.chrg_fault == CHRG_FAULT_TIMER_EXPIRED)
 			val->intval = POWER_SUPPLY_HEALTH_SAFETY_TIMER_EXPIRE;
-		else if (state.chrg_fault == CHRG_FAULT_THERMAL_SHUTDOWN)
+		else if (state.chrg_fault == CHRG_FAULT_THERMAL_SHUTDOWN ||
+			 state.ntc_fault == NTC_FAULT_BUCK_HOT ||
+			 state.ntc_fault == NTC_FAULT_HOT)
 			val->intval = POWER_SUPPLY_HEALTH_OVERHEAT;
+		else if (state.ntc_fault == NTC_FAULT_BUCK_COLD ||
+			 state.ntc_fault == NTC_FAULT_COLD)
+			val->intval = POWER_SUPPLY_HEALTH_COLD;
 		else
 			val->intval = POWER_SUPPLY_HEALTH_UNSPEC_FAILURE;
 		break;
@@ -611,7 +617,7 @@ static int bq25890_power_supply_get_property(struct power_supply *psy,
 		val->intval = bq25890_find_val(ret, TBL_ICHG);
 
 		/* When temperature is too low, charge current is decreased */
-		if (bq->state.ntc_fault == NTC_FAULT_COOL) {
+		if (bq->state.ntc_fault == NTC_FAULT_BUCK_COLD) {
 			ret = bq25890_field_read(bq, F_JEITA_ISET);
 			if (ret < 0)
 				return ret;
@@ -888,6 +894,33 @@ static int bq25890_get_chip_state(struct bq25890_device *bq,
 	return 0;
 }
 
+static void bq25890_log_ntc_faults(struct bq25890_device *bq, struct bq25890_state *new_state)
+{
+	if (new_state->ntc_fault != bq->state.ntc_fault)
+		return;
+
+	switch(new_state->ntc_fault) {
+	case NTC_FAULT_NORMAL:
+		dev_info(bq->dev, "NTC state normal\n");
+		break;
+	case NTC_FAULT_COLD:
+		dev_err(bq->dev, "NTC state boost cold\n");
+		break;
+	case NTC_FAULT_HOT:
+		dev_err(bq->dev, "NTC state boost hot\n");
+		break;
+	case NTC_FAULT_BUCK_COLD:
+		dev_err(bq->dev, "NTC state buck cold\n");
+		break;
+	case NTC_FAULT_BUCK_HOT:
+		dev_err(bq->dev, "NTC state buck hot\n");
+		break;
+	default:
+		dev_err(bq->dev, "NTC state UNKNOWN\n");
+		break;
+	}
+}
+
 static irqreturn_t __bq25890_handle_irq(struct bq25890_device *bq)
 {
 	bool adc_conv_rate, new_adc_conv_rate;
@@ -911,6 +944,8 @@ static irqreturn_t __bq25890_handle_irq(struct bq25890_device *bq)
 			goto error;
 		new_state.hiz = 1;
 	}
+
+	bq25890_log_ntc_faults(bq, &new_state);
 
 	if (new_state.chrg_fault != bq->state.chrg_fault) {
 		if (new_state.chrg_fault)
