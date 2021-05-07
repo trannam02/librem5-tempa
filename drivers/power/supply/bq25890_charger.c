@@ -912,6 +912,15 @@ static irqreturn_t __bq25890_handle_irq(struct bq25890_device *bq)
 		new_state.hiz = 1;
 	}
 
+	if (new_state.chrg_fault != bq->state.chrg_fault) {
+		if (new_state.chrg_fault)
+			dev_err(bq->dev, "Charge fault - new fault old: %d new: %d\n",
+				bq->state.chrg_fault, new_state.chrg_fault);
+		else
+			dev_info(bq->dev, "Charge fault - fault cleared old: %d new: %d\n",
+				bq->state.chrg_fault, new_state.chrg_fault);
+	}
+
 	/* Should period ADC sampling be enabled? */
 	adc_conv_rate = bq->state.online && !bq->state.hiz;
 	new_adc_conv_rate = new_state.online && !new_state.hiz;
