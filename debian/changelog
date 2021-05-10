@@ -1,3 +1,34 @@
+linux-librem5 (5.12.2pureos1) byzantium; urgency=medium
+
+  [ Dorota Czaplejewicz ]
+  * [12d45da] s5k3l6xx: Fix suspend/resume returns
+  * [f68237d] s5k3l6xx: Remove unnecessary debug prints
+  * [42f20e8] mx6s: Turn off streaming on release
+  * [73d3659] s5k3l6xx: Restore controls before streaming
+
+  [ Sebastian Krzyszkowiak ]
+  * [4d72279] hi846: Fix the analog gain register address
+  * [f1db4c5] s5k3l6xx: Set minimum analogue_gain value to 0x20
+  * [788a03f] s5k3l6xx: Add digital gain control
+  * [1a5e208] s5k3l6xx: Don't touch analog gain in frame regs
+
+  [ Angus Ainslie ]
+  * [e64ec38] net: wireless: redpine: fix uapsd logic
+  * [9a91d8d] librem5_defconfig: enable the DW9417 voice coil driver
+  * [8382618] imx8mq-librem5.dtsi: add the voice coil driver
+  * [5905a43] media: i2c: dw9714: add regulator support
+
+  [ Martin Kepplinger ]
+  * [91cbe22] hi846: fix mutex usage
+  * [ce502ef] hi846: remove frame interval callbacks and implement s_power
+  * [ec3e068] hi846: implement open() callback for internal ops
+  * [eb2f049] hi846: add v4l2_ctrl_subdev_log_status callback to core ops
+  * [a5df377] hi846: improve error output with errno values
+  * [df9e4f9] hi846: add hi846_regulator_disable()
+  * [434a5c9] Merge tag 'v5.12.2' into stable/5.12.2
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 10 May 2021 12:35:12 +0200
+
 linux-librem5 (5.12.1pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
