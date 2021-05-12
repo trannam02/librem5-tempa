@@ -1225,6 +1225,7 @@ static int __maybe_unused hi846_resume(struct device *dev)
 error:
 	hi846_stop_streaming(hi846);
 	hi846->streaming = 0;
+	clk_disable_unprepare(hi846->clock);
 
 error_regulator:
 	hi846_regulator_disable(hi846);
