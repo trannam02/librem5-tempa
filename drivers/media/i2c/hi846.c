@@ -1079,6 +1079,20 @@ static int hi846_start_streaming(struct hi846 *hi846)
 	if (ret)
 		goto out;
 
+	/*
+	 * Reading 0x0034 is purely done for debugging reasons: It is not
+	 * documented in the DS but only mentioned once:
+	 * "If 0x0034[2] bit is disabled , Visible pixel width and height is 0."
+	 * So even though that sounds like we won't see anything, we don't
+	 * know more about this, so in that case only inform the user but do
+	 * nothing more.
+	 */
+	ret = hi846_read_reg(hi846, 0x0034, &val);
+	if (ret)
+		goto out;
+	if (!(val & BIT(2)))
+		dev_info(&client->dev, "visible pixel width and height is 0\n");
+
 	ret = hi846_write_reg(hi846, HI846_REG_MODE_SELECT,
 			      HI846_MODE_STREAMING);
 	if (ret) {
@@ -1088,14 +1102,7 @@ static int hi846_start_streaming(struct hi846 *hi846)
 
 	hi846->streaming = 1;
 
-	dev_dbg(&client->dev, "%s: STARTED\n", __func__);
-
-	ret = hi846_read_reg(hi846, 0x0034, &val);
-	if (ret)
-		goto out;
-	if (!(val & BIT(2)))
-		dev_info(&client->dev, "visible pixel width and height is 0\n");
-
+	dev_dbg(&client->dev, "%s: started streaming successfully\n", __func__);
 out:
 	return ret;
 }
@@ -1223,8 +1230,6 @@ static int __maybe_unused hi846_resume(struct device *dev)
 	return 0;
 
 error:
-	hi846_stop_streaming(hi846);
-	hi846->streaming = 0;
 	clk_disable_unprepare(hi846->clock);
 
 error_regulator:
