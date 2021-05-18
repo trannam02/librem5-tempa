@@ -189,6 +189,10 @@ static const struct s5k3l6xx_reg frame_2104x1560px_8bit_xfps_2lane[] = {
 // Spans the entire sensor. Fps unknown.
 // Relies on defaults to be set correctly.
 static const struct s5k3l6xx_reg frame_4208x3120px_8bit_xfps_2lane[] = {
+
+	{ 0x309c, 0x0640, 2}, // default 0600
+	{ 0x380c, 0x001a, 2}, // ffff
+
 	// extclk freq (doesn't actually matter)
 	{ 0x0136, 0x1900,       2 },
 
@@ -222,6 +226,21 @@ static const struct s5k3l6xx_reg frame_4208x3120px_8bit_xfps_2lane[] = {
 	// filter out autofocus pixels
 	// FIXME: this should be behind a custom control instead
 	{ 0x3403, 0x42 | S5K3L6XX_REG_AF_BIT_FILTER, 1 },
+
+	{ 0x3452, 0x0000, 2}, // 0001
+	{ 0x345a, 0x0000, 2}, // 0002
+	{ 0x345c, 0x0000, 2}, // 0002
+	{ 0x345e, 0x0000, 2}, // 0003
+	{ 0x3460, 0x0000, 2}, // 0003
+
+	{ 0x38da, 0x000a, 2}, // 0010
+	{ 0x38dc, 0x000b, 2}, // 000d
+	{ 0x38d6, 0x000a, 2}, // 000c
+	{ 0x3932, 0x1000, 2}, // 1800
+	// { 0x0820, 0x04ac, 2}, // 04b0 // requested_link_rate
+	{ 0x3c36, 0x2800, 2}, // 0000
+	{ 0x3c38, 0x0028, 2}, // 0000
+	{ 0x393e, 0x4000, 2}, // 0000
 };
 
 #define PAD_CIS 0
@@ -522,10 +541,26 @@ static int s5k3l6xx_find_pixfmt(const struct v4l2_mbus_framefmt *mf)
 
 static const struct s5k3l6xx_reg setstream[] = {
 	{ S5K3L6XX_REG_DATA_FORMAT, S5K3L6XX_DATA_FORMAT_RAW8, 2 },
+	{ 0x306a, 0x2f4c, 2}, // default: 2f6c
 	// Noise reduction
 	// Bit 0x0080 will create noise when off (by default)
 	// Raises data pedestal to 15-16.
-	{ 0x307a, 0x0d00, 2 },
+	{ 0x307a, 0x0d20, 2}, // 0d80
+	{ 0x309e, 0x002d, 2}, // 0000
+	{ 0x3072, 0x0013, 2}, // 000d
+	{ 0x3074, 0x0977, 2}, // 0974
+	{ 0x3076, 0x9411, 2}, // 3411
+	{ 0x3024, 0x0016, 2}, // 0018
+	{ 0x3002, 0x0e00, 2}, // 0800
+	{ 0x3006, 0x1000, 2}, // 0a00
+	{ 0x300a, 0x0c00, 2}, // 0600
+	{ 0x3018, 0xc300, 2}, // cb00
+	{ 0x3266, 0x0001, 2}, // 0601
+	{ 0x38da, 0x000a, 2}, // 0010
+	{ 0x38dc, 0x000b, 2}, // 000d
+	{ 0x38d6, 0x000a, 2}, // 000c
+	{ 0x3070, 0x3d00, 2}, // 3c00
+	{ 0x3084, 0x1314, 2}, // 1414
 };
 
 static int s5k3l6xx_hw_set_config(struct s5k3l6xx *state) {
