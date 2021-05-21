@@ -325,6 +325,14 @@
 		};
 	};
 
+	usdhc2_pwrseq: pwrseq {
+		pinctrl-names = "default";
+		pinctrl-0 = <&pinctrl_bt>, <&pinctrl_wifi_disable>;
+
+		compatible = "mmc-pwrseq-simple";
+		reset-gpios = <&gpio3 25 GPIO_ACTIVE_HIGH>, <&gpio4 29 GPIO_ACTIVE_HIGH>;
+	};
+
 	bm818_codec: sound-wwan-codec {
 		compatible = "broadmobi,bm818", "option,gtm601";
 		#sound-dai-cells = <0>;
@@ -421,30 +429,6 @@
 		gpios = <1 GPIO_ACTIVE_HIGH>;
 		input;
 		lane-mapping = "pmic-5v";
-	};
-};
-
-&gpio3 {
-	pinctrl-names = "default";
-	pinctrl-0 = <&pinctrl_bt>;
-
-	bt-en-hog {
-		gpio-hog;
-		gpios = <25 GPIO_ACTIVE_HIGH>;
-		output-low;
-		lane-mapping = "bluetooth-not-en";
-	};
-};
-
-&gpio4 {
-	pinctrl-names = "default";
-	pinctrl-0 = <&pinctrl_wifi_disable>;
-
-	wifi-en-hog {
-		gpio-hog;
-		gpios = <29 GPIO_ACTIVE_HIGH>;
-		output-low;
-		lane-mapping = "wifi-not-en";
 	};
 };
 
@@ -1572,6 +1556,7 @@
 	pinctrl-2 = <&pinctrl_usdhc2_200mhz>;
 	bus-width = <4>;
 	vmmc-supply = <&reg_wifi_3v3>;
+	mmc-pwrseq = <&usdhc2_pwrseq>;
 	post-power-on-delay-ms = <1000>;
 	broken-cd;
 	disable-wp;
