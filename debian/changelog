@@ -1,3 +1,13 @@
+linux-librem5 (5.12.2pureos2~amber1) amber-phone; urgency=critical
+
+  [ Guido Günther ]
+  * d/control: Fix breaks against librem5-base
+
+  [ Martin Kepplinger ]
+  * 5.12.2pureos2 plus the necessary amber-phone patches
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 25 May 2021 12:23:31 +0100
+
 linux-librem5 (5.12.2pureos2) byzantium; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
