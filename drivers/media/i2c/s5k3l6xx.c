@@ -51,7 +51,10 @@ module_param(debug, int, 0644);
 
 #define S5K3L6XX_REG_FRAME_COUNT	0x0005
 #define S5K3L6XX_REG_LANE_MODE		0x0114
+#define S5K3L6XX_REG_FINE_INTEGRATION_TIME		0x0200 // 2 bytes
+#define S5K3L6XX_REG_COARSE_INTEGRATION_TIME		0x0202 // 2 bytes
 #define S5K3L6XX_REG_ANALOG_GAIN		0x0204 // 2 bytes
+#define S5K3L6XX_REG_DIGITAL_GAIN		0x020e // 2 bytes
 
 #define S5K3L6XX_REG_TEST_PATTERN_MODE	0x0601
 #define S5K3L6XX_TEST_PATTERN_SOLID_COLOR	0x01
@@ -85,10 +88,6 @@ struct s5k3l6xx_reg {
 static const struct s5k3l6xx_reg frame_1052x780px_8bit_xfps_2lane[] = {
 	// extclk freq 25MHz (doesn't seem to matter)
 	{ 0x0136, 0x1900,       2 },
-	// integration time: pixels:
-	{ 0x0200, 0x0000,       2 },
-	// integration time: lines
-	{ 0x0202, 0x1000,       2 },
 
 	// x_output_size
 	{ 0x034c, 0x041c,       2 },
@@ -101,8 +100,6 @@ static const struct s5k3l6xx_reg frame_1052x780px_8bit_xfps_2lane[] = {
 	// op_pll_multiplier, default 0064
 	{ 0x030e, 0x0036,       2 },
 
-	// analog gain
-	{ 0x0204, 0x0100,       2 },
 	// y_addr_start
 	{ 0x0346, 0x0000,       2 },
 	// end = y_output_size * binning_factor + y_addr_start
@@ -126,10 +123,6 @@ static const struct s5k3l6xx_reg frame_1052x780px_8bit_xfps_2lane[] = {
 static const struct s5k3l6xx_reg frame_2104x1560px_8bit_xfps_2lane[] = {
 	// extclk freq 25MHz (doesn't seem to matter)
 	{ 0x0136, 0x1900,       2 },
-	// integration time: pixels:
-	{ 0x0200, 0x0000,       2 },
-	// integration time: lines (might be max by default)
-	{ 0x0202, 0x1000,       2 },
 
 	// x_output_size
 	{ 0x034c, 0x0838,       2 },
@@ -165,10 +158,6 @@ static const struct s5k3l6xx_reg frame_2104x1560px_8bit_xfps_2lane[] = {
 static const struct s5k3l6xx_reg frame_4208x3120px_8bit_xfps_2lane[] = {
 	// extclk freq (doesn't actually matter)
 	{ 0x0136, 0x1900,       2 },
-	// integration time: pixels:
-	{ 0x0200, 0x0000,       2 },
-	// integration time: lines (might be max by default)
-	{ 0x0202, 0x1000,       2 },
 
 	// x_output_size
 	{ 0x034c, 0x1070,       2 },
@@ -233,6 +222,7 @@ struct s5k3l6xx_ctrls {
 		struct v4l2_ctrl *auto_exp;
 		struct v4l2_ctrl *exposure;
 		struct v4l2_ctrl *analog_gain;
+		struct v4l2_ctrl *digital_gain;
 	};
 };
 
@@ -617,16 +607,12 @@ static int s5k3l6xx_set_power(struct v4l2_subdev *sd, int on)
 
 out:
 	mutex_unlock(&state->lock);
-
-	if (!ret && on)
-		ret = v4l2_ctrl_handler_setup(&state->ctrls.handler);
-
 	return ret;
 }
 
 static void s5k3l6xx_hw_set_stream(struct s5k3l6xx *state, int enable)
 {
-	v4l2_dbg(3, debug, &state->sd, "set_dtream sd %px", (void*)&state->sd);
+	v4l2_dbg(3, debug, &state->sd, "set_stream %d", enable);
 	s5k3l6xx_i2c_write(state, S5K3L6XX_REG_MODE_SELECT, enable ? S5K3L6XX_MODE_STREAMING : S5K3L6XX_MODE_STANDBY);
 }
 
@@ -649,17 +635,17 @@ static int s5k3l6xx_s_stream(struct v4l2_subdev *sd, int on)
 			return ret;
 		}
 
-		mutex_lock(&state->lock);
-
-		s5k3l6xx_hw_set_config(state);
+		ret = v4l2_ctrl_handler_setup(&state->ctrls.handler);
 		if (ret < 0)
 			goto out;
+
+		mutex_lock(&state->lock);
+		s5k3l6xx_hw_set_config(state);
 		s5k3l6xx_hw_set_stream(state, 1);
 	} else {
 		mutex_lock(&state->lock);
 		s5k3l6xx_hw_set_stream(state, 0);
-		pm_runtime_mark_last_busy(&c->dev);
-		pm_runtime_put_autosuspend(&c->dev);
+		pm_runtime_put(&c->dev);
 	}
 	ret = s5k3l6xx_clear_error(state);
 	if (!ret)
@@ -678,7 +664,6 @@ static int s5k3l6xx_enum_mbus_code(struct v4l2_subdev *sd,
 				 struct v4l2_subdev_pad_config *cfg,
 				 struct v4l2_subdev_mbus_code_enum *code)
 {
-	v4l2_dbg(3, debug, sd, "enum_mbus idx %d", code->index);
 	if (code->index >= ARRAY_SIZE(s5k3l6xx_frames))
 		return -EINVAL;
 	code->code = s5k3l6xx_frames[code->index].code;
@@ -734,7 +719,6 @@ static int s5k3l6xx_get_fmt(struct v4l2_subdev *sd, struct v4l2_subdev_pad_confi
 {
 	struct v4l2_mbus_framefmt *mf;
 
-	v4l2_dbg(3, debug, sd, "get_fmt");
 	if (fmt->which == V4L2_SUBDEV_FORMAT_TRY) {
 		mf = v4l2_subdev_get_try_format(sd, cfg, fmt->pad);
 		fmt->format = *mf;
@@ -849,6 +833,12 @@ static int s5k3l6xx_s_ctrl(struct v4l2_ctrl *ctrl)
 		// Analog gain supported up to 0x200 (16). Gain = register / 32, so 0x20 gives gain 1.
 		s5k3l6xx_i2c_write2(state, S5K3L6XX_REG_ANALOG_GAIN, (u16)ctrl->val & 0x3ff);
 		break;
+	case V4L2_CID_DIGITAL_GAIN:
+		s5k3l6xx_i2c_write2(state, S5K3L6XX_REG_DIGITAL_GAIN, (u16)ctrl->val & 0xfff);
+		break;
+	case V4L2_CID_EXPOSURE:
+		s5k3l6xx_i2c_write2(state, S5K3L6XX_REG_COARSE_INTEGRATION_TIME, (u16)ctrl->val);
+		break;
 	case V4L2_CID_TEST_PATTERN:
 		state->apply_test_solid = (ctrl->val == S5K3L6XX_TEST_PATTERN_SOLID_COLOR);
 		v4l2_dbg(3, debug, sd, "Setting pattern %d", ctrl->val);
@@ -878,8 +868,7 @@ static int s5k3l6xx_s_ctrl(struct v4l2_ctrl *ctrl)
 	ret = s5k3l6xx_clear_error(state);
 
 	if (in_use) { // came from other context than resume, need to manage PM
-		pm_runtime_mark_last_busy(&c->dev);
-		pm_runtime_put_autosuspend(&c->dev);
+		pm_runtime_put(&c->dev);
 	}
 unlock:
 	mutex_unlock(&state->lock);
@@ -914,14 +903,16 @@ static int s5k3l6xx_initialize_ctrls(struct s5k3l6xx *state)
 		return ret;
 	}
 
-	/*
-	// Exposure time: x 1 us
+	// Exposure time (min: 2; max: frame length lines - 2; default: reset value)
 	ctrls->exposure = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_EXPOSURE,
-					    0, 6000000U, 1, 100000U);
-	*/
+					    2, 3118, 1, 0x03de);
+
 	// Total gain: 32 <=> 1x
 	ctrls->analog_gain = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_ANALOGUE_GAIN,
-					0, 0x200, 1, 0x20);
+					0x20, 0x200, 1, 0x20);
+
+	ctrls->digital_gain = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_DIGITAL_GAIN,
+					0x84, 0x300, 1, 0x100);
 
 	v4l2_ctrl_new_std_menu_items(hdl, ops, V4L2_CID_TEST_PATTERN,
 				     ARRAY_SIZE(s5k3l6_test_pattern_menu) - 1,
@@ -990,9 +981,7 @@ static int __maybe_unused s5k3l6xx_suspend(struct device *dev)
 	if (state->streaming)
 		s5k3l6xx_hw_set_stream(state, 0);
 
-	s5k3l6xx_set_power(sd, FALSE);
-
-	return 0;
+	return s5k3l6xx_set_power(sd, FALSE);
 }
 
 static int __maybe_unused s5k3l6xx_resume(struct device *dev)
@@ -1007,10 +996,10 @@ static int __maybe_unused s5k3l6xx_resume(struct device *dev)
 	ret = s5k3l6xx_set_power(sd, TRUE);
 	msleep(500);
 
-	if (state->streaming)
+	if (ret == 0 && state->streaming)
 		s5k3l6xx_hw_set_stream(state, 1);
 
-	return 0;
+	return ret;
 }
 
 // FIXME: are we even using this?
@@ -1274,16 +1263,13 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 	ret = s5k3l6xx_initialize_ctrls(state);
 	if (ret < 0)
 		goto err_me;
-	v4l2_dbg(1, debug, &state->sd, "pre-register sd %p ctrls %p",
-		  (void*)&state->sd, (void*)&state->sd.ctrl_handler);
+
 	ret = v4l2_async_register_subdev(&state->sd);
 	if (ret < 0)
 		goto err_ctrl;
 
 	pm_runtime_set_active(&c->dev);
 	pm_runtime_enable(&c->dev);
-	pm_runtime_set_autosuspend_delay(&c->dev, 3000);
-	pm_runtime_use_autosuspend(&c->dev);
 
 	// Default frame.
 	state->frame_fmt = &s5k3l6xx_frames[0];

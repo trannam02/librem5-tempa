@@ -68,7 +68,7 @@
 #define HI846_EXPOSURE_STEP		1
 
 /* Analog gain controls from sensor */
-#define HI846_REG_ANALOG_GAIN		0x0076
+#define HI846_REG_ANALOG_GAIN		0x0077
 #define HI846_ANAL_GAIN_MIN		0
 #define HI846_ANAL_GAIN_MAX		240
 #define HI846_ANAL_GAIN_STEP		8
@@ -624,11 +624,6 @@ struct hi846_gpio {
 	int level;
 };
 
-enum hi846_gpio_id {
-	RST,
-	NUM_GPIOS,
-};
-
 struct hi846_datafmt {
 	u32 code;
 	enum v4l2_colorspace colorspace;
@@ -644,7 +639,7 @@ struct hi846_reg_list debug_regstable_list = {
 };
 
 struct hi846 {
-	struct hi846_gpio gpios[NUM_GPIOS];
+	struct hi846_gpio rst_gpio;
 	struct regulator *vdd1_regulator;
 	struct regulator *vdd_regulator;
 	struct clk *clock;
@@ -792,31 +787,19 @@ static int hi846_update_digital_gain(struct hi846 *hi846, u16 d_gain)
 {
 	int ret;
 
-	ret = hi846_write_reg(hi846, HI846_REG_MWB_GR_GAIN_H, d_gain >> 8);
-	if (ret)
-		return ret;
-	ret = hi846_write_reg(hi846, HI846_REG_MWB_GR_GAIN_L, d_gain & 0xff);
+	ret = hi846_write_reg_16(hi846, HI846_REG_MWB_GR_GAIN_H, d_gain);
 	if (ret)
 		return ret;
 
-	ret = hi846_write_reg(hi846, HI846_REG_MWB_GB_GAIN_H, d_gain >> 8);
-	if (ret)
-		return ret;
-	ret = hi846_write_reg(hi846, HI846_REG_MWB_GB_GAIN_L, d_gain & 0xff);
+	ret = hi846_write_reg_16(hi846, HI846_REG_MWB_GB_GAIN_H, d_gain);
 	if (ret)
 		return ret;
 
-	ret = hi846_write_reg(hi846, HI846_REG_MWB_R_GAIN_H, d_gain >> 8);
-	if (ret)
-		return ret;
-	ret = hi846_write_reg(hi846, HI846_REG_MWB_R_GAIN_L, d_gain & 0xff);
+	ret = hi846_write_reg_16(hi846, HI846_REG_MWB_R_GAIN_H, d_gain);
 	if (ret)
 		return ret;
 
-	ret = hi846_write_reg(hi846, HI846_REG_MWB_B_GAIN_H, d_gain >> 8);
-	if (ret)
-		return ret;
-	return hi846_write_reg(hi846, HI846_REG_MWB_B_GAIN_L, d_gain & 0xff);
+	return hi846_write_reg_16(hi846, HI846_REG_MWB_B_GAIN_H, d_gain);
 }
 
 static int hi846_test_pattern(struct hi846 *hi846, u32 pattern)
@@ -847,6 +830,9 @@ static int hi846_set_ctrl(struct v4l2_ctrl *ctrl)
 	int ret = 0;
 	u32 shutter, frame_len;
 
+	if (!pm_runtime_get_if_in_use(&client->dev))
+		goto out;
+
 	/* Propagate change of current control to all related controls */
 	if (ctrl->id == V4L2_CID_VBLANK) {
 		/* Update max exposure while meeting expected vblanking */
@@ -858,22 +844,12 @@ static int hi846_set_ctrl(struct v4l2_ctrl *ctrl)
 					 exposure_max);
 	}
 
-	ret = pm_runtime_get_sync(&client->dev);
-	if (ret < 0) {
-		dev_err(&client->dev, "%s: pm_runtime_get failed: %d\n",
-			__func__, ret);
-		pm_runtime_put_noidle(&client->dev);
-		return ret;
-	}
-
 	switch (ctrl->id) {
 	case V4L2_CID_ANALOGUE_GAIN:
-		dev_dbg(&client->dev, "%s: V4L2_CID_ANALOGUE_GAIN\n", __func__);
 		ret = hi846_write_reg(hi846, HI846_REG_ANALOG_GAIN, ctrl->val);
 		break;
 
 	case V4L2_CID_DIGITAL_GAIN:
-		dev_dbg(&client->dev, "%s: V4L2_CID_DIGITAL_GAIN\n", __func__);
 		ret = hi846_update_digital_gain(hi846, ctrl->val);
 		break;
 
@@ -881,12 +857,7 @@ static int hi846_set_ctrl(struct v4l2_ctrl *ctrl)
 		shutter = ctrl->val;
 		frame_len = hi846->cur_mode->frame_len;
 
-		dev_dbg(&client->dev, "%s: V4L2_CID_EXPOSURE: writing %d\n",
-			__func__, shutter);
 		if (shutter > frame_len - 6) { /* margin */
-			dev_dbg(&client->dev, "SHUTTER > FRAME_LENGTH %d - 6\n",
-				frame_len);
-
 			frame_len = shutter + 6;
 			if (frame_len > 0xffff) { /* max frame len */
 				frame_len = 0xffff;
@@ -905,9 +876,6 @@ static int hi846_set_ctrl(struct v4l2_ctrl *ctrl)
 		break;
 
 	case V4L2_CID_VBLANK:
-		dev_dbg(&client->dev, "%s: V4L2_CID_VBLANK: writing %d+%d\n",
-			__func__,
-			hi846->cur_mode->height, ctrl->val);
 		/* Update FLL that meets expected vertical blanking */
 		ret = hi846_write_reg_16(hi846, HI846_REG_FLL,
 					 hi846->cur_mode->height + ctrl->val);
@@ -921,9 +889,8 @@ static int hi846_set_ctrl(struct v4l2_ctrl *ctrl)
 		break;
 	}
 
-	pm_runtime_mark_last_busy(&client->dev);
-	pm_runtime_put_autosuspend(&client->dev);
-
+	pm_runtime_put(&client->dev);
+out:
 	return ret;
 }
 
@@ -1030,10 +997,8 @@ static int hi846_set_video_mode(struct hi846 *hi846, int fps)
 static int hi846_start_streaming(struct hi846 *hi846)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&hi846->sd);
-	int ret;
+	int ret = 0;
 	u8 val;
-
-	mutex_lock(&hi846->mutex);
 
 	if (hi846->nr_lanes == 2)
 		ret = hi846_write_reg_list(hi846, &hi846_init_regs_list_2lane);
@@ -1085,6 +1050,20 @@ static int hi846_start_streaming(struct hi846 *hi846)
 	if (ret)
 		return ret;
 
+	/*
+	 * Reading 0x0034 is purely done for debugging reasons: It is not
+	 * documented in the DS but only mentioned once:
+	 * "If 0x0034[2] bit is disabled , Visible pixel width and height is 0."
+	 * So even though that sounds like we won't see anything, we don't
+	 * know more about this, so in that case only inform the user but do
+	 * nothing more.
+	 */
+	ret = hi846_read_reg(hi846, 0x0034, &val);
+	if (ret)
+		return ret;
+	if (!(val & BIT(2)))
+		dev_info(&client->dev, "visible pixel width and height is 0\n");
+
 	ret = hi846_write_reg(hi846, HI846_REG_MODE_SELECT,
 			      HI846_MODE_STREAMING);
 	if (ret) {
@@ -1094,33 +1073,19 @@ static int hi846_start_streaming(struct hi846 *hi846)
 
 	hi846->streaming = 1;
 
-	mutex_unlock(&hi846->mutex);
+	dev_dbg(&client->dev, "%s: started streaming successfully\n", __func__);
 
-	dev_dbg(&client->dev, "%s: STARTED\n", __func__);
-
-	ret = hi846_read_reg(hi846, 0x0034, &val);
-	if (ret)
-		return ret;
-	if (!(val & BIT(2)))
-		dev_info(&client->dev, "visible pixel width and height is 0\n");
-
-	return 0;
+	return ret;
 }
 
 static void hi846_stop_streaming(struct hi846 *hi846)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&hi846->sd);
 
-	dev_dbg(&client->dev, "%s\n", __func__);
-
-	mutex_lock(&hi846->mutex);
-
 	if (hi846_write_reg(hi846, HI846_REG_MODE_SELECT, HI846_MODE_STANDBY))
 		dev_err(&client->dev, "failed to stop stream");
 
 	hi846->streaming = 0;
-
-	mutex_unlock(&hi846->mutex);
 }
 
 static int hi846_set_stream(struct v4l2_subdev *sd, int enable)
@@ -1129,31 +1094,31 @@ static int hi846_set_stream(struct v4l2_subdev *sd, int enable)
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
 	int ret = 0;
 
-	dev_dbg(&client->dev, "%s\n", __func__);
-
 	if (hi846->streaming == enable)
 		return 0;
+
+	mutex_lock(&hi846->mutex);
 
 	if (enable) {
 		ret = pm_runtime_get_sync(&client->dev);
 		if (ret < 0) {
 			pm_runtime_put_noidle(&client->dev);
-			mutex_unlock(&hi846->mutex);
-			return ret;
+			goto out;
 		}
 
 		ret = hi846_start_streaming(hi846);
 		if (ret) {
 			enable = 0;
 			hi846_stop_streaming(hi846);
-			pm_runtime_mark_last_busy(&client->dev);
-			pm_runtime_put_autosuspend(&client->dev);
+			pm_runtime_put(&client->dev);
 		}
 	} else {
 		hi846_stop_streaming(hi846);
-		pm_runtime_mark_last_busy(&client->dev);
-		pm_runtime_put_autosuspend(&client->dev);
+		pm_runtime_put(&client->dev);
 	}
+
+out:
+	mutex_unlock(&hi846->mutex);
 
 	return ret;
 }
@@ -1169,28 +1134,28 @@ static int hi846_regulator_enable(struct hi846 *hi846)
 	return regulator_enable(hi846->vdd1_regulator);
 }
 
+static void hi846_regulator_disable(struct hi846 *hi846)
+{
+	if (regulator_is_enabled(hi846->vdd1_regulator))
+		regulator_disable(hi846->vdd1_regulator);
+
+	if (regulator_is_enabled(hi846->vdd_regulator))
+		regulator_disable(hi846->vdd_regulator);
+}
+
 static int __maybe_unused hi846_suspend(struct device *dev)
 {
 	struct i2c_client *client = to_i2c_client(dev);
 	struct v4l2_subdev *sd = i2c_get_clientdata(client);
 	struct hi846 *hi846 = to_hi846(sd);
 
-	dev_dbg(dev, "%s\n", __func__);
-
-	mutex_lock(&hi846->mutex);
 	if (hi846->streaming)
 		hi846_stop_streaming(hi846);
-
-	mutex_unlock(&hi846->mutex);
 
 	if (!IS_ERR(hi846->clock))
 		clk_disable_unprepare(hi846->clock);
 
-	if (regulator_is_enabled(hi846->vdd1_regulator))
-		regulator_disable(hi846->vdd1_regulator);
-
-	if (regulator_is_enabled(hi846->vdd_regulator))
-		regulator_disable(hi846->vdd_regulator);
+	hi846_regulator_disable(hi846);
 
 	return 0;
 }
@@ -1202,25 +1167,25 @@ static int __maybe_unused hi846_resume(struct device *dev)
 	struct hi846 *hi846 = to_hi846(sd);
 	int ret;
 
-	dev_dbg(dev, "%s\n", __func__);
-
 	ret = hi846_regulator_enable(hi846);
 	if (ret) {
-		dev_err(dev, "enable regulator failed\n");
-		mutex_unlock(&hi846->mutex);
+		dev_err(dev, "enable regulator failed: %d\n", ret);
 		return ret;
 	}
 
 	ret = clk_prepare_enable(hi846->clock);
-	if (ret < 0)
+	if (ret < 0) {
+		dev_err(dev, "enable clk failed: %d\n", ret);
 		goto error_regulator;
+	}
 
 	msleep(100);
 
 	if (hi846->streaming) {
 		ret = hi846_start_streaming(hi846);
 		if (ret) {
-			dev_err(dev, "%s: start streaming failed\n", __func__);
+			dev_err(dev, "%s: start streaming failed: %d\n",
+				__func__, ret);
 			goto error;
 		}
 	}
@@ -1228,30 +1193,12 @@ static int __maybe_unused hi846_resume(struct device *dev)
 	return 0;
 
 error:
-	hi846_stop_streaming(hi846);
-	dev_err(dev, "%s: stopped streaming\n", __func__);
-	hi846->streaming = 0;
+	clk_disable_unprepare(hi846->clock);
 
 error_regulator:
-	regulator_disable(hi846->vdd1_regulator);
-	if (regulator_is_enabled(hi846->vdd_regulator))
-		regulator_disable(hi846->vdd_regulator);
+	hi846_regulator_disable(hi846);
 
 	return ret;
-}
-
-static int hi846_get_frame_interval(struct v4l2_subdev *sd,
-				    struct v4l2_subdev_frame_interval *f_interval)
-{
-	struct hi846 *hi846 = to_hi846(sd);
-	struct i2c_client *client = v4l2_get_subdevdata(sd);
-
-	dev_dbg(&client->dev, "starting %s\n", __func__);
-
-	f_interval->interval.numerator = 1;
-	f_interval->interval.denominator = hi846->cur_mode->fps;
-
-	return 0;
 }
 
 static int hi846_set_format(struct v4l2_subdev *sd,
@@ -1265,15 +1212,23 @@ static int hi846_set_format(struct v4l2_subdev *sd,
 	u32 tgt_fps;
 	s32 vblank_def, h_blank;
 
-	dev_dbg(&client->dev, "------------ starting %s ---------\n", __func__);
 	if (!fmt) {
 		mf->code = hi846_colour_fmts[0].code;
 		mf->colorspace = hi846_colour_fmts[0].colorspace;
 		fmt = &hi846_colour_fmts[0];
 	}
 
-	if (format->which == V4L2_SUBDEV_FORMAT_TRY)
+	if (format->which == V4L2_SUBDEV_FORMAT_TRY) {
+		*v4l2_subdev_get_try_format(sd, cfg, format->pad) = *mf;
 		return 0;
+	}
+
+	mutex_lock(&hi846->mutex);
+
+	if (hi846->streaming) {
+		mutex_unlock(&hi846->mutex);
+		return -EBUSY;
+	}
 
 	hi846->fmt = fmt;
 
@@ -1281,7 +1236,8 @@ static int hi846_set_format(struct v4l2_subdev *sd,
 				      ARRAY_SIZE(supported_modes), width,
 				      height, mf->width,
 				      mf->height);
-	dev_dbg(&client->dev, "%s: found mode: %dx%d\n", __func__, hi846->cur_mode->width, hi846->cur_mode->height);
+	dev_dbg(&client->dev, "%s: found mode: %dx%d\n", __func__,
+		hi846->cur_mode->width, hi846->cur_mode->height);
 
 	tgt_fps = hi846->cur_mode->fps;
 	dev_dbg(&client->dev, "%s: target fps: %d\n", __func__, tgt_fps);
@@ -1308,11 +1264,12 @@ static int hi846_set_format(struct v4l2_subdev *sd,
 	__v4l2_ctrl_modify_range(hi846->hblank, h_blank, h_blank, 1,
 				 h_blank);
 
-	dev_dbg(&client->dev, "Set format w=%d h=%d code=0x%x colorspace=0x%x\n",
+	dev_dbg(&client->dev, "Set fmt w=%d h=%d code=0x%x colorspace=0x%x\n",
 		mf->width, mf->height,
 		fmt->code, fmt->colorspace);
 
-	dev_dbg(&client->dev, "--------------------------------------------\n");
+	mutex_unlock(&hi846->mutex);
+
 	return 0;
 }
 
@@ -1334,8 +1291,6 @@ static int hi846_get_format(struct v4l2_subdev *sd,
 		return 0;
 	}
 
-	dev_dbg(&client->dev, "hi846: starting %s\n", __func__);
-
 	mutex_lock(&hi846->mutex);
 	mf->code        = HI846_MEDIA_BUS_FORMAT;
 	mf->colorspace  = V4L2_COLORSPACE_RAW;
@@ -1343,9 +1298,9 @@ static int hi846_get_format(struct v4l2_subdev *sd,
 	mf->width       = hi846->cur_mode->width;
 	mf->height      = hi846->cur_mode->height;
 	mutex_unlock(&hi846->mutex);
-	dev_dbg(&client->dev, "Get format w=%d h=%d code=0x%x colorspace=0x%x\n",
-                        mf->width, mf->height,
-                        mf->code, mf->colorspace);
+	dev_dbg(&client->dev,
+		"Get format w=%d h=%d code=0x%x colorspace=0x%x\n",
+		mf->width, mf->height, mf->code, mf->colorspace);
 
 	return 0;
 }
@@ -1368,8 +1323,6 @@ static int hi846_enum_frame_size(struct v4l2_subdev *sd,
 {
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
 
-	dev_dbg(&client->dev, "%s frame size index: %d\n", __func__, fse->index);
-
 	if (fse->pad || fse->index >= ARRAY_SIZE(supported_modes))
 		return -EINVAL;
 
@@ -1389,41 +1342,52 @@ static int hi846_enum_frame_size(struct v4l2_subdev *sd,
 	return 0;
 }
 
-static int hi846_enum_frame_intervals(struct v4l2_subdev *sd,
-				 struct v4l2_subdev_pad_config *cfg,
-				 struct v4l2_subdev_frame_interval_enum *fie)
-{
-	struct i2c_client *client = v4l2_get_subdevdata(sd);
-	struct device *dev = &client->dev;
-
-	dev_dbg(dev, "starting %s index %d\n", __func__, fie->index);
-
-	if (fie->pad || fie->index >= ARRAY_SIZE(supported_modes))
-		return -EINVAL;
-
-	fie->interval.numerator = 1;
-	fie->interval.denominator = supported_modes[fie->index].fps;
-
-	dev_dbg(dev, "%s: index: %d: %d / %d\n", __func__, fie->index,
-		fie->interval.numerator, fie->interval.denominator);
-
-	return 0;
-}
-
 static int hi846_s_power(struct v4l2_subdev *sd, int on)
 {
+	struct hi846 *hi846 = to_hi846(sd);
+	struct i2c_client *client = v4l2_get_subdevdata(sd);
+	struct device *dev = &client->dev;
+	int ret = 0;
+
+	mutex_lock(&hi846->mutex);
+	if (on) {
+		ret = hi846_resume(dev);
+		if (ret)
+			goto out;
+	} else {
+		ret = hi846_suspend(dev);
+		if (ret)
+			goto out;
+	}
+out:
+	mutex_unlock(&hi846->mutex);
+	return ret;
+}
+
+static int hi846_open(struct v4l2_subdev *sd, struct v4l2_subdev_fh *fh)
+{
+	struct hi846 *hi846 = to_hi846(sd);
+	struct v4l2_mbus_framefmt *mf;
+
+	mf = v4l2_subdev_get_try_format(sd, fh->pad, 0);
+
+	mutex_lock(&hi846->mutex);
+	mf->code        = HI846_MEDIA_BUS_FORMAT;
+	mf->colorspace  = V4L2_COLORSPACE_RAW;
+	mf->field       = V4L2_FIELD_NONE;
+	mf->width       = hi846->cur_mode->width;
+	mf->height      = hi846->cur_mode->height;
+	mutex_unlock(&hi846->mutex);
+
 	return 0;
 }
 
 static const struct v4l2_subdev_video_ops hi846_video_ops = {
 	.s_stream = hi846_set_stream,
-	.s_frame_interval = hi846_get_frame_interval,
-	.g_frame_interval = hi846_get_frame_interval,
 };
 
 static const struct v4l2_subdev_pad_ops hi846_pad_ops = {
 	.enum_frame_size = hi846_enum_frame_size,
-	.enum_frame_interval = hi846_enum_frame_intervals,
 	.enum_mbus_code = hi846_enum_mbus_code,
 	.set_fmt = hi846_set_format,
 	.get_fmt = hi846_get_format,
@@ -1431,6 +1395,7 @@ static const struct v4l2_subdev_pad_ops hi846_pad_ops = {
 
 static struct v4l2_subdev_core_ops hi846_core_ops = {
 	.s_power = hi846_s_power,
+	.log_status = v4l2_ctrl_subdev_log_status,
 };
 
 static const struct v4l2_subdev_ops hi846_subdev_ops = {
@@ -1443,9 +1408,14 @@ static const struct media_entity_operations hi846_subdev_entity_ops = {
 	.link_validate = v4l2_subdev_link_validate,
 };
 
-static void hi846_gpio_assert(struct hi846 *hi846, int id, bool on)
+static const struct v4l2_subdev_internal_ops hi846_internal_ops = {
+	.open = hi846_open,
+};
+
+static void hi846_rst_gpio_assert(struct hi846 *hi846, bool on)
 {
-	struct hi846_gpio *gpio = &hi846->gpios[id];
+	struct hi846_gpio *gpio = &hi846->rst_gpio;
+
 	if (gpio == 0)
 		return;
 
@@ -1455,24 +1425,19 @@ static void hi846_gpio_assert(struct hi846 *hi846, int id, bool on)
 		gpio_set_value(gpio->gpio, !gpio->level);
 }
 
-static int hi846_parse_gpios(struct hi846_gpio *gpios, struct device *dev)
+static int hi846_parse_gpio(struct hi846_gpio *gpio, struct device *dev)
 {
-	static const char * const names[] = {
-		"rst-gpios",
-	};
 	struct device_node *node = dev->of_node;
 	enum of_gpio_flags flags;
-	int ret, i;
+	int ret;
 
-	for (i = 0; i < NUM_GPIOS; ++i) {
-		ret = of_get_named_gpio_flags(node, names[i], 0, &flags);
-		if (ret < 0) {
-			dev_err(dev, "no %s GPIO pin provided\n", names[i]);
-			return ret;
-		}
-		gpios[i].gpio = ret;
-		gpios[i].level = !(flags & OF_GPIO_ACTIVE_LOW);
+	ret = of_get_named_gpio_flags(node, "rst-gpios", 0, &flags);
+	if (ret < 0) {
+		dev_err(dev, "no rst-gpios provided: %d\n", ret);
+		return ret;
 	}
+	gpio->gpio = ret;
+	gpio->level = !(flags & OF_GPIO_ACTIVE_LOW);
 
 	return 0;
 }
@@ -1552,13 +1517,13 @@ static int hi846_remove(struct i2c_client *client)
 	v4l2_async_unregister_subdev(sd);
 	media_entity_cleanup(&sd->entity);
 	v4l2_ctrl_handler_free(sd->ctrl_handler);
+
 	pm_runtime_disable(&client->dev);
+	if (!pm_runtime_status_suspended(&client->dev))
+		hi846_suspend(&client->dev);
 	pm_runtime_set_suspended(&client->dev);
-	pm_runtime_put_noidle(&client->dev);
+
 	mutex_destroy(&hi846->mutex);
-	regulator_disable(hi846->vdd1_regulator);
-	if (regulator_is_enabled(hi846->vdd_regulator))
-		regulator_disable(hi846->vdd_regulator);
 
 	return 0;
 }
@@ -1579,7 +1544,7 @@ static int debug_add(void *data, u64 value)
 		return -EINVAL;
 
 	if (value != entry.val)
-                return -EINVAL;
+		return -EINVAL;
 
 	memcpy((void *)&hi846->debug_regs->regs[hi846->debug_regs->num_of_regs],
 		&entry,
@@ -1628,9 +1593,9 @@ static int hi846_probe(struct i2c_client *client)
 
 	v4l2_i2c_subdev_init(&hi846->sd, client, &hi846_subdev_ops);
 
-	ret = hi846_parse_gpios(hi846->gpios, &client->dev);
+	ret = hi846_parse_gpio(&hi846->rst_gpio, &client->dev);
 	if (ret < 0) {
-		dev_err(&client->dev, "parse gpios failed\n");
+		dev_err(&client->dev, "parse gpio failed: %d\n", ret);
 		return ret;
 	}
 
@@ -1661,7 +1626,7 @@ static int hi846_probe(struct i2c_client *client)
 
 	msleep(100);
 
-	hi846_gpio_assert(hi846, RST, true);
+	hi846_rst_gpio_assert(hi846, true);
 
 	ret = hi846_identify_module(hi846);
 	if (ret) {
@@ -1678,6 +1643,7 @@ static int hi846_probe(struct i2c_client *client)
 		goto probe_error_v4l2_ctrl_handler_free;
 	}
 
+	hi846->sd.internal_ops = &hi846_internal_ops;
 	hi846->sd.flags |= V4L2_SUBDEV_FL_HAS_DEVNODE;
 	hi846->sd.entity.ops = &hi846_subdev_entity_ops;
 	hi846->sd.entity.function = MEDIA_ENT_F_CAM_SENSOR;
@@ -1697,9 +1663,7 @@ static int hi846_probe(struct i2c_client *client)
 
 	pm_runtime_set_active(&client->dev);
 	pm_runtime_enable(&client->dev);
-
-	pm_runtime_set_autosuspend_delay(&client->dev, 1000);
-	pm_runtime_use_autosuspend(&client->dev);
+	pm_runtime_idle(&client->dev);
 
 	hi846->debug_regs = &debug_regstable_list;
 
@@ -1707,9 +1671,9 @@ static int hi846_probe(struct i2c_client *client)
 	if (IS_ERR(d))
 		dev_err(&client->dev, "debugfs create dir error\n");
 
-	debugfs_create_x16("address", S_IRUSR | S_IWUSR, d, &hi846->debug_address);
-	debugfs_create_file("add_value", S_IWUSR, d, (void *)hi846, &debug_add_ops);
-	debugfs_create_file("clear", S_IWUSR, d, (void *)hi846, &debug_clear_ops);
+	debugfs_create_x16("address", 0600, d, &hi846->debug_address);
+	debugfs_create_file("add_value", 0200, d, (void *)hi846, &debug_add_ops);
+	debugfs_create_file("clear", 0200, d, (void *)hi846, &debug_clear_ops);
 
 	return 0;
 
@@ -1721,9 +1685,7 @@ probe_error_v4l2_ctrl_handler_free:
 	mutex_destroy(&hi846->mutex);
 
 probe_error_regulator:
-	regulator_disable(hi846->vdd1_regulator);
-	if (regulator_is_enabled(hi846->vdd_regulator))
-		regulator_disable(hi846->vdd_regulator);
+	hi846_regulator_disable(hi846);
 
 	return ret;
 }

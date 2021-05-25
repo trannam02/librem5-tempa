@@ -1,3 +1,65 @@
+linux-librem5 (5.12.2pureos2) byzantium; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * [791a453] s5k3l6xx: Integration time control
+  * [a08d4a7] s5k3l6xx: Don't touch integration time in frame regs
+  * [7476e8a] s5k3l6xx: Digital gain up to 3x
+
+  [ Martin Kepplinger ]
+  * [0b45b04] s5k3l6xx: remove the autosuspend delay
+  * [2f76e6e] hi846: power management and locking fixes
+  * [629e158] hi846: fix error path in resume()
+  * [cc989ac] hi846: fix powering off in remove()
+  * [2415165] hi846: improve start_streaming()
+  * [e46d161] arm64: dts: imx8mq-librem5: disable the voice coil driver
+  * [e5db307] arm64: dts: imx8mq-librem5: enable the voice coil driver
+  * [75aca1c] hi846: cleanup gpio handling
+  * [24467b3] hi846: cleanup setting digital gain
+  * [5168a57] hi846: clean up start_streaming error paths
+  * [d165ce8] hi846: remove some debug prints
+  * [4568b42] hi846: coding style fixes
+  * [02b1947] Documentaion: i2c-cardlist: add the Hynix hi846 sensor
+  * [5f66272] dt-bindings: vendor-prefixes: Add SK Hynix Inc.
+  * [cfee358] dt-bindings: media: document SK Hynix Hi-846 MIPI CSI-2 8M pixel sensor
+
+  [ Angus Ainslie ]
+  * [38cb11e] power: bq25890: add POWER_SUPPLY_PROP_TEMP
+  * [8dd33e9] power: bq25890: Display battery charge faults
+  * [eda75b2] power: bq25890: Add NTC faults
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 25 May 2021 10:40:07 +0200
+
+linux-librem5 (5.12.2pureos1) byzantium; urgency=medium
+
+  [ Dorota Czaplejewicz ]
+  * [12d45da] s5k3l6xx: Fix suspend/resume returns
+  * [f68237d] s5k3l6xx: Remove unnecessary debug prints
+  * [42f20e8] mx6s: Turn off streaming on release
+  * [73d3659] s5k3l6xx: Restore controls before streaming
+
+  [ Sebastian Krzyszkowiak ]
+  * [4d72279] hi846: Fix the analog gain register address
+  * [f1db4c5] s5k3l6xx: Set minimum analogue_gain value to 0x20
+  * [788a03f] s5k3l6xx: Add digital gain control
+  * [1a5e208] s5k3l6xx: Don't touch analog gain in frame regs
+
+  [ Angus Ainslie ]
+  * [e64ec38] net: wireless: redpine: fix uapsd logic
+  * [9a91d8d] librem5_defconfig: enable the DW9417 voice coil driver
+  * [8382618] imx8mq-librem5.dtsi: add the voice coil driver
+  * [5905a43] media: i2c: dw9714: add regulator support
+
+  [ Martin Kepplinger ]
+  * [91cbe22] hi846: fix mutex usage
+  * [ce502ef] hi846: remove frame interval callbacks and implement s_power
+  * [ec3e068] hi846: implement open() callback for internal ops
+  * [eb2f049] hi846: add v4l2_ctrl_subdev_log_status callback to core ops
+  * [a5df377] hi846: improve error output with errno values
+  * [df9e4f9] hi846: add hi846_regulator_disable()
+  * [434a5c9] Merge tag 'v5.12.2' into stable/5.12.2
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 10 May 2021 12:35:12 +0200
+
 linux-librem5 (5.12.1pureos1~amber1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]

@@ -1395,6 +1395,9 @@ static int mx6s_csi_close(struct file *file)
 	if (--csi_dev->open_count == 0) {
 		vb2_queue_release(&csi_dev->vb2_vidq);
 
+		// I'm not sure if stream stop should be handled here,
+		// but at least we know there are no more users.
+		v4l2_subdev_call(sd, video, s_stream, 0);
 		mx6s_csi_deinit(csi_dev);
 		v4l2_subdev_call(sd, core, s_power, 0);
 
