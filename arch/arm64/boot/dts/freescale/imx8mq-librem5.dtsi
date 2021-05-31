@@ -1316,7 +1316,7 @@
 		pinctrl-0 = <&pinctrl_csi1>;
 		clocks = <&clk IMX8MQ_CLK_CLKO2>;
 		clock-names = "mclk";
-		rst-gpios = <&gpio1 25 GPIO_ACTIVE_LOW>;
+		reset-gpios = <&gpio1 25 GPIO_ACTIVE_LOW>;
 		vdd-supply = <&reg_camera_pwr_en>;
 		status = "okay";
 		port {
