@@ -1569,11 +1569,12 @@ static int hi846_set_video_mode(struct hi846 *hi846, int fps)
 	int frame_length;
 	int ret;
 	int dummy_lines;
+	s64 link_freq = hi846_get_link_freq(hi846);
 
 	dev_dbg(&client->dev, "%s: link freq: %lld\n", __func__,
 		hi846_get_link_freq(hi846));
 
-	frame_length = hi846_get_link_freq(hi846) / fps / HI846_LINE_LENGTH;
+	frame_length = do_div(link_freq, do_div(fps, HI846_LINE_LENGTH));
 	dummy_lines = (frame_length > hi846->cur_mode->frame_len) ?
 			(frame_length - hi846->cur_mode->frame_len) : 0;
 
