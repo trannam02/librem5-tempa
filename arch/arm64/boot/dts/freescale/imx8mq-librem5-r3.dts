@@ -1,37 +1,9 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
-// Copyright (C) 2020 Purism SPC <kernel@puri.sm>
+// Copyright (C) 2021 Purism SPC <kernel@puri.sm>
 
 /dts-v1/;
 
-#include "imx8mq-librem5.dtsi"
-
-/ {
-	model = "Purism Librem 5r3";
-	compatible = "purism,librem5r3", "purism,librem5", "fsl,imx8mq";
-
-	dogwood_leds {
-		compatible = "gpio-leds";
-		pinctrl-names = "default";
-		pinctrl-0 = <&pinctrl_smc_boot>;
-
-		smc-boot {
-			label = "smc_boot";
-			gpios = <&gpio5 29 GPIO_ACTIVE_HIGH>;
-			default-state = "off";
-		};
-	};
-
-	reg_camera1_pwr_en: regulator-camera1-pwr-en {
-		compatible = "regulator-fixed";
-		pinctrl-names = "default";
-		pinctrl-0 = <&pinctrl_r3_camera_pwr>;
-		regulator-name = "CAMERA1_PWR_EN";
-		regulator-min-microvolt = <1800000>;
-		regulator-max-microvolt = <1800000>;
-		gpio = <&gpio5 4 GPIO_ACTIVE_HIGH>;
-		enable-active-high;
-	};
-};
+#include "imx8mq-librem5-r3.dtsi"
 
 &a53_opp_table {
 	opp-1000000000 {
@@ -39,41 +11,6 @@
 	};
 };
 
-&accel_gyro {
-	mount-matrix =  "1",  "0",  "0",
-			"0",  "1",  "0",
-			"0",  "0", "-1";
-};
-
-&bq25895 {
-	ti,battery-regulation-voltage = <4200000>; /* uV */
-	ti,charge-current = <1500000>; /* uA */
-	ti,termination-current = <144000>;  /* uA */
-};
-
 &buck3_reg {
 	regulator-always-on;
-};
-
-&camera_front {
-	vdd1-supply = <&reg_camera1_pwr_en>;
-};
-
-&iomuxc {
-	pinctrl_r3_camera_pwr: r3camerapwrgrp {
-		fsl,pins = <
-			MX8MQ_IOMUXC_SPDIF_RX_GPIO5_IO4		0x83
-		>;
-	};
-
-	pinctrl_smc_boot: smcbootgrp {
-		 fsl,pins = <
-			 /* SMC_BOOT0 */
-			 MX8MQ_IOMUXC_UART4_TXD_GPIO5_IO29	0x83
-		>;
-	};
-};
-
-&proximity {
-	proximity-near-level = <25>;
 };
