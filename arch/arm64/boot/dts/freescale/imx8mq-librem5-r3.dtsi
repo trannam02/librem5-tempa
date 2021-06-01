@@ -25,17 +25,6 @@
 			default-state = "off";
 		};
 	};
-
-	reg_camera1_pwr_en: regulator-camera1-pwr-en {
-		compatible = "regulator-fixed";
-		pinctrl-names = "default";
-		pinctrl-0 = <&pinctrl_r3_camera_pwr>;
-		regulator-name = "CAMERA1_PWR_EN";
-		regulator-min-microvolt = <1800000>;
-		regulator-max-microvolt = <1800000>;
-		gpio = <&gpio5 4 GPIO_ACTIVE_HIGH>;
-		enable-active-high;
-	};
 };
 
 &accel_gyro {
@@ -53,7 +42,8 @@
 };
 
 &camera_front {
-	vdd1-supply = <&reg_camera1_pwr_en>;
+	pinctrl-0 = <&pinctrl_csi1>, <&pinctrl_r3_camera_pwr>;
+	shutdown-gpios = <&gpio5 4 GPIO_ACTIVE_LOW>;
 };
 
 /delete-node/ &dcss_dsi_out;
