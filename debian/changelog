@@ -1,3 +1,23 @@
+linux-librem5 (5.12.2pureos3) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [eb2050f] hi846: pull in the init regs into the driver file
+  * [4058069] hi846: build fixes
+  * [a7e766d] hi846: dt-binding syntax fixes
+  * [ec93db1] hi846: use do_div() for divisions
+  * [8a66782] hi846: use DT property name reset-gpios instead of rst-gpios
+  * [6e60349] dt-binding: hi846: reset-gpios property name and minor syntax fixes
+  * [a997cee] arm64: dts: imx8mq-librem5: hi846 camera1: reset-gpios property naming
+
+  [ Angus Ainslie ]
+  * [5801a4b] arm64: config: librem5: add the marvell wireless drivers
+  * [ea6bbd8] arm64: config: librem5: enable the Broadcom Full MAC driver
+  * [1cb24c9] arm64: dts: librem5: add power sequencing for M.2 cards
+  * [ddf129b] arm64: dts: librem5: Limit the max sdio frequency
+  * [cc7f6b0] net: wireless: redpine: can't use BT dual on newer firmwares
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 08 Jun 2021 14:10:49 +0200
+
 linux-librem5 (5.12.2pureos2) byzantium; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
