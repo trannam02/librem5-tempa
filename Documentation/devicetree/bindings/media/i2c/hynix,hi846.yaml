@@ -19,17 +19,17 @@ properties:
     const: hynix,hi846
 
   reg:
-    description: I2C device address.
     maxItems: 1
 
   clocks:
-    description: Reference to the mclk clock.
-    maxItems: 1
+    items:
+      - description: Reference to the mclk clock.
 
   clock-names:
-    const: mclk
+    items:
+      - const: mclk
 
-  rst-gpios:
+  reset-gpios:
     description: Reference to the GPIO connected to the reset pin. Active low.
     maxItems: 1
 
@@ -47,15 +47,15 @@ properties:
 
         properties:
           data-lanes:
-            - oneOf:
+            oneOf:
               - items:
-                - const: 1
-                - const: 2
-                - const: 3
-                - const: 4
+                  - const: 1
+                  - const: 2
+                  - const: 3
+                  - const: 4
               - items:
-                - const: 1
-                - const: 2
+                  - const: 1
+                  - const: 2
 
         required:
           - data-lanes
@@ -65,7 +65,7 @@ required:
   - reg
   - clocks
   - clock-names
-  - rst-gpios
+  - reset-gpios
   - vdd-supply
   - port
 
@@ -85,7 +85,7 @@ examples:
             clocks = <&clk>;
             clock-names = "mclk";
             vdd-supply = <&reg_camera_pwr_en>; /* 1.8v */
-            rst-gpios = <&gpio1 25 GPIO_ACTIVE_LOW>;
+            reset-gpios = <&gpio1 25 GPIO_ACTIVE_LOW>;
 
             port {
                 camera_out: endpoint {
