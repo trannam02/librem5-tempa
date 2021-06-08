@@ -1,3 +1,10 @@
+linux-librem5 (5.12.2pureos3~amber1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * 5.12.2pureos3 plus the necessary amber-phone patches
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 08 Jun 2021 17:19:19 +0100
+
 linux-librem5 (5.12.2pureos3) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
