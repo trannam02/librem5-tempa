@@ -179,13 +179,36 @@
 		vin-supply = <&reg_audio_pwr_en>;
 	};
 
-	reg_camera_pwr_en: regulator-camera-pwr-en {
+	/*
+	 * the pinctrl for reg_csi_1v8 and reg_vcam_1v8 is added to the PMIC
+	 * since we can't have those 2 times on the 2 different regulators.
+	 */
+	reg_csi_1v8: regulator-csi-1v8 {
 		compatible = "regulator-fixed";
-		pinctrl-names = "default";
-		pinctrl-0 = <&pinctrl_camera_pwr>;
-		regulator-name = "CAMERA_PWR_EN";
+		regulator-name = "CAMERA_VDDIO_1V8";
 		regulator-min-microvolt = <1800000>;
 		regulator-max-microvolt = <1800000>;
+		vin-supply = <&reg_vdd_3v3>;
+		gpio = <&gpio1 0 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+
+	/* controlled by the CAMERA_POWER_KEY HKS */
+	reg_vcam_1v2: regulator-vcam-1v2 {
+		compatible = "regulator-fixed";
+		regulator-name = "CAMERA_VDDD_1V2";
+		regulator-min-microvolt = <1200000>;
+		regulator-max-microvolt = <1200000>;
+		vin-supply = <&reg_vdd_1v8>;
+		enable-active-high;
+	};
+
+	reg_vcam_2v8: regulator-vcam-2v8 {
+		compatible = "regulator-fixed";
+		regulator-name = "CAMERA_VDDA_2V8";
+		regulator-min-microvolt = <2800000>;
+		regulator-max-microvolt = <2800000>;
+		vin-supply = <&reg_vdd_3v3>;
 		gpio = <&gpio1 0 GPIO_ACTIVE_HIGH>;
 		enable-active-high;
 	};
@@ -1037,7 +1060,7 @@
 		compatible = "rohm,bd71837";
 		reg = <0x4b>;
 		pinctrl-names = "default";
-		pinctrl-0 = <&pinctrl_pmic>;
+		pinctrl-0 = <&pinctrl_pmic>, <&pinctrl_camera_pwr>;
 		clocks = <&pmic_osc>;
 		clock-names = "osc";
 		clock-output-names = "pmic_clk";
@@ -1299,9 +1322,9 @@
 		pinctrl-0 = <&pinctrl_csi1>;
 		clocks = <&clk IMX8MQ_CLK_CLKO2>;
 		reset-gpios = <&gpio1 25 GPIO_ACTIVE_LOW>;
-		vddio-supply = <&reg_camera_pwr_en>;
-		vdda-supply = <&reg_camera_pwr_en>;
-		vddd-supply = <&reg_camera_pwr_en>;
+		vdda-supply = <&reg_vcam_2v8>;
+		vddd-supply = <&reg_vcam_1v2>;
+		vddio-supply = <&reg_csi_1v8>;
 
 		port {
 			camera1_ep: endpoint {
@@ -1357,7 +1380,7 @@
 	};
 
 	/* Samsung S5K3L6XX - 13MP Rear-Facing Camera */
-	camera_back: camera2@2d {
+	camera_back: camera@2d {
 		compatible = "samsung,s5k3l6xx";
 		reg = <0x2d>;
 		pinctrl-names = "default";
@@ -1371,8 +1394,9 @@
 		/* VDDD digital power 1,05V */
 		//vddreg-supply
 		/* I/O power supply 1,8V */
-		vddio-supply = <&reg_camera_pwr_en>;
+		vddio-supply = <&reg_csi_1v8>;
 		status = "okay";
+
 		port {
 			camera2_ep: endpoint {
 				data-lanes = <1 2>;
