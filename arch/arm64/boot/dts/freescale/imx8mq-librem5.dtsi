@@ -1318,7 +1318,6 @@
 		vddio-supply = <&reg_camera_pwr_en>;
 		vdda-supply = <&reg_camera_pwr_en>;
 		vddd-supply = <&reg_camera_pwr_en>;
-		status = "okay";
 
 		port {
 			camera1_ep: endpoint {
