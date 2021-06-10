@@ -87,11 +87,14 @@ examples:
         hi846: camera@20 {
             compatible = "hynix,hi846";
             reg = <0x20>;
+            pinctrl-names = "default";
+            pinctrl-0 = <&pinctrl_csi1>;
             clocks = <&clk>;
-            vddio-supply = <&reg_camera_pwr_en>;
-            vdda-supply = <&reg_camera_pwr_en>;
-            vddd-supply = <&reg_camera_pwr_en>;
+            vdda-supply = <&reg_camera_vdda>;
+            vddd-supply = <&reg_camera_vddd>;
+            vddio-supply = <&reg_camera_vddio>;
             reset-gpios = <&gpio1 25 GPIO_ACTIVE_LOW>;
+            shutdown-gpios = <&gpio5 4 GPIO_ACTIVE_LOW>;
 
             port {
                 camera_out: endpoint {
