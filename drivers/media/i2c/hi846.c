@@ -1757,7 +1757,7 @@ static int hi846_power_on(struct hi846 *hi846)
 
 	ret = clk_prepare_enable(hi846->clock);
 	if (ret < 0)
-		return ret;
+		goto err_reg;
 
 	if (hi846->shutdown_gpio)
 		gpiod_set_value_cansleep(hi846->shutdown_gpio, 0);
@@ -1769,6 +1769,11 @@ static int hi846_power_on(struct hi846 *hi846)
 	usleep_range(30, 60);
 
 	return 0;
+
+err_reg:
+	regulator_bulk_disable(HI846_NUM_SUPPLIES, hi846->supplies);
+
+	return ret;
 }
 
 static void hi846_power_off(struct hi846 *hi846)
@@ -2215,13 +2220,13 @@ static int hi846_probe(struct i2c_client *client)
 
 	ret = hi846_identify_module(hi846);
 	if (ret)
-		goto probe_error_media_entity_cleanup;
+		goto probe_error_power_off;
 
 	ret = v4l2_async_register_subdev_sensor_common(&hi846->sd);
 	if (ret < 0) {
 		dev_err(&client->dev, "failed to register V4L2 subdev: %d",
 			ret);
-		goto probe_error_media_entity_cleanup;
+		goto probe_error_power_off;
 	}
 
 	pm_runtime_set_active(&client->dev);
@@ -2240,8 +2245,10 @@ static int hi846_probe(struct i2c_client *client)
 
 	return 0;
 
-probe_error_media_entity_cleanup:
+probe_error_power_off:
 	hi846_power_off(hi846);
+
+probe_error_media_entity_cleanup:
 	media_entity_cleanup(&hi846->sd.entity);
 
 probe_error_v4l2_ctrl_handler_free:
