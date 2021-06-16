@@ -1,3 +1,26 @@
+linux-librem5 (5.12.2pureos4) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [8baf299] hi846: disable lens shading correction
+  * [ee55f5c] arm64: dts: imx8mq-librem5: add shared imx8mq-librem5-r3.dtsi
+  * [33f835b] dt-bindings: hi846: updates from revision v4 upstream
+  * [6bca833] hi846: updates from revision v4 upstream
+  * [e5aa8e0] arm64: dts: imx8mq-librem5: selfie cam fixes
+  * [1949570] librem5_defconfig: enable hantro media staging driver
+
+  [ Sebastian Krzyszkowiak ]
+  * [2cadcd3] s5k3l6xx: Update digital gain control range
+  * [365e9de] hi846: Set digital gain range to 1.0x - 15.99x
+
+  [ Guido Günther ]
+  * [7504e12] d/control: Add breaks against gst-plugins-bad
+  * [379b18a] arm64: config: Enable hantro VPU support
+
+  [ Dorota Czaplejewicz ]
+  * [5a19290] s5k3l6xx: Fix noise
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 15 Jun 2021 18:38:06 +0200
+
 linux-librem5 (5.12.2pureos3~amber1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
