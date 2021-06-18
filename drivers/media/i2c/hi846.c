@@ -1146,6 +1146,9 @@ static const struct hi846_mode supported_modes[] = {
 			.num_of_regs = ARRAY_SIZE(mode_640x480_mipi_2lane),
 			.regs = mode_640x480_mipi_2lane,
 		},
+		.reg_list_4lane = {
+			.num_of_regs = 0,
+		},
 		.crop = {
 			.left = 0x58,
 			.top = 0x148,
@@ -1640,13 +1643,13 @@ static int hi846_start_streaming(struct hi846 *hi846)
 	}
 
 	if (hi846->nr_lanes == 2) {
-		if (!&hi846->cur_mode->reg_list_2lane) {
+		if (!hi846->cur_mode->reg_list_2lane.num_of_regs) {
 			dev_err(&client->dev, "2 lanes unsupported for this mode\n");
 			return -EINVAL;
 		}
 		ret = hi846_write_reg_list(hi846, &hi846->cur_mode->reg_list_2lane);
 	} else {
-		if (!&hi846->cur_mode->reg_list_4lane) {
+		if (!hi846->cur_mode->reg_list_4lane.num_of_regs) {
 			dev_err(&client->dev, "4 lanes unsupported for this mode\n");
 			return -EINVAL;
 		}
