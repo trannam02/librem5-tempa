@@ -1406,7 +1406,7 @@ static int hi846_write_reg_list(struct hi846 *hi846,
 				   r_list->regs[i].val, &ret);
 		if (ret) {
 			dev_err_ratelimited(&client->dev,
-					    "failed to write reg 0x%4.4x. error = %d",
+					    "failed to write reg 0x%4.4x: %d",
 					    r_list->regs[i].address, ret);
 			return ret;
 		}
@@ -1616,7 +1616,8 @@ static int hi846_set_video_mode(struct hi846 *hi846, int fps)
 		frame_length);
 
 	hi846_write_reg_16(hi846, HI846_REG_FLL, frame_length & 0xFFFF, &ret);
-	hi846_write_reg_16(hi846, HI846_REG_LLP, HI846_LINE_LENGTH & 0xFFFF, &ret);
+	hi846_write_reg_16(hi846, HI846_REG_LLP,
+			   HI846_LINE_LENGTH & 0xFFFF, &ret);
 
 	return ret;
 }
@@ -1642,19 +1643,12 @@ static int hi846_start_streaming(struct hi846 *hi846)
 		return ret;
 	}
 
-	if (hi846->nr_lanes == 2) {
-		if (!hi846->cur_mode->reg_list_2lane.num_of_regs) {
-			dev_err(&client->dev, "2 lanes unsupported for this mode\n");
-			return -EINVAL;
-		}
-		ret = hi846_write_reg_list(hi846, &hi846->cur_mode->reg_list_2lane);
-	} else {
-		if (!hi846->cur_mode->reg_list_4lane.num_of_regs) {
-			dev_err(&client->dev, "4 lanes unsupported for this mode\n");
-			return -EINVAL;
-		}
-		ret = hi846_write_reg_list(hi846, &hi846->cur_mode->reg_list_4lane);
-	}
+	if (hi846->nr_lanes == 2)
+		ret = hi846_write_reg_list(hi846,
+					   &hi846->cur_mode->reg_list_2lane);
+	else
+		ret = hi846_write_reg_list(hi846,
+					   &hi846->cur_mode->reg_list_4lane);
 	if (ret) {
 		dev_err(&client->dev, "failed to set mipi mode: %d\n", ret);
 		return ret;
@@ -1854,6 +1848,20 @@ static int hi846_set_format(struct v4l2_subdev *sd,
 		return 0;
 	}
 
+	if (hi846->nr_lanes == 2) {
+		if (!hi846->cur_mode->reg_list_2lane.num_of_regs) {
+			dev_err(&client->dev,
+				"this mode is not supported for 2 lanes\n");
+			return -EINVAL;
+		}
+	} else {
+		if (!hi846->cur_mode->reg_list_4lane.num_of_regs) {
+			dev_err(&client->dev,
+				"this mode is not supported for 4 lanes\n");
+			return -EINVAL;
+		}
+	}
+
 	mutex_lock(&hi846->mutex);
 
 	if (hi846->streaming) {
@@ -1885,7 +1893,8 @@ static int hi846_set_format(struct v4l2_subdev *sd,
 	/* Update limits and set FPS to default */
 	vblank_def = hi846->cur_mode->frame_len - hi846->cur_mode->height;
 	__v4l2_ctrl_modify_range(hi846->vblank,
-				 hi846->cur_mode->frame_len - hi846->cur_mode->height,
+				 hi846->cur_mode->frame_len -
+					hi846->cur_mode->height,
 				 HI846_FLL_MAX - hi846->cur_mode->height, 1,
 				 vblank_def);
 	__v4l2_ctrl_s_ctrl(hi846->vblank, vblank_def);
@@ -1978,6 +1987,7 @@ static int hi846_get_selection(struct v4l2_subdev *sd,
 
 	switch (sel->target) {
 	case V4L2_SEL_TGT_CROP:
+	case V4L2_SEL_TGT_CROP_DEFAULT:
 		mutex_lock(&hi846->mutex);
 		switch (sel->which) {
 		case V4L2_SUBDEV_FORMAT_TRY:
@@ -1990,7 +2000,7 @@ static int hi846_get_selection(struct v4l2_subdev *sd,
 		mutex_unlock(&hi846->mutex);
 		return 0;
 	case V4L2_SEL_TGT_CROP_BOUNDS:
-	case V4L2_SEL_TGT_CROP_DEFAULT:
+	case V4L2_SEL_TGT_NATIVE_SIZE:
 		sel->r.top = 0;
 		sel->r.left = 0;
 		sel->r.width = 3264;
@@ -2065,8 +2075,26 @@ static int hi846_identify_module(struct hi846 *hi846)
 		return -ENXIO;
 	}
 
-	dev_info(&client->dev, "chip id %02X %02X using %d mipi lanes\n", hi, lo,
-		 hi846->nr_lanes);
+	dev_info(&client->dev, "chip id %02X %02X using %d mipi lanes\n",
+		 hi, lo, hi846->nr_lanes);
+
+	return 0;
+}
+
+static s64 hi846_check_link_freqs(struct hi846 *hi846,
+				  struct v4l2_fwnode_endpoint *ep)
+{
+	const s64 *freqs = hi846_link_freqs;
+	int freqs_count = ARRAY_SIZE(hi846_link_freqs);
+	int i, j;
+
+	for (i = 0; i < freqs_count; i++) {
+		for (j = 0; j < ep->nr_of_link_frequencies; j++)
+			if (freqs[i] == ep->link_frequencies[j])
+				break;
+		if (j == ep->nr_of_link_frequencies)
+			return freqs[i];
+	}
 
 	return 0;
 }
@@ -2079,6 +2107,7 @@ static int hi846_parse_dt(struct hi846 *hi846, struct device *dev)
 		.bus_type = V4L2_MBUS_CSI2_DPHY
 	};
 	int ret;
+	s64 fq;
 
 	ep = fwnode_graph_get_next_endpoint(fwnode, NULL);
 	if (!ep) {
@@ -2102,17 +2131,33 @@ static int hi846_parse_dt(struct hi846 *hi846, struct device *dev)
 	}
 
 	hi846->nr_lanes = bus_cfg.bus.mipi_csi2.num_data_lanes;
+
+	if (!bus_cfg.nr_of_link_frequencies) {
+		dev_err(dev, "link-frequency property not found in DT\n");
+		return -EINVAL;
+	}
+
+	/* Check that link frequences for all the modes are in device tree */
+	fq = hi846_check_link_freqs(hi846, &bus_cfg);
+	if (fq) {
+		dev_err(dev, "Link frequency of %lld is not supported\n", fq);
+		return -EINVAL;
+	}
+
 	v4l2_fwnode_endpoint_free(&bus_cfg);
 
 	hi846->rst_gpio = devm_gpiod_get_optional(dev, "reset", GPIOD_OUT_LOW);
 	if (IS_ERR(hi846->rst_gpio)) {
-		dev_err(dev, "failed to get reset gpio: %pe\n", hi846->rst_gpio);
+		dev_err(dev, "failed to get reset gpio: %pe\n",
+			hi846->rst_gpio);
 		return PTR_ERR(hi846->rst_gpio);
 	}
 
-	hi846->shutdown_gpio = devm_gpiod_get_optional(dev, "shutdown", GPIOD_OUT_LOW);
+	hi846->shutdown_gpio = devm_gpiod_get_optional(dev, "shutdown",
+						       GPIOD_OUT_LOW);
 	if (IS_ERR(hi846->shutdown_gpio)) {
-		dev_err(dev, "failed to get shutdown gpio: %pe\n", hi846->shutdown_gpio);
+		dev_err(dev, "failed to get shutdown gpio: %pe\n",
+			hi846->shutdown_gpio);
 		return PTR_ERR(hi846->shutdown_gpio);
 	}
 
@@ -2176,18 +2221,23 @@ static int hi846_probe(struct i2c_client *client)
 
 	ret = hi846_parse_dt(hi846, &client->dev);
 	if (ret) {
-		dev_err(&client->dev, "failed to check HW configuration: %d", ret);
+		dev_err(&client->dev, "failed to check HW configuration: %d",
+			ret);
 		return ret;
 	}
 
 	hi846->clock = devm_clk_get(&client->dev, NULL);
 	if (IS_ERR(hi846->clock)) {
-		dev_err(&client->dev, "failed to get clock: %pe\n", hi846->clock);
+		dev_err(&client->dev, "failed to get clock: %pe\n",
+			hi846->clock);
 		return PTR_ERR(hi846->clock);
 	}
 
 	mclk_freq = clk_get_rate(hi846->clock);
-	dev_dbg(&client->dev, "clk rate: %u\n", mclk_freq);
+	if (mclk_freq != 25000000)
+		dev_warn(&client->dev,
+			 "External clock freq should be 25000000, not %u.\n",
+			 mclk_freq);
 
 	for (i = 0; i < HI846_NUM_SUPPLIES; i++)
 		hi846->supplies[i].supply = hi846_supply_names[i];
