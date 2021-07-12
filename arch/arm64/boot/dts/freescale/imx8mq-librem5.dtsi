@@ -1397,7 +1397,7 @@
 	vcm@c {
 		compatible = "dongwoon,dw9714";
 		reg = <0x0c>;
-		vcc-supply = <&reg_camera_pwr_en>;
+		vcc-supply = <&reg_csi_1v8>;
 		status = "okay";
 	};
 
