@@ -1288,7 +1288,7 @@
 		>;
 	};
 
-	camera_front: camera@20 {
+	camera_front: camera-front@20 {
 		compatible = "hynix,hi846";
 		reg = <0x20>;
 		pinctrl-names = "default";
@@ -1359,7 +1359,7 @@
 	};
 
 	/* Samsung S5K3L6XX - 13MP Rear-Facing Camera */
-	camera_back: camera@2d {
+	camera-rear@2d {
 		compatible = "samsung,s5k3l6xx";
 		reg = <0x2d>;
 		pinctrl-names = "default";
