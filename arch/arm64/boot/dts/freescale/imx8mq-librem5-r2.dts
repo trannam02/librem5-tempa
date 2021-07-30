@@ -19,8 +19,8 @@
 };
 
 &i2c4 {
-	/delete-node/ camera2@2d;
-	camera2@10 {
+	/delete-node/ camera@2d;
+	camera@10 {
 		compatible = "samsung,s5k3l6xx";
 		reg = <0x10>;
 		pinctrl-names = "default";
@@ -34,8 +34,9 @@
 		/* VDDD digital power 1,05V */
 		//vddreg-supply
 		/* I/O power supply 1,8V */
-		vddio-supply = <&reg_camera_pwr_en>;
+		vddio-supply = <&reg_csi_1v8>;
 		status = "okay";
+
 		port {
 			camera2_ep: endpoint {
 				data-lanes = <1 2>;

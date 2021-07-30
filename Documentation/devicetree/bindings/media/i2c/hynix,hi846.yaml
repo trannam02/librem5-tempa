@@ -25,6 +25,12 @@ properties:
     items:
       - description: Reference to the mclk clock.
 
+  assigned-clocks:
+    maxItems: 1
+
+  assigned-clock-rates:
+    maxItems: 1
+
   reset-gpios:
     description: Reference to the GPIO connected to the RESETB pin. Active low.
     maxItems: 1
@@ -69,6 +75,8 @@ required:
   - compatible
   - reg
   - clocks
+  - assigned-clocks
+  - assigned-clock-rates
   - vddio-supply
   - vdda-supply
   - vddd-supply
@@ -87,15 +95,22 @@ examples:
         hi846: camera@20 {
             compatible = "hynix,hi846";
             reg = <0x20>;
-            clocks = <&clk>;
-            vddio-supply = <&reg_camera_pwr_en>;
-            vdda-supply = <&reg_camera_pwr_en>;
-            vddd-supply = <&reg_camera_pwr_en>;
+            pinctrl-names = "default";
+            pinctrl-0 = <&pinctrl_csi1>;
+            clocks = <&clk 0>;
+            assigned-clocks = <&clk 0>;
+            assigned-clock-rates = <25000000>;
+            vdda-supply = <&reg_camera_vdda>;
+            vddd-supply = <&reg_camera_vddd>;
+            vddio-supply = <&reg_camera_vddio>;
             reset-gpios = <&gpio1 25 GPIO_ACTIVE_LOW>;
+            shutdown-gpios = <&gpio5 4 GPIO_ACTIVE_LOW>;
 
             port {
                 camera_out: endpoint {
                     remote-endpoint = <&csi1_ep1>;
+                    link-frequencies = /bits/ 64
+                        <80000000 200000000>;
                     data-lanes = <1 2>;
                 };
             };
