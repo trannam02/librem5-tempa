@@ -1,3 +1,10 @@
+linux-librem5 (5.13.5pureos1~amber1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * 5.13.5pureos1 plus amber-phone patches
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 02 Aug 2021 12:31:29 +0100
+
 linux-librem5 (5.13.5pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
