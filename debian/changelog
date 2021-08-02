@@ -1,3 +1,10 @@
+linux-librem5 (5.13.5pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * merge v5.13.5 from upstream
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 02 Aug 2021 09:54:01 +0100
+
 linux-librem5 (5.12.2pureos5) byzantium; urgency=high
 
   [ Martin Kepplinger ]
