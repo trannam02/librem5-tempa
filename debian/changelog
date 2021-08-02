@@ -1,3 +1,40 @@
+linux-librem5 (5.13.5pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * merge v5.13.5 from upstream
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 02 Aug 2021 09:54:01 +0100
+
+linux-librem5 (5.12.2pureos5) byzantium; urgency=high
+
+  [ Martin Kepplinger ]
+  * [6ddfd2e] dt-binding: hi846: improve the example
+  * [56ee7cd] arm64: dts: imx8mq-librem5: remove status property
+  * [f3cf736] hi846: register order readablility cleanup
+  * [18b44f8] hi846: fix regulator usage in power_on()
+  * [e6728ab] hi846: define link_freqs entries to be of type u64
+  * [ba82d59] hi846: fix checks for available mipi lane configs
+  * [fbf7a2e] arm64: dts: imx8mq-librem5: fix camera supplies description
+  * [a0a8a8b] Revert "hack: scsi: sd: set expecting_media_change in sd_resume()"
+  * [abe54ad] Revert "scsi: add expecting_media_change flag to error path"
+  * [f89641f] scsi: devinfo: add new flag BLIST_MEDIA_CHANGE
+  * [1df7ac8] scsi: sd: send REQUEST SENSE for BLIST_MEDIA_CHANGE devices in runtime_resume()
+  * [3c3afde] scsi: devinfo: add BLIST_MEDIA_CHANGE for Ultra HS-SD/MMC usb cardreaders
+  * [219eb69] hi846: minor clock and hw config fixes
+  * [19cf4c3] arm64: dts: imx8mq-librem5: hi846 fixes
+  * [27ffef0] dt-bindings: media: hi846 fixes
+
+  [ Dorota Czaplejewicz ]
+  * [aabf9fc] s5k3l6xx: Filter out focus pixels
+
+  [ Sebastian Krzyszkowiak ]
+  * [e635434] s5k3l6xx: Set noise reduction register to 0x0977 for all modes
+
+  [ Elias Rudberg ]
+  * [72468c5] usb: typec: Change power status check in tps6598x_interrupt
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Fri, 30 Jul 2021 09:46:55 +0200
+
 linux-next-librem5 (5.13.1pureos1~amber1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
