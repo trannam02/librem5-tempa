@@ -1,3 +1,31 @@
+linux-librem5 (5.13.12pureos1) byzantium; urgency=medium
+
+  [ Angus Ainslie ]
+  * [24536fa] net: wireless: redpine: delay talking to the RS9116 module
+  * [e67b418] brcmfmac: add 43752 SDIO ids and initialization
+  * [f61ba5d] btbcm: add patch ram for bluetooth
+
+  [ Sebastian Krzyszkowiak ]
+  * [69c7a3e] dts: imx8mq-librem5: Fix led_r and led_g pinctrl assignments
+
+  [ Dorota Czaplejewicz ]
+  * [0c98c89] s5k3l6xx: Better debug messages for i2c writes
+  * [4dbff22] s5k3l6xx: Fail probe on device mismatch
+  * [920743d] s5k6l3xx: Copy regulators-related code from hi846
+  * [e42b586] s5k3l6xx: Properly forward power off errors
+
+  [ Martin Kepplinger ]
+  * [b678125] arm64: dts: imx8mq-librem5: improve camera node names
+  * [a8dd00d] Revert "soc debug"
+  * [747c1bb] Revert "arm64: dts: imx8mq: remove SoC ID compatible"
+  * [bbc3087] Revert "usb: typec: tipd: Don't block probing of consumer of "connector" nodes"
+  * [54bfae0] Merge tag 'v5.13.12' into stable/5.13.12
+
+  [ Clayton Craft ]
+  * [eeb6e5a] arm64: dts: imx8mq: disable SuperSpeed instances in park mode
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Fri, 27 Aug 2021 12:51:08 +0200
+
 linux-librem5 (5.13.5pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
