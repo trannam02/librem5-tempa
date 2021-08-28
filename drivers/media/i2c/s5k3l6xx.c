@@ -78,6 +78,17 @@ module_param(debug, int, 0644);
 #define S5K3L6XX_CIS_WIDTH		4208
 #define S5K3L6XX_CIS_HEIGHT		3120
 
+
+static const char * const s5k3l6xx_supply_names[] = {
+	// FIXME: I have no idea, just copied this
+	"vddio", /* Digital I/O (1.8V or 2.8V) */
+	//"vdda", /* Analog (2.8V) */
+	//"vddd", /* Digital Core (1.2V) */
+};
+
+#define S5K3L6XX_NUM_SUPPLIES ARRAY_SIZE(s5k3l6xx_supply_names)
+
+
 struct s5k3l6xx_reg {
 	u16 address;
 	u16 val;
@@ -270,9 +281,9 @@ struct regstable {
 
 struct s5k3l6xx {
 	struct s5k3l6xx_gpio gpios[NUM_GPIOS];
+	struct regulator_bulk_data supplies[S5K3L6XX_NUM_SUPPLIES];
 	enum v4l2_mbus_type bus_type;
 	u8 nlanes;
-	struct regulator *supply;
 
 	struct clk *clock;
 	u32 mclk_frequency;
@@ -407,12 +418,14 @@ static void s5k3l6xx_i2c_write(struct s5k3l6xx *state, u16 addr, u8 val)
 	int ret;
 	int actual;
 
-	if (state->error)
+	v4l2_dbg(3, debug, c, "i2c_write to 0x%04x : 0x%02x\n", addr, val);
+
+	if (state->error) {
+		v4l2_dbg(3, debug, c, "Write ignored\n");
 		return;
+	}
 
 	ret = i2c_transfer(c->adapter, msg, 1);
-
-	v4l2_dbg(3, debug, c, "i2c_write to 0x%04x : 0x%02x\n", addr, val);
 
 	if (ret != 1) {
 		v4l2_err(c, "i2c_write: error during transfer (%d)\n", ret);
@@ -436,12 +449,14 @@ static void s5k3l6xx_i2c_write2(struct s5k3l6xx *state, u16 addr, u16 val)
 	};
 	int ret;
 
-	if (state->error)
+	v4l2_dbg(3, debug, c, "i2c_write to 0x%04x : 0x%04x\n", addr, val);
+
+	if (state->error) {
+		v4l2_dbg(3, debug, c, "Write ignored\n");
 		return;
+	}
 
 	ret = i2c_transfer(c->adapter, msg, 1);
-
-	v4l2_dbg(3, debug, c, "i2c_write to 0x%04x : 0x%04x\n", addr, val);
 
 	if (ret != 1) {
 		v4l2_err(c, "i2c_write: error during transfer (%d)\n", ret);
@@ -560,8 +575,9 @@ static void s5k3l6xx_gpio_deassert(struct s5k3l6xx *state, int id)
 static int s5k3l6xx_power_on(struct s5k3l6xx *state)
 {
 	int ret;
-
-	ret = regulator_enable(state->supply);
+	v4l2_dbg(1, debug, &state->sd, "power_ON\n");
+	// Will this fail if any regulator is already enabled?
+	ret = regulator_bulk_enable(S5K3L6XX_NUM_SUPPLIES, state->supplies);
 	if (ret < 0)
 		goto err;
 
@@ -581,8 +597,7 @@ static int s5k3l6xx_power_on(struct s5k3l6xx *state)
 	return 0;
 
 err_reg_dis:
-	if (regulator_is_enabled(state->supply))
-		regulator_disable(state->supply);
+	regulator_bulk_disable(S5K3L6XX_NUM_SUPPLIES, state->supplies);
 err:
 	v4l2_err(&state->sd, "%s() failed (%d)\n", __func__, ret);
 	return ret;
@@ -591,7 +606,7 @@ err:
 static int s5k3l6xx_power_off(struct s5k3l6xx *state)
 {
 	int ret;
-
+	v4l2_dbg(1, debug, &state->sd, "power_OFF\n");
 	state->streaming = 0;
 	state->apply_cfg = 0;
 	state->apply_crop = 0;
@@ -601,10 +616,7 @@ static int s5k3l6xx_power_off(struct s5k3l6xx *state)
 	if (!IS_ERR(state->clock))
 		clk_disable_unprepare(state->clock);
 
-	if (!regulator_is_enabled(state->supply))
-		return 0;
-
-	ret = regulator_disable(state->supply);
+	ret = regulator_bulk_disable(S5K3L6XX_NUM_SUPPLIES, state->supplies);
 	if (ret < 0)
 		v4l2_err(&state->sd, "failed to disable regulators\n");
 	else
@@ -627,7 +639,7 @@ static int s5k3l6xx_set_power(struct v4l2_subdev *sd, int on)
 		goto out;
 
 	if (on) {
-		ret = s5k3l6xx_power_on(state); // TODO: test this
+		ret = s5k3l6xx_power_on(state);
 		if (ret < 0)
 			goto out;
 
@@ -635,7 +647,7 @@ static int s5k3l6xx_set_power(struct v4l2_subdev *sd, int on)
 		if (!ret)
 			state->power++;
 	} else {
-		s5k3l6xx_power_off(state);
+		ret = s5k3l6xx_power_off(state);
 		state->power--;
 	}
 
@@ -1178,17 +1190,6 @@ static int s5k3l6xx_configure_subdevs(struct s5k3l6xx *state,
 	return ret;
 }
 
-static int s5k3l6xx_configure_regulators(struct s5k3l6xx *state)
-{
-	struct i2c_client *c = v4l2_get_subdevdata(&state->sd);
-
-	state->supply = devm_regulator_get(&c->dev, "vddio");
-	if (IS_ERR(state->supply))
-		v4l2_err(c, "failed to get regulators\n");
-
-	return 0;
-}
-
 static int debug_add(void *data, u64 value)
 {
 	struct s5k3l6xx *state = data;
@@ -1226,6 +1227,7 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 {
 	struct s5k3l6xx *state;
 	int ret;
+	unsigned i;
 	u8 test;
 	struct dentry *d;
 
@@ -1253,9 +1255,13 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 		goto err_me;
 	}
 
-	ret = s5k3l6xx_configure_regulators(state);
+	for (i = 0; i < S5K3L6XX_NUM_SUPPLIES; i++)
+		state->supplies[i].supply = s5k3l6xx_supply_names[i];
+
+	ret = devm_regulator_bulk_get(&c->dev, S5K3L6XX_NUM_SUPPLIES,
+				      state->supplies);
 	if (ret < 0) {
-		pr_err("s5k3l6xx_configure_regulators: failed");
+		pr_err("s5k3l6xx configure regulators: failed");
 		goto err_me;
 	}
 
@@ -1269,7 +1275,6 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 	ret = s5k3l6xx_power_on(state);
 	if (ret < 0) {
 		pr_err("s5k3l6xx_power_on: failed");
-		ret = -EPROBE_DEFER;
 		goto err_me;
 	}
 	state->power = 1;
@@ -1277,6 +1282,8 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 	test = s5k3l6xx_read(state, S5K3L6XX_REG_MODEL_ID_L);
 	if (test != S5K3L6XX_MODEL_ID_L) {
 		dev_err(&c->dev, "model mismatch: 0x%X != 0x30\n", test);
+		ret = -EINVAL;
+		goto err_power;
 	} else {
 		dev_info(&c->dev, "model low: 0x%X\n", test);
 	}
@@ -1284,6 +1291,8 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 	test = s5k3l6xx_read(state, S5K3L6XX_REG_MODEL_ID_H);
 	if (test != S5K3L6XX_MODEL_ID_H) {
 		dev_err(&c->dev, "model mismatch: 0x%X != 0xC6\n", test);
+		ret = -EINVAL;
+		goto err_power;
 	} else {
 		dev_info(&c->dev, "model high: 0x%X\n", test);
 	}
@@ -1291,13 +1300,15 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 	test = s5k3l6xx_read(state, S5K3L6XX_REG_REVISION_NUMBER);
 	if (test != S5K3L6XX_REVISION_NUMBER) {
 		dev_err(&c->dev, "revision mismatch: 0x%X != 0xB0\n", test);
+		ret = -EINVAL;
+		goto err_power;
 	} else {
 		dev_info(&c->dev, "revision number: 0x%X\n", test);
 	}
 
 	ret = s5k3l6xx_initialize_ctrls(state);
 	if (ret < 0)
-		goto err_me;
+		goto err_power;
 
 	ret = v4l2_async_register_subdev(&state->sd);
 	if (ret < 0)
@@ -1305,6 +1316,8 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 
 	pm_runtime_set_active(&c->dev);
 	pm_runtime_enable(&c->dev);
+	// I don't really know why this idle is needed
+	pm_runtime_idle(&c->dev);
 
 	// Default frame.
 	state->frame_fmt = &s5k3l6xx_frames[0];
@@ -1331,6 +1344,8 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 
 err_ctrl:
 	v4l2_ctrl_handler_free(state->sd.ctrl_handler);
+err_power:
+	s5k3l6xx_power_off(state);
 err_me:
 	media_entity_cleanup(&state->sd.entity);
 	media_entity_cleanup(&state->cis_sd.entity);
