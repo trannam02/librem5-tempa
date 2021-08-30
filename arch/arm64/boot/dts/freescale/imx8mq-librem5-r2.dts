@@ -36,9 +36,9 @@
 		rstn-gpios = <&gpio1 26 GPIO_ACTIVE_LOW>;
 		//stdbyn-gpios = <&gpio1 0 GPIO_ACTIVE_LOW>;
 		/* analog power 2,8V */
-		//vdda-supply = <&gpio1 0 GPIO_ACTIVE_LOW>;
-		/* VDDD digital power 1,05V */
-		//vddreg-supply
+		vdda-supply = <&reg_vcam_2v8>;
+		/* VDDD digital power 1,2V, camera expects 0.95V..1.15V */
+		vddd-supply = <&reg_vcam_1v2>;
 		/* I/O power supply 1,8V */
 		vddio-supply = <&reg_csi_1v8>;
 		status = "okay";
