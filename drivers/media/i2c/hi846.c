@@ -1527,9 +1527,10 @@ static int hi846_init_controls(struct hi846 *hi846)
 	s64 exposure_max, h_blank;
 	int ret;
 	struct i2c_client *client = v4l2_get_subdevdata(&hi846->sd);
+	struct v4l2_fwnode_device_properties props;
 
 	ctrl_hdlr = &hi846->ctrl_handler;
-	ret = v4l2_ctrl_handler_init(ctrl_hdlr, 8);
+	ret = v4l2_ctrl_handler_init(ctrl_hdlr, 10);
 	if (ret)
 		return ret;
 
@@ -1586,6 +1587,15 @@ static int hi846_init_controls(struct hi846 *hi846)
 			ctrl_hdlr->error);
 		return ctrl_hdlr->error;
 	}
+
+	ret = v4l2_fwnode_device_parse(&client->dev, &props);
+	if (ret)
+		return ret;
+
+	ret = v4l2_ctrl_new_fwnode_properties(ctrl_hdlr, &hi846_ctrl_ops,
+					      &props);
+	if (ret)
+		return ret;
 
 	hi846->sd.ctrl_handler = ctrl_hdlr;
 
@@ -2247,16 +2257,26 @@ static int hi846_probe(struct i2c_client *client)
 	if (ret < 0)
 		return ret;
 
+	v4l2_i2c_subdev_init(&hi846->sd, client, &hi846_subdev_ops);
+
 	mutex_init(&hi846->mutex);
 
+	ret = hi846_power_on(hi846);
+	if (ret)
+		goto probe_error_media_entity_cleanup;
+
+	ret = hi846_identify_module(hi846);
+	if (ret)
+		goto probe_error_power_off;
+
 	hi846->cur_mode = &supported_modes[0];
+
 	ret = hi846_init_controls(hi846);
 	if (ret) {
 		dev_err(&client->dev, "failed to init controls: %d", ret);
 		return ret;
 	}
 
-	v4l2_i2c_subdev_init(&hi846->sd, client, &hi846_subdev_ops);
 	hi846->sd.flags |= V4L2_SUBDEV_FL_HAS_DEVNODE;
 	hi846->sd.entity.ops = &hi846_subdev_entity_ops;
 	hi846->sd.entity.function = MEDIA_ENT_F_CAM_SENSOR;
@@ -2266,14 +2286,6 @@ static int hi846_probe(struct i2c_client *client)
 		dev_err(&client->dev, "failed to init entity pads: %d", ret);
 		goto probe_error_v4l2_ctrl_handler_free;
 	}
-
-	ret = hi846_power_on(hi846);
-	if (ret)
-		goto probe_error_media_entity_cleanup;
-
-	ret = hi846_identify_module(hi846);
-	if (ret)
-		goto probe_error_power_off;
 
 	ret = v4l2_async_register_subdev_sensor(&hi846->sd);
 	if (ret < 0) {
