@@ -1349,6 +1349,8 @@
 		vdda-supply = <&reg_vcam_2v8>;
 		vddd-supply = <&reg_vcam_1v2>;
 		vddio-supply = <&reg_csi_1v8>;
+		rotation = <90>;
+		orientation = <0>;
 
 		port {
 			camera1_ep: endpoint {
