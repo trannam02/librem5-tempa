@@ -31,7 +31,6 @@ Depends:
 Breaks:
  librem5-devkit-base (<< 0.0.10),
  librem5-base-defaults (<< 32pureos0~amber3),
- phosh (<< 0.12.0),
 Description: Linux 5.15 for the Librem 5 and its devkit
   The linux kernel, modules and corresponding other files for the Librem 5 and
   the Librem 5 devkit.
