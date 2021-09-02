@@ -48,7 +48,7 @@ struct rfkill_hks_data {
 	struct rfkill *rfkill;
 
 	struct delayed_work work;
-	unsigned int software_debounce;	/* in msecs, for GPIO-driven buttons */
+	unsigned int software_debounce;	/* in msecs */
 
 	unsigned int irq;
 };
@@ -131,8 +131,9 @@ static int rfkill_hks_setup_rfkill(struct platform_device *pdev,
 
 	sdata->hks = hks;
 	sdata->dev = dev;
-	sdata->gpiod = devm_fwnode_gpiod_get(dev, child,
-					     NULL, GPIOD_IN, desc);
+	sdata->gpiod = devm_fwnode_gpiod_get(dev, child, NULL,
+					     GPIOD_IN | GPIOD_FLAGS_BIT_NONEXCLUSIVE,
+					     desc);
 	if (IS_ERR(sdata->gpiod)) {
 		ret = PTR_ERR(sdata->gpiod);
 		if (ret != -EPROBE_DEFER)
@@ -176,7 +177,7 @@ static int rfkill_hks_setup_rfkill(struct platform_device *pdev,
 
 	ret = devm_request_any_context_irq(dev, sdata->irq,
 					   rfkill_hks_gpio_isr,
-					   IRQF_TRIGGER_RISING | IRQF_TRIGGER_FALLING,
+					   IRQF_TRIGGER_RISING | IRQF_TRIGGER_FALLING | IRQF_SHARED,
 					   desc, sdata);
 	if (ret < 0) {
 		dev_err(dev, "Unable to claim irq %d; error %d\n",
@@ -341,12 +342,30 @@ static void rfkill_hks_shutdown(struct platform_device *pdev)
 
 	ret = rfkill_hks_suspend(&pdev->dev);
 	if (ret)
-		dev_err(&pdev->dev, "failed to shutdown\n");
+		dev_err(&pdev->dev, "failed to suspend\n");
 }
+
+
+static int rfkill_hks_remove(struct platform_device *pdev)
+{
+	int i;
+	struct rfkill_hks *ddata = dev_get_drvdata(&pdev->dev);
+	const struct rfkill_hks_pdata *pdata = ddata->pdata;
+
+	for (i = 0; i < pdata->nswitches; i++) {
+	  struct rfkill_hks_data *sdata = &ddata->data[i];
+
+	  rfkill_unregister(sdata->rfkill);
+	}
+
+	return 0;
+}
+
 
 static struct platform_driver rfkill_hks_device_driver = {
 	.probe		= rfkill_hks_probe,
 	.shutdown	= rfkill_hks_shutdown,
+	.remove         = rfkill_hks_remove,
 	.driver		= {
 		.name	= "rfkill-hks",
 		.pm	= &rfkill_hks_pm_ops,

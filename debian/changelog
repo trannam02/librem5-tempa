@@ -1,3 +1,22 @@
+linux-librem5 (5.13.12pureos2) byzantium; urgency=medium
+
+  [ Guido Günther ]
+  * [aeb6635] rfkill-hks: Fix comment
+  * [7a50478] rfkill-hks: Mark irq and gpio as shared
+  * [9538dba] rfkill-hks: Unregister rfkill
+  * [94e292c] arm64: dts: librem5: Add camera hks
+  * [6738bd2] debian: Add breaks a against phosh that breaks with camera HKS
+
+  [ Martin Kepplinger ]
+  * [d8af564] hi846: add support for rotation and orientation controls
+  * [a51f883] arm64: dts: imx8mq-librem5: add rotation and orientation to selfie camera
+  * [bba2edb] Revert "hack: usb: gadget: g_multi: comment out put_instance during unbind that blocks"
+  * [da4171d] librem5_defconfig: remove USB_G_MULTI gadget driver
+  * [69be651] d/control: bump required librem5-base-defaults version
+  * [bc21ddb] librem5_defconfig: make USB gadget configuration similar to Debian
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Wed, 01 Sep 2021 17:38:04 +0200
+
 linux-librem5 (5.13.12pureos1~amber1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
