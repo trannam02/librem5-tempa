@@ -1,3 +1,13 @@
+linux-librem5 (5.13.14pureos1~amber1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * 5.13.14pureos1 plus amber-phone patches
+    additions to these patches include:
+    * keep the g_multi usb gadget driver
+    * don't add the camera hks
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 07 Sep 2021 18:04:19 +0100
+
 linux-librem5 (5.13.14pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
