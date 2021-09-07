@@ -1,3 +1,19 @@
+linux-librem5 (5.13.14pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [7ad752e] librem5_defconfig: make the USB config more similar to Debian
+  * [6d84f92] hi846: fix probe() error paths and minor cleanups
+  * [8dbb283] Merge tag 'v5.13.14' into stable/5.13.14
+
+  [ Sebastian Krzyszkowiak ]
+  * [b98e893] hack: imx8m-ddrc: Set AHB and MAIN_AXI clocks together with DRAM freq
+
+  [ Dorota Czaplejewicz ]
+  * [a1142a2] s5k3l6xx: Propagate errors correctly
+  * [afc13a1] s5k3l6xx: Use all 3 regulators
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 07 Sep 2021 08:53:02 +0200
+
 linux-librem5 (5.13.12pureos2~amber1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
