@@ -1580,6 +1580,8 @@ static int bq25890_probe(struct i2c_client *client)
 		usb_register_notifier(bq->usb_phy, &bq->usb_nb);
 	}
 
+	bq25890_charger_external_power_changed(bq->charger);
+
 	return 0;
 }
 
