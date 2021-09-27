@@ -83,14 +83,7 @@
 			<&pinctrl_gnss>,
 			<&pinctrl_flash_pwr>,
 			<&pinctrl_wwan_pwr>,
-			<&pinctrl_wwan>,
-			<&pinctrl_camera_pwr>;
-
-		camera-en {
-			label = "camera_en";
-			gpios = <&gpio1 0 GPIO_ACTIVE_HIGH>;
-			default-state = "off";
-		};
+			<&pinctrl_wwan>;
 
 		chg-en {
 			label = "chg_en";
