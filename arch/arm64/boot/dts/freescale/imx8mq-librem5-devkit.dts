@@ -86,16 +86,6 @@
 			gpios = <&gpio1 13 GPIO_ACTIVE_HIGH>;
 			default-state = "off";
 		};
-		csi_nrst {
-			label = "CSI_nRST";
-			gpios = <&gpio1 6 GPIO_ACTIVE_HIGH>;
-			default-state = "on";
-		};
-		csi_pdwn {
-			label = "CSI_PDWN";
-			gpios = <&gpio1 7 GPIO_ACTIVE_HIGH>;
-			default-state = "off";
-		};
 		mic_sel {
 			label = "MIC_SEL";
 			gpios = <&gpio5 5 GPIO_ACTIVE_LOW>;
@@ -983,6 +973,27 @@
 
 &lcdif {
 	status = "okay";
+};
+
+&csi1 {
+	status = "okay";
+};
+
+&mipi_csi1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+
+	ports {
+		port@0 {
+			reg = <0>;
+
+			mipi1_sensor_ep: endpoint {
+				remote-endpoint = <&ov5640_mipi1_ep>;
+				data-lanes = <1 2>;
+			};
+		};
+	};
 };
 
 &mipi_dsi {
