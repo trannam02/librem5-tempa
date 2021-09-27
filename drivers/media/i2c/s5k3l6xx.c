@@ -723,9 +723,41 @@ fail_ctrl:
 /*
  * V4L2 subdev pad level and video operations
  */
+static int s5k3l6xx_try_cis_format(struct v4l2_mbus_framefmt *mf)
+{
+	int pixfmt;
+	const struct s5k3l6xx_frame *mode = v4l2_find_nearest_size(s5k3l6xx_frames,
+				      ARRAY_SIZE(s5k3l6xx_frames),
+				      width, height,
+				      mf->width, mf->height);
+	struct v4l2_mbus_framefmt candidate = *mf;
+	candidate.width = mode->width;
+	candidate.height = mode->height;
+
+	pixfmt = s5k3l6xx_find_pixfmt(&candidate);
+	if (pixfmt < 0)
+		return pixfmt;
+
+	mf->colorspace = V4L2_COLORSPACE_RAW;
+	mf->code = s5k3l6xx_frames[pixfmt].code;
+	mf->field = V4L2_FIELD_NONE;
+
+	return pixfmt;
+}
+
+static int s5k3l6xx_init_cfg(struct v4l2_subdev *sd,
+			     struct v4l2_subdev_state *sd_state)
+{
+	struct v4l2_mbus_framefmt *mf;
+
+	mf = v4l2_subdev_get_try_format(sd, sd_state, PAD_CIS);
+	s5k3l6xx_try_cis_format(mf);
+	return 0;
+}
+
 static int s5k3l6xx_enum_mbus_code(struct v4l2_subdev *sd,
-				 struct v4l2_subdev_pad_config *cfg,
-				 struct v4l2_subdev_mbus_code_enum *code)
+				   struct v4l2_subdev_state *sd_state,
+				   struct v4l2_subdev_mbus_code_enum *code)
 {
 	unsigned repeats[ARRAY_SIZE(s5k3l6xx_frames)] = {0};
 	unsigned i, j;
@@ -759,8 +791,8 @@ static int s5k3l6xx_enum_mbus_code(struct v4l2_subdev *sd,
 }
 
 static int s5k3l6xx_enum_frame_size(struct v4l2_subdev *sd,
-				  struct v4l2_subdev_pad_config *cfg,
-				  struct v4l2_subdev_frame_size_enum *fse)
+				    struct v4l2_subdev_state *sd_state,
+				    struct v4l2_subdev_frame_size_enum *fse)
 {
 	unsigned i;
 	unsigned matching = 0;
@@ -786,28 +818,6 @@ static int s5k3l6xx_enum_frame_size(struct v4l2_subdev *sd,
 	return -EINVAL;
 }
 
-static int s5k3l6xx_try_cis_format(struct v4l2_mbus_framefmt *mf)
-{
-	int pixfmt;
-	const struct s5k3l6xx_frame *mode = v4l2_find_nearest_size(s5k3l6xx_frames,
-				      ARRAY_SIZE(s5k3l6xx_frames),
-				      width, height,
-				      mf->width, mf->height);
-	struct v4l2_mbus_framefmt candidate = *mf;
-	candidate.width = mode->width;
-	candidate.height = mode->height;
-
-	pixfmt = s5k3l6xx_find_pixfmt(&candidate);
-	if (pixfmt < 0)
-		return pixfmt;
-
-	mf->colorspace = V4L2_COLORSPACE_RAW;
-	mf->code = s5k3l6xx_frames[pixfmt].code;
-	mf->field = V4L2_FIELD_NONE;
-
-	return pixfmt;
-}
-
 static void s5k3l6xx_get_current_cis_format(struct v4l2_subdev *sd, struct v4l2_mbus_framefmt *mf)
 {
 	struct s5k3l6xx *state = to_s5k3l6xx(sd);
@@ -820,13 +830,14 @@ static void s5k3l6xx_get_current_cis_format(struct v4l2_subdev *sd, struct v4l2_
 	mf->colorspace = V4L2_COLORSPACE_RAW;
 }
 
-static int s5k3l6xx_get_fmt(struct v4l2_subdev *sd, struct v4l2_subdev_pad_config *cfg,
-			  struct v4l2_subdev_format *fmt)
+static int s5k3l6xx_get_fmt(struct v4l2_subdev *sd,
+			    struct v4l2_subdev_state *sd_state,
+			    struct v4l2_subdev_format *fmt)
 {
 	struct v4l2_mbus_framefmt *mf;
 
 	if (fmt->which == V4L2_SUBDEV_FORMAT_TRY) {
-		mf = v4l2_subdev_get_try_format(sd, cfg, fmt->pad);
+		mf = v4l2_subdev_get_try_format(sd, sd_state, fmt->pad);
 		fmt->format = *mf;
 		dev_dbg(sd->dev, "try mf %dx%d", mf->width, mf->height);
 		return 0;
@@ -875,8 +886,9 @@ static unsigned s5k3l6xx_calculate_pixel_rate(unsigned mipi_clock, u8 bits_per_p
 	return mipi_clock * 2 * lanes_count / bits_per_pixel;
 }
 
-static int s5k3l6xx_set_fmt(struct v4l2_subdev *sd, struct v4l2_subdev_pad_config *cfg,
-			  struct v4l2_subdev_format *fmt)
+static int s5k3l6xx_set_fmt(struct v4l2_subdev *sd,
+			    struct v4l2_subdev_state *sd_state,
+			    struct v4l2_subdev_format *fmt)
 {
 	struct v4l2_mbus_framefmt *mf = &fmt->format;
 	struct s5k3l6xx *state = to_s5k3l6xx(sd);
@@ -887,7 +899,7 @@ static int s5k3l6xx_set_fmt(struct v4l2_subdev *sd, struct v4l2_subdev_pad_confi
 	mf->field = V4L2_FIELD_NONE;
 
 	if (fmt->which == V4L2_SUBDEV_FORMAT_TRY) {
-		*v4l2_subdev_get_try_format(sd, cfg, fmt->pad) = *mf;
+		*v4l2_subdev_get_try_format(sd, sd_state, fmt->pad) = *mf;
 		return 0;
 	}
 
@@ -956,8 +968,8 @@ static struct v4l2_rect get_crop(const struct s5k3l6xx_frame *fmt)
 }
 
 static int s5k3l6xx_get_selection(struct v4l2_subdev *sd,
-			       struct v4l2_subdev_pad_config *cfg,
-			       struct v4l2_subdev_selection *sel)
+				  struct v4l2_subdev_state *sd_state,
+				  struct v4l2_subdev_selection *sel)
 {
 	struct s5k3l6xx *state = to_s5k3l6xx(sd);
 
@@ -969,7 +981,7 @@ static int s5k3l6xx_get_selection(struct v4l2_subdev *sd,
 		mutex_lock(&state->lock);
 		switch (sel->which) {
 		case V4L2_SUBDEV_FORMAT_TRY:
-			v4l2_subdev_get_try_crop(sd, cfg, sel->pad);
+			v4l2_subdev_get_try_crop(sd, sd_state, sel->pad);
 			break;
 		case V4L2_SUBDEV_FORMAT_ACTIVE:
 			sel->r = get_crop(state->frame_fmt);
@@ -990,6 +1002,7 @@ static int s5k3l6xx_get_selection(struct v4l2_subdev *sd,
 }
 
 static const struct v4l2_subdev_pad_ops s5k3l6xx_pad_ops = {
+	.init_cfg		= s5k3l6xx_init_cfg,
 	.enum_mbus_code		= s5k3l6xx_enum_mbus_code,
 	.enum_frame_size	= s5k3l6xx_enum_frame_size,
 //	.enum_frame_interval	= s5k5baf_enum_frame_interval,
@@ -1183,23 +1196,6 @@ static int s5k3l6xx_initialize_ctrls(struct s5k3l6xx *state)
 /*
  * V4L2 subdev internal operations
  */
-static int s5k3l6xx_open(struct v4l2_subdev *sd, struct v4l2_subdev_fh *fh)
-{
-	struct v4l2_mbus_framefmt *mf;
-
-	mf = v4l2_subdev_get_try_format(sd, fh->pad, PAD_CIS);
-	s5k3l6xx_try_cis_format(mf);
-	return 0;
-}
-
-static const struct v4l2_subdev_internal_ops s5k5baf_cis_subdev_internal_ops = {
-	.open = s5k3l6xx_open,
-};
-
-static const struct v4l2_subdev_internal_ops s5k3l6xx_subdev_internal_ops = {
-	.open = s5k3l6xx_open,
-};
-
 static const struct v4l2_subdev_core_ops s5k3l6xx_core_ops = {
 	.s_power = s5k3l6xx_set_power,
 	.log_status = v4l2_ctrl_subdev_log_status,
@@ -1368,7 +1364,6 @@ static int s5k3l6xx_configure_subdevs(struct s5k3l6xx *state,
 		 i2c_adapter_id(c->adapter), c->addr);
 	v4l2_info(sd, "probe i2c %px", (void*)c);
 
-	sd->internal_ops = &s5k3l6xx_subdev_internal_ops;
 	sd->flags |= V4L2_SUBDEV_FL_HAS_DEVNODE;
 
 	state->cis_pad.flags = MEDIA_PAD_FL_SOURCE;
