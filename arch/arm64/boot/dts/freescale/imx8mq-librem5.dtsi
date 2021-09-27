@@ -516,13 +516,6 @@
 		>;
 	};
 
-	pinctrl_camera: cameragrp {
-		fsl,pins = <
-			/* CLKO2 cameras */
-			MX8MQ_IOMUXC_GPIO1_IO15_CCMSRCGPCMIX_CLKO2	0x1f
-		>;
-	};
-
 	pinctrl_camera_pwr: camerapwrgrp {
 		fsl,pins = <
 			/* CAMERA_PWR_EN_3V3 */
