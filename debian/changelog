@@ -1,3 +1,18 @@
+linux-librem5 (5.13.19pureos1) byzantium; urgency=medium
+
+  [ Dorota Czaplejewicz ]
+  * [53dcc09] s5k3l6xx: Support staging driver
+
+  [ Sebastian Krzyszkowiak ]
+  * [da7abf8] arm64: dts: imx8mq-librem5: set debounce interval of volume buttons to 50ms
+  * [2a723ca] librem5_defconfig: Set CONFIG_PANIC_TIMEOUT to reboot immediately
+
+  [ Martin Kepplinger ]
+  * [5049689] Revert "Revert "clk: imx: fix composite peripheral flags""
+  * [5cbe845] Merge tag 'v5.13.19' into stable/5.13.19
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 28 Sep 2021 13:01:34 +0200
+
 linux-librem5 (5.13.16pureos1~amber1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
