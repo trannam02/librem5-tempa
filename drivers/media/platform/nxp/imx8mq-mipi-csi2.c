@@ -199,10 +199,28 @@ static const struct csi2_pix_format imx8mq_mipi_csi_formats[] = {
 	},
 	/* YUV formats */
 	{
-		.code = MEDIA_BUS_FMT_YUYV8_1X16,
+		.code = MEDIA_BUS_FMT_UYVY8_2X8,
+		.width = 16,
+	}, {
+		.code = MEDIA_BUS_FMT_VYUY8_2X8,
+		.width = 16,
+	}, {
+		.code = MEDIA_BUS_FMT_YUYV8_2X8,
+		.width = 16,
+	}, {
+		.code = MEDIA_BUS_FMT_YVYU8_2X8,
 		.width = 16,
 	}, {
 		.code = MEDIA_BUS_FMT_UYVY8_1X16,
+		.width = 16,
+	}, {
+		.code = MEDIA_BUS_FMT_VYUY8_1X16,
+		.width = 16,
+	}, {
+		.code = MEDIA_BUS_FMT_YUYV8_1X16,
+		.width = 16,
+	}, {
+		.code = MEDIA_BUS_FMT_YVYU8_1X16,
 		.width = 16,
 	}
 };
