@@ -43,6 +43,8 @@
 		vddio-supply = <&reg_csi_1v8>;
 		lens-focus = <&voice_coil_motor>;
 		status = "okay";
+		rotation = <270>;
+		orientation = <1>;
 
 		port {
 			camera2_ep: endpoint {
