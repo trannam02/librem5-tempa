@@ -265,6 +265,11 @@ struct s5k3l6xx_ctrls {
 	};
 	struct { /* Link properties */
 		struct v4l2_ctrl *link_freq;
+		struct v4l2_ctrl *pixel_rate;
+	};
+	struct { /* Frame properties */
+		struct v4l2_ctrl *hblank;
+		struct v4l2_ctrl *vblank;
 	};
 };
 
@@ -716,32 +721,63 @@ static int s5k3l6xx_enum_mbus_code(struct v4l2_subdev *sd,
 				 struct v4l2_subdev_pad_config *cfg,
 				 struct v4l2_subdev_mbus_code_enum *code)
 {
-	if (code->index >= ARRAY_SIZE(s5k3l6xx_frames))
-		return -EINVAL;
-	code->code = s5k3l6xx_frames[code->index].code;
-	return 0;
+	unsigned repeats[ARRAY_SIZE(s5k3l6xx_frames)] = {0};
+	unsigned i, j;
+	unsigned matching = 0;
+
+	/* Find unique codes within the frame configs array.
+	 * The algorithm is O(n^2), but there's only a handful of configs,
+	 * meaning that it's unlikely to take a long time.
+	 * The repeats array's size is determined at compile time.
+	 */
+	for (i = 0; i < ARRAY_SIZE(s5k3l6xx_frames); i++) {
+		for (j = 0; j < i; j++) {
+			if (s5k3l6xx_frames[j].code == s5k3l6xx_frames[i].code) {
+				repeats[i]++;
+			}
+		}
+	}
+
+	for (i = 0; i < ARRAY_SIZE(s5k3l6xx_frames); i++) {
+		if (repeats[i] != 0)
+			continue;
+
+		if (matching == code->index) {
+			code->code = s5k3l6xx_frames[i].code;
+			return 0;
+		}
+		matching++;
+	}
+
+	return -EINVAL;
 }
 
 static int s5k3l6xx_enum_frame_size(struct v4l2_subdev *sd,
 				  struct v4l2_subdev_pad_config *cfg,
 				  struct v4l2_subdev_frame_size_enum *fse)
 {
-	int i;
+	unsigned i;
+	unsigned matching = 0;
 
-	if (fse->index > 0)
-		return -EINVAL;
+	for (i = 0; i < ARRAY_SIZE(s5k3l6xx_frames); i++) {
+		if (fse->code != s5k3l6xx_frames[i].code)
+			continue;
 
-	i = ARRAY_SIZE(s5k3l6xx_frames);
-	while (--i)
-		if (fse->code == s5k3l6xx_frames[i].code)
-			break;
-	fse->code = s5k3l6xx_frames[i].code;
-	fse->min_width = s5k3l6xx_frames[i].width;
-	fse->max_width = s5k3l6xx_frames[i].width;
-	fse->max_height = s5k3l6xx_frames[i].height;
-	fse->min_height = s5k3l6xx_frames[i].height;
+		if (fse->index == matching) {
+			fse->code = s5k3l6xx_frames[i].code;
+			fse->min_width = s5k3l6xx_frames[i].width;
+			fse->max_width = s5k3l6xx_frames[i].width;
+			fse->max_height = s5k3l6xx_frames[i].height;
+			fse->min_height = s5k3l6xx_frames[i].height;
 
-	return 0;
+			return 0;
+		}
+		matching++;
+	}
+
+	dev_err(sd->dev, "fsize i %d m %d", i, matching);
+
+	return -EINVAL;
 }
 
 static int s5k3l6xx_try_cis_format(struct v4l2_mbus_framefmt *mf)
@@ -846,12 +882,51 @@ static int s5k3l6xx_set_fmt(struct v4l2_subdev *sd, struct v4l2_subdev_pad_confi
 
 enum selection_rect { R_CIS, R_CROP_SINK, R_COMPOSE, R_CROP_SOURCE, R_INVALID };
 
-static const struct v4l2_subdev_pad_ops s5k3l6xx_cis_pad_ops = {
-	.enum_mbus_code		= s5k3l6xx_enum_mbus_code,
-	.enum_frame_size	= s5k3l6xx_enum_frame_size,
-	.get_fmt		= s5k3l6xx_get_fmt,
-	.set_fmt		= s5k3l6xx_set_fmt,
-};
+
+static struct v4l2_rect get_crop(const struct s5k3l6xx_frame *fmt)
+{
+	struct v4l2_rect ret = {
+		.top = 0,
+		.left = 0,
+		.width = fmt->width,
+		.height = fmt->height,
+	};
+	return ret;
+}
+
+static int s5k3l6xx_get_selection(struct v4l2_subdev *sd,
+			       struct v4l2_subdev_pad_config *cfg,
+			       struct v4l2_subdev_selection *sel)
+{
+	struct s5k3l6xx *state = to_s5k3l6xx(sd);
+
+	// FIXME: does crop rectangle affect vblank/hblank?
+	// If no, then it can be independent of mode (frame format).
+	switch (sel->target) {
+	case V4L2_SEL_TGT_CROP:
+	case V4L2_SEL_TGT_CROP_DEFAULT:
+		mutex_lock(&state->lock);
+		switch (sel->which) {
+		case V4L2_SUBDEV_FORMAT_TRY:
+			v4l2_subdev_get_try_crop(sd, cfg, sel->pad);
+			break;
+		case V4L2_SUBDEV_FORMAT_ACTIVE:
+			sel->r = get_crop(state->frame_fmt);
+			break;
+		}
+		mutex_unlock(&state->lock);
+		return 0;
+	case V4L2_SEL_TGT_CROP_BOUNDS:
+	case V4L2_SEL_TGT_NATIVE_SIZE:
+		sel->r.top = 0;
+		sel->r.left = 0;
+		sel->r.width = S5K3L6XX_CIS_WIDTH;
+		sel->r.height = S5K3L6XX_CIS_HEIGHT;
+		return 0;
+	default:
+		return -EINVAL;
+	}
+}
 
 static const struct v4l2_subdev_pad_ops s5k3l6xx_pad_ops = {
 	.enum_mbus_code		= s5k3l6xx_enum_mbus_code,
@@ -861,6 +936,8 @@ static const struct v4l2_subdev_pad_ops s5k3l6xx_pad_ops = {
 	// instead seems to call enum_fmt, which does enum_mbus_code here.
 	.get_fmt		= s5k3l6xx_get_fmt,
 	.set_fmt		= s5k3l6xx_set_fmt,
+	.get_selection		= s5k3l6xx_get_selection,
+	// TODO: add set_selection
 };
 
 static const struct v4l2_subdev_video_ops s5k3l6xx_video_ops = {
@@ -948,14 +1025,14 @@ static const struct v4l2_ctrl_ops s5k3l6xx_ctrl_ops = {
 	.s_ctrl	= s5k3l6xx_s_ctrl,
 };
 
-static const char * const s5k3l6_test_pattern_menu[] = {
+static const char * const s5k3l6xx_test_pattern_menu[] = {
 	"Disabled",
 	"Solid", // Color selectable
 	"Bars", // 8 bars 100% saturation: black, blue, red, magents, green, cyan, yellow, white
 	"Fade", // Bars fading towards 50% at the bottom. 512px high. Subdivided into left smooth and right quantized halves.
-	"White",
 	"PN9", // pseudo-random noise
-	"LFSR32",
+	"White",
+	"LFSR32"
 	"Address",
 };
 
@@ -968,6 +1045,8 @@ static int s5k3l6xx_initialize_ctrls(struct s5k3l6xx *state)
 	const struct v4l2_ctrl_ops *ops = &s5k3l6xx_ctrl_ops;
 	struct s5k3l6xx_ctrls *ctrls = &state->ctrls;
 	struct v4l2_ctrl_handler *hdl = &ctrls->handler;
+	struct i2c_client *c = v4l2_get_subdevdata(&state->sd);
+	struct v4l2_fwnode_device_properties props;
 	int ret;
 
 	ret = v4l2_ctrl_handler_init(hdl, 16);
@@ -976,9 +1055,25 @@ static int s5k3l6xx_initialize_ctrls(struct s5k3l6xx *state)
 		return ret;
 	}
 
+	// FIXME: dummy values. They should be tied to frame properties.
+	// Some derived from frame, some influencing frame.
+
 	// Exposure time (min: 2; max: frame length lines - 2; default: reset value)
 	ctrls->exposure = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_EXPOSURE,
 					    2, 3118, 1, 0x03de);
+
+	ctrls->pixel_rate = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_PIXEL_RATE,
+					      0, 1, 1, 1);
+	ctrls->vblank = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_VBLANK,
+					  1, 1, 1, 1);
+	ctrls->hblank = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_HBLANK,
+					  1, 1, 1, 1);
+	if (ctrls->pixel_rate)
+		ctrls->pixel_rate->flags |= V4L2_CTRL_FLAG_READ_ONLY;
+	if (ctrls->vblank)
+		ctrls->vblank->flags |= V4L2_CTRL_FLAG_READ_ONLY;
+	if (ctrls->hblank)
+		ctrls->hblank->flags |= V4L2_CTRL_FLAG_READ_ONLY;
 
 	// Total gain: 32 <=> 1x
 	ctrls->analog_gain = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_ANALOGUE_GAIN,
@@ -989,8 +1084,8 @@ static int s5k3l6xx_initialize_ctrls(struct s5k3l6xx *state)
 					0x100, 0x300, 1, 0x100);
 
 	v4l2_ctrl_new_std_menu_items(hdl, ops, V4L2_CID_TEST_PATTERN,
-				     ARRAY_SIZE(s5k3l6_test_pattern_menu) - 1,
-				     0, 0, s5k3l6_test_pattern_menu);
+				     ARRAY_SIZE(s5k3l6xx_test_pattern_menu) - 1,
+				     0, 0, s5k3l6xx_test_pattern_menu);
 
 	v4l2_ctrl_new_std(hdl, ops, V4L2_CID_TEST_PATTERN_RED, 0, 1023, 1, 512);
 	v4l2_ctrl_new_std(hdl, ops, V4L2_CID_TEST_PATTERN_GREENR, 0, 1023, 1, 512);
@@ -1012,6 +1107,14 @@ static int s5k3l6xx_initialize_ctrls(struct s5k3l6xx *state)
 		return ret;
 	}
 
+	ret = v4l2_fwnode_device_parse(&c->dev, &props);
+	if (ret)
+		return ret;
+
+	ret = v4l2_ctrl_new_fwnode_properties(hdl, ops, &props);
+	if (ret)
+		return ret;
+
 	state->sd.ctrl_handler = hdl;
 	return 0;
 }
@@ -1027,10 +1130,6 @@ static int s5k3l6xx_open(struct v4l2_subdev *sd, struct v4l2_subdev_fh *fh)
 	s5k3l6xx_try_cis_format(mf);
 	return 0;
 }
-
-static const struct v4l2_subdev_ops s5k5baf_cis_subdev_ops = {
-	.pad	= &s5k3l6xx_cis_pad_ops,
-};
 
 static const struct v4l2_subdev_internal_ops s5k5baf_cis_subdev_internal_ops = {
 	.open = s5k3l6xx_open,
@@ -1092,7 +1191,7 @@ static int s5k3l6xx_configure_gpios(struct s5k3l6xx *state)
 	int ret, i;
 
 	for (i = 0; i < NUM_GPIOS; ++i) {
-		int flags = GPIOF_DIR_OUT;
+		unsigned long flags = GPIOF_DIR_OUT;
 		if (g[i].level)
 			flags |= GPIOF_INIT_HIGH;
 		ret = devm_gpio_request_one(&c->dev, g[i].gpio, flags, name[i]);
@@ -1350,7 +1449,7 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 	if (ret < 0)
 		goto err_power;
 
-	ret = v4l2_async_register_subdev(&state->sd);
+	ret = v4l2_async_register_subdev_sensor(&state->sd);
 	if (ret < 0)
 		goto err_ctrl;
 
