@@ -1,3 +1,17 @@
+linux-librem5 (5.13.19pureos4) byzantium; urgency=medium
+
+  [ Dorota Czaplejewicz ]
+  * [c8e86cc] s5k3l6xx: Calculate clock frequency and pixel rate
+  * [ecaa2a8] s5k3l6xx: Check that mclk is in range
+
+  [ Angus Ainslie ]
+  * [df16dd0] power: bq25890_charger: temperature is also an adc value
+
+  [ Martin Kepplinger ]
+  * [9ca1c87] s5k3l6xx: fix debug prints
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Wed, 10 Nov 2021 12:29:37 +0100
+
 linux-librem5 (5.13.19pureos3) byzantium; urgency=medium
 
   [ Dorota Czaplejewicz ]
