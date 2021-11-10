@@ -849,7 +849,7 @@ static int s5k3l6xx_get_fmt(struct v4l2_subdev *sd,
 		dev_dbg(sd->dev, "mf %dx%d", mf->width, mf->height);
 		return 0;
 	}
-	dev_dbg(sd->dev, "Not a CIS pad! %d", fmt->pad);
+	dev_err(sd->dev, "Not a CIS pad! %d", fmt->pad);
 	return 0;
 }
 
