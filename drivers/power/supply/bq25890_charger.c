@@ -798,35 +798,12 @@ static void bq25890_charger_external_power_changed(struct power_supply *psy)
 	int max_current = 500; /* mA, save default */
 	struct power_supply *psy_supply;
 
-	if (bq->chip_version != BQ25892)
+	/*
+	 * This function can be called before bq->charger is set; returning early
+	 * is fine because it will be re-run at the end of the probe.
+	 */
+	if (!bq->charger)
 		return;
-
-	ret = power_supply_get_property_from_supplier(psy,
-						      POWER_SUPPLY_PROP_USB_TYPE,
-						      &val);
-	if (ret)
-		return;
-
-	switch (val.intval) {
-	case POWER_SUPPLY_USB_TYPE_DCP:
-		input_current_limit = bq25890_charger_get_scaled_iinlim_regval(bq, 2000000);
-		if (bq->pump_express_vbus_max) {
-			queue_delayed_work(system_power_efficient_wq,
-					   &bq->pump_express_work,
-					   PUMP_EXPRESS_START_DELAY);
-		}
-		break;
-	case POWER_SUPPLY_USB_TYPE_CDP:
-	case POWER_SUPPLY_USB_TYPE_ACA:
-		input_current_limit = bq25890_charger_get_scaled_iinlim_regval(bq, 1500000);
-		break;
-	case POWER_SUPPLY_USB_TYPE_SDP:
-	default:
-		input_current_limit = bq25890_charger_get_scaled_iinlim_regval(bq, 500000);
-	}
-
-	bq25890_field_write(bq, F_IINLIM, input_current_limit);
-	power_supply_changed(psy);
 
 	supplied = power_supply_am_i_supplied(bq->charger);
 	dev_info(bq->dev, "Upstream supply changed: %d.\n", supplied);
@@ -860,6 +837,35 @@ static void bq25890_charger_external_power_changed(struct power_supply *psy)
 			dev_err(bq->dev, "Failed to get supply present\n");
 	}
 	power_supply_changed(bq->charger);
+
+	if (bq->chip_version != BQ25892)
+		return;
+
+	ret = power_supply_get_property_from_supplier(bq->charger,
+						      POWER_SUPPLY_PROP_USB_TYPE,
+						      &val);
+	if (ret)
+		return;
+
+	switch (val.intval) {
+	case POWER_SUPPLY_USB_TYPE_DCP:
+		input_current_limit = bq25890_charger_get_scaled_iinlim_regval(bq, 2000000);
+		if (bq->pump_express_vbus_max) {
+			queue_delayed_work(system_power_efficient_wq,
+					   &bq->pump_express_work,
+					   PUMP_EXPRESS_START_DELAY);
+		}
+		break;
+	case POWER_SUPPLY_USB_TYPE_CDP:
+	case POWER_SUPPLY_USB_TYPE_ACA:
+		input_current_limit = bq25890_charger_get_scaled_iinlim_regval(bq, 1500000);
+		break;
+	case POWER_SUPPLY_USB_TYPE_SDP:
+	default:
+		input_current_limit = bq25890_charger_get_scaled_iinlim_regval(bq, 500000);
+	}
+
+	bq25890_field_write(bq, F_IINLIM, input_current_limit);
 }
 
 static int bq25890_get_chip_state(struct bq25890_device *bq,
