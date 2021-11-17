@@ -1,3 +1,11 @@
+linux-next-librem5 (5.15.1pureos2) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * fix the csi driver for imx8mq, see
+    https://lore.kernel.org/linux-media/20211117092710.3084034-1-martin.kepplinger@puri.sm/T/#t
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Wed, 17 Nov 2021 12:32:09 +0100
+
 linux-librem5 (5.13.19pureos4) byzantium; urgency=medium
 
   [ Dorota Czaplejewicz ]
