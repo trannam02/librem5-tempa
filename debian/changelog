@@ -1,3 +1,25 @@
+linux-librem5 (5.13.19pureos5) byzantium; urgency=high
+
+  [ Hans de Goede ]
+  * [d923c41] power: supply: bq25890: Fix race causing oops at boot
+  * [0275c5c] power: supply: bq25890: Fix initial setting of the F_CONV_RATE field
+
+  [ Sebastian Krzyszkowiak ]
+  * [5f1e66c] power: supply: bq25890: Check for bq->charger being NULL in external_power_changed
+  * [fa694e1] dts: imx8mq-librem5: Set bq25895 thermal regulation threshold to 60°C
+  * [8a1eacd] thermal: qoriq: Only enable sites that actually exist
+  * [d1d0d6a] bq25890: Fix equality check in bq25890_log_ntc_faults
+
+  [ Martin Kepplinger ]
+  * [46d9c30] media: i2c: hi846: check return value of regulator_bulk_disable()
+  * [3fa78d9] media: i2c: hi846: use pm_runtime_force_suspend/resume for system suspend
+  * [3989c09] s5k3l6xx: use pm_runtime_force_suspend/resume for system suspend
+
+  [ Angus Ainslie ]
+  * [1698f77] librem5_defconfig: enable advanced partiton types
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 29 Nov 2021 09:31:40 +0100
+
 linux-librem5 (5.13.19pureos4) byzantium; urgency=medium
 
   [ Dorota Czaplejewicz ]
