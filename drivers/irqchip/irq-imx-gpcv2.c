@@ -14,8 +14,8 @@
 #include <linux/syscore_ops.h>
 #include <linux/smp.h>
 
-#define IMX_SIP_GPC		0xC2000005
-#define IMX_SIP_GPC_CORE_WAKE	0x00
+#define IMX_SIP_GPC		0xC2000000
+#define IMX_SIP_GPC_CORE_WAKE	0x05
 
 #define IMR_NUM			4
 #define GPC_MAX_IRQS            (IMR_NUM * 32)
