@@ -1,3 +1,11 @@
+linux-next-librem5 (5.15.5pureos2) byzantium; urgency=high
+
+  [ Martin Kepplinger ]
+  * rebase the l5 tree onto v5.15.5
+  * include the old csi camera drivers
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 07 Dec 2021 14:32:54 +0100
+
 linux-next-librem5 (5.15.5pureos1) byzantium; urgency=high
 
   [ Martin Kepplinger ]
