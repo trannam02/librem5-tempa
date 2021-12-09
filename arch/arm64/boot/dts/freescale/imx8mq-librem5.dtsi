@@ -89,6 +89,7 @@
 			label = "chg_en";
 			gpios = <&gpio3 2 GPIO_ACTIVE_HIGH>;
 			default-state = "off";
+			retain-state-suspended;
 		};
 
 		chg-otg-en {
@@ -125,24 +126,28 @@
 			label = "wwan_en";
 			gpios = <&gpio3 18 GPIO_ACTIVE_HIGH>;
 			default-state = "on";
+			retain-state-suspended;
 		};
 
 		wwan-nreset {
 			label = "wwan_nreset";
 			gpios = <&gpio3 1 GPIO_ACTIVE_HIGH>;
 			default-state = "on";
+			retain-state-suspended;
 		};
 
 		wwan-disable {
 			label = "wwan_disable";
 			gpios = <&gpio3 16 GPIO_ACTIVE_HIGH>;
 			default-state = "off";
+			retain-state-suspended;
 		};
 
 		wwan-dis2 {
 			label = "wwan_dis2";
 			gpios = <&gpio3 13 GPIO_ACTIVE_HIGH>;
 			default-state = "off";
+			retain-state-suspended;
 		};
 	};
 
