@@ -1,3 +1,14 @@
+linux-next-librem5 (5.15.7pureos1) byzantium; urgency=high
+
+  [ Martin Kepplinger ]
+  * [8a17c427] hack: input: touchscreen: edt-ft5x06: silence data fetching error
+  * [4cd98a16] Merge tag 'v5.15.7' into next/byzantium
+
+  [ Dorota Czaplejewicz ]
+  * [7007995a] s5k3l6xx: Make default crop size static
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 13 Dec 2021 16:07:12 +0100
+
 linux-next-librem5 (5.15.5pureos1) byzantium; urgency=high
 
   [ Martin Kepplinger ]
