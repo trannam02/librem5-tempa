@@ -1225,7 +1225,7 @@ static int bq25890_probe(struct i2c_client *client,
 
 	ret = bq25890_power_supply_init(bq);
 	if (ret < 0) {
-		dev_err(dev, "Failed to register power supply\n");
+		dev_err_probe(dev, ret, "Failed to register power supply\n");
 		goto err_unregister_usb_notifier;
 	}
 
@@ -1239,15 +1239,13 @@ static int bq25890_probe(struct i2c_client *client,
 	ret = bq25890_battery_init(bq);
 	if (ret < 0) {
 		dev_err(dev, "Failed get battery information\n");
-		goto battery_fail;
+		goto err_unregister_usb_notifier;
 	}
 
 	bq25890_external_power_changed(bq->charger);
 
 	return 0;
 
-battery_fail:
-	power_supply_unregister(bq->charger);
 err_unregister_usb_notifier:
 	if (!IS_ERR_OR_NULL(bq->usb_phy))
 		usb_unregister_notifier(bq->usb_phy, &bq->usb_nb);
