@@ -1,3 +1,23 @@
+linux-librem5 (5.15.9pureos1) byzantium; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * [7bbf127d] dts: imx8mq-librem5: gpio-leds: Add retain-state-suspended
+
+  [ Martin Kepplinger ]
+  * [d3bf5c48] media: i2c: dw9714: fix optional regulator support
+  * [ca207f76] media: imx: imx8mq-mipi-csi2: remove wrong irq config write operation
+  * [a1681ddd] media: imx: imx8mq-mipi_csi2: fix system resume
+  * [079ac192] hack: arm64: dts: imx8mq-librem5: add 4G_WAKE as gpio-key
+  * [335af452] Merge tag 'v5.15.9' into stable/5.15.9
+
+  [ Guido Günther ]
+  * [ab25bb4d] drm/edid: Allow to add checksum quirks
+
+  [ Abel Vesa ]
+  * [9a602d2f] devfreq: imx8m-ddrc: Add late system sleep PM ops
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 20 Dec 2021 17:34:05 +0100
+
 linux-next-librem5 (5.15.7pureos1) byzantium; urgency=high
 
   [ Martin Kepplinger ]
