@@ -699,7 +699,8 @@ static irqreturn_t tps6598x_interrupt(int irq, void *data)
 	struct tps6598x *tps = data;
 	u64 event1;
 	u64 event2;
-	u32 status;
+	u32 status, data_status;
+	u16 pwr_status;
 	bool psy_changed = false;
 	int ret;
 	u64 mask;
@@ -714,11 +715,12 @@ static irqreturn_t tps6598x_interrupt(int irq, void *data)
 	}
 	trace_tps6598x_irq(event1, event2);
 
-	if (!(event1 | event2))
-		goto err_unlock;
-
-	if (!tps6598x_read_status(tps, &status))
+	ret = tps6598x_read32(tps, TPS_REG_STATUS, &status);
+	if (ret) {
+		dev_err(tps->dev, "%s: failed to read status\n", __func__);
 		goto err_clear_ints;
+	}
+	trace_tps6598x_status(status);
 
 	/*
 	 * In practice it seems like pwr_status can change also if the
@@ -728,16 +730,23 @@ static irqreturn_t tps6598x_interrupt(int irq, void *data)
 	 * power status change.
 	 */
 	if ((event1 | event2) & (TPS_REG_INT_POWER_STATUS_UPDATE | TPS_REG_INT_PP_SWITCH_CHANGED)) {
-		if (!tps6598x_read_power_status(tps))
+		ret = tps6598x_read16(tps, TPS_REG_POWER_STATUS, &pwr_status);
+		if (ret < 0) {
+			dev_err(tps->dev, "failed to read power status: %d\n", ret);
 			goto err_clear_ints;
-
+		}
+		tps->pwr_status = pwr_status;
 		psy_changed = true;
+		trace_tps6598x_power_status(pwr_status);
 	}
 
 	if ((event1 | event2) & TPS_REG_INT_DATA_STATUS_UPDATE) {
-		if (!tps6598x_read_data_status(tps))
+		ret = tps6598x_read32(tps, TPS_REG_DATA_STATUS, &data_status);
+		if (ret < 0) {
+			dev_err(tps->dev, "failed to read data status: %d\n", ret);
 			goto err_clear_ints;
-
+		}
+		tps->data_status = data_status;
 		tps6598x_update_data_status(tps, status);
 	}
 
@@ -750,8 +759,16 @@ static irqreturn_t tps6598x_interrupt(int irq, void *data)
 	}
 
 	/* Handle plug insert or removal */
-	if ((event1 | event2) & TPS_REG_INT_PLUG_EVENT)
-		tps6598x_handle_plug_event(tps, status);
+	if ((event1 | event2) & TPS_REG_INT_PLUG_EVENT) {
+		if (status & TPS_STATUS_PLUG_PRESENT) {
+			ret = tps6598x_connect(tps, status);
+			if (ret)
+				dev_err(tps->dev,
+					"failed to register partner\n");
+		} else {
+			tps6598x_disconnect(tps, status);
+		}
+	}
 
 	if ((event1 | event2) & TPS_REG_INT_HARD_RESET) {
 		memset(&tps->terms, 0, sizeof(struct tps6598x_pdo));
