@@ -1,3 +1,11 @@
+linux-librem5 (5.15.15pureos1~amber1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * rebase the l5 tree onto v5.15 stable kernels
+  * include the old csi camera drivers
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 17 Jan 2022 12:32:54 +0100
+
 linux-next-librem5 (5.15.5pureos2) byzantium; urgency=high
 
   [ Martin Kepplinger ]
