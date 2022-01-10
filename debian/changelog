@@ -1,3 +1,15 @@
+linux-librem5 (5.15.13pureos1) byzantium; urgency=medium
+
+  [ Angus Ainslie ]
+  * [e9e125ec] arm64: dts: librem5: add a RO firmware partition
+  * [91f08a83] arm64: configs: librem5_defconfig: add mtdblock drivers
+
+  [ Martin Kepplinger ]
+  * [8aa742cb] Merge tag 'v5.15.13' into stable/5.15.13
+  * [2d846770] Revert "arm64: dts: imx8mq: remove interconnect property from lcdif"
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 10 Jan 2022 09:32:04 +0100
+
 linux-librem5 (5.15.9pureos1) byzantium; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
