@@ -1206,7 +1206,7 @@ static const struct hi846_mode supported_modes[] = {
 		},
 	},
 /* FIXME mipi errors / distortion on this mode */
-#if 0
+#if 1
 	{
 		.width = 816,
 		.height = 612,
@@ -1285,7 +1285,7 @@ static const struct hi846_mode supported_modes[] = {
 			.height = 1224 * 2,
 		},
 /* FIXME mipi errors on this mode */
-#if 0
+#if 1
 	},
 	{
 		.width = 3264,
