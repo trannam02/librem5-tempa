@@ -1,3 +1,10 @@
+linux-next-librem5 (5.16.0pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * rebase the L5 tree onto v5.16
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 10 Jan 2022 11:01:34 +0100
+
 linux-librem5 (5.15.13pureos1) byzantium; urgency=medium
 
   [ Angus Ainslie ]
