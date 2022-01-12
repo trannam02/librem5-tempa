@@ -1,3 +1,17 @@
+linux-librem5 (5.15.14pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [a785a4ac] media: s5k3l6xx: implement start streaming command sequence
+  * [7fe488ea] media: s5k3l6xx: add more delays to power on / off sequence
+  * [b19c8e0b] media: s5k3l6xx: remove v4l2_info when sd not initialized yet
+  * [042826be] media: s5k3l6xx: use gpio_set_value_cansleep
+  * [53a6b115] media: s5k3l6xx: fix s5k3l6xx_configure_gpios()
+  * [182d5f0c] media: s5k3l6xx: remove s_power callback
+  * [902a76b4] media: s5k3l6xx: remove sleep in resume
+  * [0cec55f4] Merge tag 'v5.15.14' into stable/5.15.14
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Wed, 12 Jan 2022 10:30:12 +0100
+
 linux-librem5 (5.15.13pureos1) byzantium; urgency=medium
 
   [ Angus Ainslie ]
