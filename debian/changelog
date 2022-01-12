@@ -1,3 +1,10 @@
+linux-next-librem5 (5.16.0pureos2) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [a8bca874] debian: bump to 5.16 package
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Wed, 12 Jan 2022 09:22:29 +0100
+
 linux-next-librem5 (5.16.0pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
