@@ -1,3 +1,10 @@
+linux-librem5 (5.16.1pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * rebase the L5 tree onto v5.16.1
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 17 Jan 2022 11:33:31 +0100
+
 linux-next-librem5 (5.16.0pureos2) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
