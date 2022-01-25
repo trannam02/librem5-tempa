@@ -1,3 +1,12 @@
+linux-librem5 (5.16.2pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [3d4ca1a2] arm64: dts: imx8mq-librem5: remove description of CHG_STATUS_B
+  * [b5c4916c] arm64: dts: imx8mq-librem5: make the volume buttons a wakeup source
+  * [95b9ae01] Merge tag 'v5.16.2' into stable/5.16.2
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 25 Jan 2022 12:27:19 +0100
+
 linux-librem5 (5.16.1pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
