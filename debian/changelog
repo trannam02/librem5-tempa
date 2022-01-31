@@ -1,3 +1,19 @@
+linux-librem5 (5.16.3pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [70121440] Revert "regmap: do not call regmap_debugfs_init() from regmap_attach_dev()"
+  * [a236a70a] Merge tag 'v5.16.3' into stable/5.16.3
+  * [0ae3549a] hack: suspend: redpine: remove locking from rsi_send_aggr_params_frame()
+  * [5f15368b] hack: suspend: Revert "soc: imx: gpcv2: support system suspend/resume"
+  * [1437cd83] hack: suspend: soc: imx: gpcv2: avoid unbalanced powering off of one device
+
+  [ Sebastian Krzyszkowiak ]
+  * [0655a934] s5k3l6xx: Adjust line length for equal brightness between 1:4 and 1:1 modes
+  * [9b7991c1] power: supply: max17042_battery: Use dSOCi on MAX17055
+  * [bf0996cb] power: supply: max17042_battery: Disable SOC reporting while suspended
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 31 Jan 2022 16:35:50 +0100
+
 linux-librem5 (5.16.2pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
