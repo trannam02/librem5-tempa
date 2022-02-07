@@ -1,3 +1,13 @@
+linux-librem5 (5.16.7pureos1) byzantium; urgency=medium
+
+  [ Charles Keepax ]
+  * [4f89db9f] ASoC: wm8962: Allow switching between analog and digital inputs
+
+  [ Martin Kepplinger ]
+  * [040ffac2] Merge tag 'v5.16.7' into stable/5.16.7
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 07 Feb 2022 11:52:19 +0100
+
 linux-librem5 (5.16.3pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
