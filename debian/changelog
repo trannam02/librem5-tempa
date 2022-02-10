@@ -1,3 +1,11 @@
+linux-librem5 (5.16.7pureos2) byzantium; urgency=medium
+
+  [ Guido Günther ]
+  * [a2ff46aa] builddeb: Uncompress the kernel
+  * [036031e9] builddeb: Cleanup files created by flash-kernel
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 10 Feb 2022 08:46:50 +0100
+
 linux-librem5 (5.16.7pureos1) byzantium; urgency=medium
 
   [ Charles Keepax ]
