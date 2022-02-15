@@ -1,3 +1,22 @@
+linux-librem5 (5.16.11pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [94c73514] Revert "hack: arm64: dts: imx8mq: mipi csi port 0 to csi bridge, not 1"
+  * [4bb9b14f] Merge tag 'v5.16.10' into stable/5.16.10
+  * [9fc94a38] Merge tag 'v5.16.11' into stable/5.16.10
+
+  [ Guido Günther ]
+  * [064452c7] builddeb: Only remove vmlinuz / initramfs on configure
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Sat, 26 Feb 2022 07:27:29 +0100
+
+linux-next-librem5 (5.17.0~rc4pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * rebase the l5 tree onto v5.17-rc4
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 15 Feb 2022 10:24:01 +0100
+
 linux-next-librem5 (5.17.0~rc3pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
