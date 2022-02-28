@@ -1276,7 +1276,7 @@
 	};
 
 	proximity: prox@60 {
-		compatible = "vishay,vcnl4040", "vishay,vcnl4200";
+		compatible = "vishay,vcnl4040";
 		reg = <0x60>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&pinctrl_prox>;
