@@ -17,9 +17,9 @@ Build-Depends:
  libssl-dev:native,
  rsync,
 Standards-Version: 4.4.0
-Homepage: https://source.puri.sm/Librem5/linux-next
-Vcs-Git: https://source.puri.sm/Librem5/linux-next.git
-Vcs-Browser: https://source.puri.sm/Librem5/linux-next
+Homepage: https://source.puri.sm/Librem5/linux
+Vcs-Git: https://source.puri.sm/Librem5/linux.git
+Vcs-Browser: https://source.puri.sm/Librem5/linux
 
 Package: linux-image-%KREL%
 Architecture: arm64
