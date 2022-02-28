@@ -12,7 +12,7 @@ the correct devicetree binary (dtb). All needed ones are being built.
 
 Downloading the sources
 -----------------------
-Our kernel tree is hosted at https://source.puri.sm/Librem5/linux-next
+Our kernel tree is hosted at https://source.puri.sm/Librem5/linux
 where you can clone it from. The default branch is called
 'pureos/byzantium'.
 
@@ -51,7 +51,7 @@ How to install
 
 How to report bugs
 ------------------
-Please search https://source.puri.sm/Librem5/linux-next/-/issues for an
+Please search https://source.puri.sm/Librem5/linux/-/issues for an
 issue that describes your problem and create a new one if it doesn't
 exist.
 
