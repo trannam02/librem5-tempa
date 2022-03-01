@@ -2873,7 +2873,7 @@ static int hub_port_wait_reset(struct usb_hub *hub, int port1,
 		if (delay_time >= 2 * HUB_SHORT_RESET_TIME)
 			delay = HUB_LONG_RESET_TIME;
 
-		dev_dbg(&hub->ports[port1 - 1]->dev,
+		dev_warn(&hub->ports[port1 - 1]->dev,
 				"not %sreset yet, waiting %dms\n",
 				warm ? "warm " : "", delay);
 	}
@@ -2939,6 +2939,8 @@ static int hub_port_reset(struct usb_hub *hub, int port1,
 	struct usb_port *port_dev = hub->ports[port1 - 1];
 	int reset_recovery_time;
 
+pr_err("%s: start\n", __func__);
+
 	if (!hub_is_superspeed(hub->hdev)) {
 		if (warm) {
 			dev_err(hub->intfdev, "only USB3 hub support "
@@ -2976,7 +2978,7 @@ static int hub_port_reset(struct usb_hub *hub, int port1,
 			status = hub_port_wait_reset(hub, port1, udev, delay,
 								warm);
 			if (status && status != -ENOTCONN && status != -ENODEV)
-				dev_dbg(hub->intfdev,
+				dev_warn(hub->intfdev,
 						"port_wait_reset: err = %d\n",
 						status);
 		}
@@ -3015,13 +3017,13 @@ static int hub_port_reset(struct usb_hub *hub, int port1,
 			 * hot or warm reset failed.  Try another warm reset.
 			 */
 			if (!warm) {
-				dev_dbg(&port_dev->dev,
+				dev_warn(&port_dev->dev,
 						"hot reset failed, warm reset\n");
 				warm = true;
 			}
 		}
 
-		dev_dbg(&port_dev->dev,
+		dev_warn(&port_dev->dev,
 				"not enabled, trying %sreset again...\n",
 				warm ? "warm " : "");
 		delay = HUB_LONG_RESET_TIME;
@@ -3064,6 +3066,7 @@ done:
 	if (!hub_is_superspeed(hub->hdev))
 		up_read(&ehci_cf_port_reset_rwsem);
 
+pr_err("%s: end: %d\n", __func__, status);
 	return status;
 }
 
@@ -4765,11 +4768,13 @@ hub_port_init(struct usb_hub *hub, struct usb_device *udev, int port1,
 	else
 		driver_name = udev->bus->sysdev->driver->name;
 
-	if (udev->speed < USB_SPEED_SUPER)
+	if (udev->speed < USB_SPEED_SUPER) {
+		dump_stack();
 		dev_info(&udev->dev,
 				"%s %s USB device number %d using %s\n",
 				(udev->config) ? "reset" : "new", speed,
 				devnum, driver_name);
+	}
 
 	/* Set up TT records, if needed  */
 	if (hdev->tt) {
@@ -5014,6 +5019,8 @@ hub_port_init(struct usb_hub *hub, struct usb_device *udev, int port1,
 	hub_set_initial_usb2_lpm_policy(udev);
 fail:
 	if (retval) {
+		dev_err(&udev->dev,
+			"%s failed: %d. disabling port\n", __func__, retval);
 		hub_port_disable(hub, port1, 0);
 		update_devnum(udev, devnum);	/* for disconnect processing */
 	}
