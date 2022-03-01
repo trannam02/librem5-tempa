@@ -1,3 +1,13 @@
+linux-librem5 (5.15.25pureos1~amber1) amber-phone; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [6e397824] Revert "regmap: do not call regmap_debugfs_init() from regmap_attach_dev()"
+  * [0a7c01f9] Merge tag 'v5.15.23' into stable/5.15.23
+  * [6b33f0b5] Merge tag 'v5.15.24' into stable/5.15.24
+  * [2558bd1f] Merge tag 'v5.15.25' into stable/5.15.24
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 01 Mar 2022 09:32:23 +0100
+
 linux-librem5 (5.15.15pureos1~amber1) amber-phone; urgency=medium
 
   [ Martin Kepplinger ]
