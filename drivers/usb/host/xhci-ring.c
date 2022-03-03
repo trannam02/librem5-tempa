@@ -395,11 +395,14 @@ static int xhci_abort_cmd_ring(struct xhci_hcd *xhci, unsigned long flags)
 	 * seconds then driver handles it as if host died (-ENODEV).
 	 * In the future we should distinguish between -ENODEV and -ETIMEDOUT
 	 * and try to recover a -ETIMEDOUT with a host controller reset.
+	 * TODO L5
 	 */
 	ret = xhci_handshake(&xhci->op_regs->cmd_ring,
 			CMD_RING_RUNNING, 0, 7 * 1000 * 1000);
 	if (ret < 0) {
 		xhci_err(xhci, "Abort failed to stop command ring: %d\n", ret);
+		if (ret == -ETIMEDOUT)
+			xhci_err(xhci, "TODO recover with HC reset!\n");
 		xhci_halt(xhci);
 		xhci_hc_died(xhci);
 		return ret;
@@ -1295,6 +1298,7 @@ void xhci_stop_endpoint_command_watchdog(struct timer_list *t)
 	 * handle a stop endpoint cmd timeout as if host died (-ENODEV).
 	 * In the future we could distinguish between -ENODEV and -ETIMEDOUT
 	 * and try to recover a -ETIMEDOUT with a host controller reset
+	 * TODO L5 (reset here since this is timeout)
 	 */
 	xhci_hc_died(xhci);
 
