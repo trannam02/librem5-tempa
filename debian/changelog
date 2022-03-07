@@ -1,3 +1,18 @@
+linux-librem5 (5.16.11pureos2) byzantium; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * [e2ae58c1] input: keyboard: snvs_pwrkey: Fix SNVS_HPVIDR1 register address
+
+  [ Martin Kepplinger ]
+  * [24e52911] d/README.source: update repo url
+  * [4a3df273] d/copyright: update repo url
+  * [96655a29] d/control: update repo url
+  * [ef36abd5] Revert "arm64: dts: imx8mq-librem5: add fallback compatible to proximity sensor"
+  * [6de0018d] Revert "hack: TODO: Revert "ASoC: simple-card: Fill in driver name""
+  * [d193d89b] d/control: bump librem5-base-defaults dependency
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 07 Mar 2022 16:03:46 +0100
+
 linux-librem5 (5.16.11pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
