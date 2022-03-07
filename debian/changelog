@@ -1,3 +1,11 @@
+linux-next-librem5 (5.17.0~rc7pureos2) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [c75d7d47] Revert "hack: TODO: Revert "ASoC: simple-card: Fill in driver name""
+  * [c8779fb8] d/control: bump librem5-base-defaults dependency
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 07 Mar 2022 14:54:39 +0100
+
 linux-next-librem5 (5.17.0~rc7pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
