@@ -1,3 +1,11 @@
+linux-next-librem5 (5.17.0~rc7pureos3) byzantium; urgency=high
+
+  [ Sebastian Krzyszkowiak ]
+  * [1f54847a] Revert "TODO: usb: typec: tipd: keep default interrupts enabled during probe()"
+  * [5310386e] usb: typec: tipd: Make sure all needed interrupts are enabled on probe
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 08 Mar 2022 14:27:32 +0100
+
 linux-next-librem5 (5.17.0~rc7pureos2) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
