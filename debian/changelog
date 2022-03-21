@@ -1,3 +1,19 @@
+linux-librem5 (5.16.16pureos1) byzantium; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * tps6598x: Fix up the status update interrupt masking condition
+  * power: supply: bq25890_charger: Throttle ADC to 1 sec
+  * usb: typec: tipd: Make sure all needed interrupts are enabled on probe
+
+  [ Martin Kepplinger ]
+  * Merge tag 'v5.16.16' into stable/5.16.16
+  * Revert "TODO: usb: typec: tipd: keep default interrupts enabled during probe()"
+
+  [ Guido Günther ]
+  * arm64: dts: imx8mq-librem5: Use function and color for LEDs
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 21 Mar 2022 16:42:20 +0100
+
 linux-librem5 (5.16.11pureos2) byzantium; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
