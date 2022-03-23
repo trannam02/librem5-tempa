@@ -657,6 +657,8 @@ static int bq25890_power_supply_get_property(struct power_supply *psy,
 		ret = bq25890_field_read(bq, F_VREG);
 		if (ret < 0)
 			return ret;
+		if (ret == 0)
+			return -ENODATA;
 
 		val->intval = bq25890_find_val(ret, TBL_VREG);
 		break;
