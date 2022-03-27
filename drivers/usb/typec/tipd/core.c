@@ -783,7 +783,7 @@ static irqreturn_t tps6598x_interrupt(int irq, void *data)
 		psy_changed = true;
 	}
 
-	if ((event1[0] | event2[0]) & TPS_REG_INT_DATA_STATUS_UPDATE) {
+	if ((event1[0] | event2[0]) & (TPS_REG_INT_DATA_STATUS_UPDATE | TPS_REG_INT_STATUS_UPDATE)) {
 		if (!tps6598x_read_data_status(tps))
 			goto err_clear_ints;
 
