@@ -378,6 +378,17 @@ static int tps6598x_mask_cc_int(struct tps6598x *tps, bool disable)
 	return 0;
 }
 
+static int
+tps6598x_update_data_status(struct tps6598x *tps, u32 status)
+{
+	tps6598x_set_data_role(tps, TPS_STATUS_TO_TYPEC_DATAROLE(status),
+			       tps->data_status & TPS_DATA_STATUS_DATA_CONNECTION);
+
+	extcon_set_state_sync(tps->extcon, EXTCON_DISP_DP,
+			      tps->data_status & TPS_DATA_STATUS_DP_CONNECTION);
+	return 0;
+}
+
 static int tps6598x_connect(struct tps6598x *tps, u32 status)
 {
 	struct typec_partner_desc desc;
@@ -409,7 +420,7 @@ static int tps6598x_connect(struct tps6598x *tps, u32 status)
 		typec_set_orientation(tps->port, TYPEC_ORIENTATION_NORMAL);
 	typec_set_mode(tps->port, TYPEC_STATE_USB);
 	extcon_set_state_sync(tps->edev, EXTCON_USB, true);
-	tps6598x_set_data_role(tps, TPS_STATUS_TO_TYPEC_DATAROLE(status), true);
+	tps6598x_update_data_status(tps, status);
 
 	tps->partner = typec_register_partner(tps->port, &desc);
 	if (IS_ERR(tps->partner))
@@ -425,17 +436,6 @@ static int tps6598x_connect(struct tps6598x *tps, u32 status)
 	return 0;
 }
 
-static int
-tps6598x_update_data_status(struct tps6598x *tps, u32 status)
-{
-	tps6598x_set_data_role(tps, TPS_STATUS_TO_TYPEC_DATAROLE(status),
-			       tps->data_status & TPS_DATA_STATUS_DATA_CONNECTION);
-
-	extcon_set_state_sync(tps->extcon, EXTCON_DISP_DP,
-			      tps->data_status & TPS_DATA_STATUS_DP_CONNECTION);
-	return 0;
-}
-
 static void tps6598x_disconnect(struct tps6598x *tps, u32 status)
 {
 	if (!IS_ERR(tps->partner))
@@ -446,7 +446,7 @@ static void tps6598x_disconnect(struct tps6598x *tps, u32 status)
 	typec_set_vconn_role(tps->port, TPS_STATUS_TO_TYPEC_VCONN(status));
 	typec_set_orientation(tps->port, TYPEC_ORIENTATION_NONE);
 	typec_set_mode(tps->port, TYPEC_STATE_SAFE);
-	tps6598x_set_data_role(tps, TPS_STATUS_TO_TYPEC_DATAROLE(status), false);
+	tps6598x_update_data_status(tps, status);
 	extcon_set_state_sync(tps->edev, EXTCON_USB, false);
 
 	memset(&tps->terms, 0, sizeof(struct tps6598x_pdo));
