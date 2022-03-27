@@ -1220,9 +1220,6 @@ static int tps6598x_probe(struct i2c_client *client)
 		goto err_role_put;
 	}
 
-	/* set initial state */
-	extcon_set_state_sync(tps->extcon, EXTCON_DISP_DP, false);
-
 	tps->edev = extcon_get_edev_by_phandle(tps->dev, 0);
 	extcon_set_state_sync(tps->edev, EXTCON_USB, false);
 
@@ -1253,7 +1250,7 @@ static int tps6598x_probe(struct i2c_client *client)
 				dev_err(tps->dev, "failed to read pd contract: %d\n", ret);
 		}
 	} else {
-		tps6598x_mask_cc_int(tps, true);
+		tps6598x_disconnect(tps, status);
 	}
 
 	if (client->irq) {
