@@ -428,18 +428,11 @@ static int tps6598x_connect(struct tps6598x *tps, u32 status)
 static int
 tps6598x_update_data_status(struct tps6598x *tps, u32 status)
 {
-	bool dp;
-
 	tps6598x_set_data_role(tps, TPS_STATUS_TO_TYPEC_DATAROLE(status),
-			       !!(tps->data_status & TPS_DATA_STATUS_DATA_CONNECTION));
-	trace_tps6598x_data_status(tps->data_status);
+			       tps->data_status & TPS_DATA_STATUS_DATA_CONNECTION);
 
-	dp = !!(tps->data_status & TPS_DATA_STATUS_DP_CONNECTION);
-	if (tps->dp != dp) {
-		tps->dp = dp;
-		extcon_set_state_sync(tps->extcon, EXTCON_DISP_DP, tps->dp);
-		extcon_sync(tps->extcon, EXTCON_DISP_DP);
-	}
+	extcon_set_state_sync(tps->extcon, EXTCON_DISP_DP,
+			      tps->data_status & TPS_DATA_STATUS_DP_CONNECTION);
 	return 0;
 }
 
