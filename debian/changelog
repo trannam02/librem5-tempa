@@ -1,3 +1,15 @@
+linux-librem5 (5.16.18pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [38e97592] Merge tag 'v5.16.18' into stable/5.16.18
+
+  [ Sebastian Krzyszkowiak ]
+  * [8a735706] power: supply: bq25890_charger: Don't report bogus voltage
+  * [4301e7db] power: supply: bq25890_charger: Don't report bogus temperature
+  * [e4e0b660] power: supply: bq25890: Reset IILIM to default value on unplug
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Wed, 30 Mar 2022 19:17:24 +0200
+
 linux-librem5 (5.16.16pureos1) byzantium; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
