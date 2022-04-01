@@ -1522,17 +1522,19 @@ static int rsi_load_firmware(struct rsi_hw *adapter)
 	struct rsi_common *common = adapter->priv;
 	struct rsi_host_intf_ops *hif_ops = adapter->host_intf_ops;
 	const struct firmware *fw_entry = NULL;
-	struct firmware ram_fw_entry;
 	u32 regout_val = 0;
 	u16 tmp_regout_val = 0;
 	u32 content_size = 0;
 
 #ifdef CONFIG_RS9116_FLASH_MODE
 	u32 flash_data_start = 0;
+#ifndef CONFIG_REDPINE_LOAD_FW_FROM_FLASH_ONLY
+	struct firmware ram_fw_entry;
+	int fw_ret = 0;
+#endif
 #endif
 	struct ta_metadata *metadata_p;
 	int status;
-	int fw_ret = 0;
 
 	bl_start_cmd_timer(adapter, BL_CMD_TIMEOUT);
 #ifdef CONFIG_RS9116_FLASH_MODE
