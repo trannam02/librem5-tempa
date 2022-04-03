@@ -47,8 +47,7 @@ static void rsi_nl_recv_msg(struct sk_buff *skb)
 			redpine_dbg(INFO_ZONE, "%s: stop PER receive case\n", __func__);
 			adapter->recv_stop       = 1;
 			adapter->rx_stats_inprog = 0;
-			/* GCC ver 9.3.0 expects fall through comment if we want to combine two switch cases */
-			/* fall-through */
+			fallthrough;
 		case PER_RECEIVE:
 			adapter->wlan_nl_pid = pid;
 			if (adapter->priv->fsm_state == FSM_MAC_INIT_DONE) {
