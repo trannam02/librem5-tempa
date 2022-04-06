@@ -3003,9 +3003,33 @@ static void wm8962_mic_work(struct work_struct *work)
 						  struct wm8962_priv,
 						  mic_work.work);
 	struct snd_soc_component *component = wm8962->component;
+	struct snd_soc_dapm_context *dapm = snd_soc_component_get_dapm(component);
 	int status = 0;
 	int irq_pol = 0;
 	int reg;
+	int ret;
+
+	if (!wm8962->jack)
+		return;
+
+	ret = pm_runtime_get_sync(component->dev);
+	if (ret < 0) {
+		pm_runtime_put_noidle(component->dev);
+		pr_err("%s: Failed to resume: %d\n", __func__, ret);
+		return;
+	}
+
+	if (!wm8962->irq) {
+		snd_soc_dapm_mutex_lock(dapm);
+		snd_soc_dapm_force_enable_pin_unlocked(dapm, "MICBIAS");
+		snd_soc_dapm_sync_unlocked(dapm);
+		snd_soc_dapm_mutex_unlock(dapm);
+
+		snd_soc_component_update_bits(component, WM8962_ADDITIONAL_CONTROL_4,
+			WM8962_MICDET_ENA, WM8962_MICDET_ENA);
+
+		msleep(200);
+	}
 
 	regcache_cache_bypass(wm8962->regmap, true);
 	reg = snd_soc_component_read(component, WM8962_ADDITIONAL_CONTROL_4);
@@ -3031,9 +3055,21 @@ static void wm8962_mic_work(struct work_struct *work)
 	snd_soc_jack_report(wm8962->jack, status,
 			    SND_JACK_MICROPHONE | SND_JACK_BTN_0);
 
-	snd_soc_component_update_bits(component, WM8962_MICINT_SOURCE_POL,
-			    WM8962_MICSCD_IRQ_POL |
-			    WM8962_MICD_IRQ_POL, irq_pol);
+	if (wm8962->irq) {
+		snd_soc_component_update_bits(component, WM8962_MICINT_SOURCE_POL,
+				WM8962_MICSCD_IRQ_POL |
+				WM8962_MICD_IRQ_POL, irq_pol);
+	} else {
+		snd_soc_dapm_mutex_lock(dapm);
+		snd_soc_dapm_disable_pin_unlocked(dapm, "MICBIAS");
+		snd_soc_dapm_sync_unlocked(dapm);
+		snd_soc_dapm_mutex_unlock(dapm);
+
+		snd_soc_component_update_bits(component, WM8962_ADDITIONAL_CONTROL_4,
+			WM8962_MICDET_ENA, 0);
+	}
+
+	pm_runtime_put(component->dev);
 }
 
 static irqreturn_t wm8962_irq(int irq, void *data)
@@ -3146,34 +3182,35 @@ int wm8962_mic_detect(struct snd_soc_component *component, struct snd_soc_jack *
 	int irq_mask, enable;
 
 	wm8962->jack = jack;
-	if (jack) {
-		irq_mask = 0;
-		enable = WM8962_MICDET_ENA;
-	} else {
-		irq_mask = WM8962_MICD_EINT | WM8962_MICSCD_EINT;
-		enable = 0;
-	}
 
-	snd_soc_component_update_bits(component, WM8962_INTERRUPT_STATUS_2_MASK,
-			    WM8962_MICD_EINT | WM8962_MICSCD_EINT, irq_mask);
-	snd_soc_component_update_bits(component, WM8962_ADDITIONAL_CONTROL_4,
-			    WM8962_MICDET_ENA, enable);
+	if (wm8962->irq) {
+		if (jack) {
+			irq_mask = 0;
+			enable = WM8962_MICDET_ENA;
+		} else {
+			irq_mask = WM8962_MICD_EINT | WM8962_MICSCD_EINT;
+			enable = 0;
+		}
+
+		snd_soc_component_update_bits(component, WM8962_INTERRUPT_STATUS_2_MASK,
+				WM8962_MICD_EINT | WM8962_MICSCD_EINT, irq_mask);
+		snd_soc_component_update_bits(component, WM8962_ADDITIONAL_CONTROL_4,
+				WM8962_MICDET_ENA, enable);
+
+		snd_soc_dapm_mutex_lock(dapm);
+
+		if (jack) {
+			snd_soc_dapm_force_enable_pin_unlocked(dapm, "MICBIAS");
+		} else {
+			snd_soc_dapm_disable_pin_unlocked(dapm, "MICBIAS");
+		}
+
+		snd_soc_dapm_mutex_unlock(dapm);
+	}
 
 	/* Send an initial empty report */
 	snd_soc_jack_report(wm8962->jack, 0,
 			    SND_JACK_MICROPHONE | SND_JACK_BTN_0);
-
-	snd_soc_dapm_mutex_lock(dapm);
-
-	if (jack) {
-		snd_soc_dapm_force_enable_pin_unlocked(dapm, "SYSCLK");
-		snd_soc_dapm_force_enable_pin_unlocked(dapm, "MICBIAS");
-	} else {
-		snd_soc_dapm_disable_pin_unlocked(dapm, "SYSCLK");
-		snd_soc_dapm_disable_pin_unlocked(dapm, "MICBIAS");
-	}
-
-	snd_soc_dapm_mutex_unlock(dapm);
 
 	return 0;
 }
