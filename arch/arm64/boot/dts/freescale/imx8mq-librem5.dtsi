@@ -1336,7 +1336,7 @@
 		>;
 	};
 
-	camera_front: camera-front@20 {
+	camera_front: camera@20 {
 		compatible = "hynix,hi846";
 		reg = <0x20>;
 		pinctrl-names = "default";
