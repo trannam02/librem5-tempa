@@ -2001,6 +2001,7 @@ static int out_pga_event(struct snd_soc_dapm_widget *w,
 			 struct snd_kcontrol *kcontrol, int event)
 {
 	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
+	struct wm8962_priv *wm8962 = snd_soc_component_get_drvdata(component);
 	int reg;
 
 	switch (w->shift) {
@@ -2025,6 +2026,9 @@ static int out_pga_event(struct snd_soc_dapm_widget *w,
 	case SND_SOC_DAPM_POST_PMU:
 		return snd_soc_component_write(component, reg,
 			snd_soc_component_read(component, reg));
+	case SND_SOC_DAPM_POST_REG:
+		queue_delayed_work(system_unbound_wq, &wm8962->mic_work, 0);
+		return 0;
 	default:
 		WARN(1, "Invalid event %d\n", event);
 		return -EINVAL;
@@ -2226,7 +2230,7 @@ SND_SOC_DAPM_MIXER("HPMIXR", WM8962_MIXER_ENABLES, 2, 0,
 SND_SOC_DAPM_MUX_E("HPOUTL PGA", WM8962_PWR_MGMT_2, 6, 0, &hpoutl_mux,
 		   out_pga_event, SND_SOC_DAPM_POST_PMU),
 SND_SOC_DAPM_MUX_E("HPOUTR PGA", WM8962_PWR_MGMT_2, 5, 0, &hpoutr_mux,
-		   out_pga_event, SND_SOC_DAPM_POST_PMU),
+		   out_pga_event, SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_POST_REG),
 
 SND_SOC_DAPM_PGA_E("HPOUT", SND_SOC_NOPM, 0, 0, NULL, 0, hp_event,
 		   SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_PRE_PMD),
