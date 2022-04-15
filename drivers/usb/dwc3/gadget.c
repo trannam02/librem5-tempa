@@ -2027,8 +2027,8 @@ static int dwc3_gadget_ep_dequeue(struct usb_ep *ep,
 		}
 	}
 
-	dev_err(dwc->dev, "request %pK was not queued to %s\n",
-		request, ep->name);
+	dev_warn(dwc->dev, "request %pK was not queued to %s\n",
+		 request, ep->name);
 	ret = -EINVAL;
 out:
 	spin_unlock_irqrestore(&dwc->lock, flags);
