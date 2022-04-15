@@ -1,33 +1,16 @@
-/*
- * Copyright (c) 2017 Redpine Signals Inc. All rights reserved.
+/********************************************************************************
+ * # License
+ * <b>Copyright 2020 Silicon Laboratories Inc. www.silabs.com</b>
+ *******************************************************************************
  *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions
- * are met:
+ * The licensor of this software is Silicon Laboratories Inc. Your use of this
+ * software is governed by the terms of Silicon Labs Master Software License
+ * Agreement (MSLA) available at
+ * www.silabs.com/about-us/legal/master-software-license-agreement. This
+ * software is distributed to you in Source Code format and is governed by the
+ * sections of the MSLA applicable to Source Code.
  *
- * 	1. Redistributions of source code must retain the above copyright
- * 	   notice, this list of conditions and the following disclaimer.
- *
- * 	2. Redistributions in binary form must reproduce the above copyright
- * 	   notice, this list of conditions and the following disclaimer in the
- * 	   documentation and/or other materials provided with the distribution.
- *
- * 	3. Neither the name of the copyright holder nor the names of its
- * 	   contributors may be used to endorse or promote products derived
- * 	   from this software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
- * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
- * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
- * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
- * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
- * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
- * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION). HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
- * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
- * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
- * POSSIBILITY OF SUCH DAMAGE.
- */
+ ******************************************************************************/
 
 #include <linux/etherdevice.h>
 #include "rsi_mgmt.h"
@@ -571,10 +554,8 @@ int ieee80211_chan_to_bw(struct rsi_hw *adapter, u8 op_class, u8 channel_num)
 
 	for (i = 0; i < ARRAY_SIZE(reg_db[region - 1]); i++) {
 		if (reg_db[region - 1][i].op_class == op_class) {
-			for (j = 0; j < ARRAY_SIZE(reg_db[region - 1][i].chans);
-					j++) {
-				if (reg_db[region - 1][i].chans[j] ==
-				    channel_num)
+      for (j = 0; j < ARRAY_SIZE(reg_db[region - 1][i].chans); j++) {
+        if (reg_db[region - 1][i].chans[j] == channel_num)
 					return reg_db[region - 1][i].bandwidth;
 			}
 		}
@@ -594,8 +575,7 @@ int is_dfs_channel(struct rsi_hw *adapter, int channel)
 		ch = &sband->channels[i];
 		if (ch->flags & IEEE80211_CHAN_DISABLED)
 			continue;
-		if ((ch->hw_value == channel) &&
-		    (ch->flags & IEEE80211_CHAN_RADAR))
+    if ((ch->hw_value == channel) && (ch->flags & IEEE80211_CHAN_RADAR))
 			return 1;
 	}
 	return 0;
@@ -688,9 +668,7 @@ static void rsi_set_contention_vals(struct rsi_common *common)
 
 	for (; ii < NUM_EDCA_QUEUES; ii++) {
 		common->tx_qinfo[ii].wme_params =
-			(((common->edca_params[ii].cw_min / 2) +
-			  (common->edca_params[ii].aifs)) *
-			  WMM_SHORT_SLOT_TIME + SIFS_DURATION);
+      (((common->edca_params[ii].cw_min / 2) + (common->edca_params[ii].aifs)) * WMM_SHORT_SLOT_TIME + SIFS_DURATION);
 		common->tx_qinfo[ii].weight = common->tx_qinfo[ii].wme_params;
 		common->tx_qinfo[ii].pkt_contended = 0;
 	}
@@ -705,8 +683,7 @@ static void rsi_set_contention_vals(struct rsi_common *common)
  *
  * Return: 0 on success, -1 on failure.
  */
-static int rsi_send_internal_mgmt_frame(struct rsi_common *common,
-					struct sk_buff *skb)
+int rsi_send_internal_mgmt_frame(struct rsi_common *common, struct sk_buff *skb)
 {
 	struct skb_info *tx_params;
 
@@ -737,15 +714,9 @@ int rsi_load_radio_caps(struct rsi_common *common)
 {
 	struct rsi_radio_caps *radio_caps;
 	struct rsi_hw *adapter = common->priv;
-	u16 inx = 0;
 	u16 value;
 	u8 ii, jj = 0;
 	u8 radio_id = 0;
-	u16 gc[20] = {0xf0, 0xf0, 0xf0, 0xf0,
-		      0xf0, 0xf0, 0xf0, 0xf0,
-		      0xf0, 0xf0, 0xf0, 0xf0,
-		      0xf0, 0xf0, 0xf0, 0xf0,
-		      0xf0, 0xf0, 0xf0, 0xf0};
 	struct sk_buff *skb;
 
 	redpine_dbg(INT_MGMT_ZONE, "<===== SENDING RADIO_CAPABILITIES =====>\n");
@@ -764,26 +735,26 @@ int rsi_load_radio_caps(struct rsi_common *common)
 	radio_caps->desc_word[7] |= cpu_to_le16(RSI_LMAC_CLOCK_80MHZ);
 	if (common->channel_width == BW_40MHZ) {
 		radio_caps->desc_word[7] |= cpu_to_le16(RSI_ENABLE_40MHZ);
-
+    if (common->driver_mode != RF_EVAL_MODE_ON) {
 		if (common->fsm_state == FSM_MAC_INIT_DONE) {
 			struct ieee80211_hw *hw = adapter->hw;
 			struct ieee80211_conf *conf = &hw->conf;
 
 			if (conf_is_ht40_plus(conf)) {
-				radio_caps->desc_word[5] =
-					cpu_to_le16(LOWER_20_ENABLE);
-				radio_caps->desc_word[5] |=
-					cpu_to_le16(LOWER_20_ENABLE >> 12);
+          radio_caps->desc_word[5] = cpu_to_le16(LOWER_20_ENABLE);
+          radio_caps->desc_word[5] |= cpu_to_le16(LOWER_20_ENABLE >> 12);
 			} else if (conf_is_ht40_minus(conf)) {
-				radio_caps->desc_word[5] =
-					cpu_to_le16(UPPER_20_ENABLE);
-				radio_caps->desc_word[5] |=
-					cpu_to_le16(UPPER_20_ENABLE >> 12);
+          radio_caps->desc_word[5] = cpu_to_le16(UPPER_20_ENABLE);
+          radio_caps->desc_word[5] |= cpu_to_le16(UPPER_20_ENABLE >> 12);
 			} else {
-				radio_caps->desc_word[5] =
-					cpu_to_le16(BW_40MHZ << 12);
-				radio_caps->desc_word[5] |=
-					cpu_to_le16(FULL40M_ENABLE);
+          radio_caps->desc_word[5] = cpu_to_le16(BW_40MHZ << 12);
+          radio_caps->desc_word[5] |= cpu_to_le16(FULL40M_ENABLE);
+        }
+      }
+    } else {
+      if (adapter->per_params.per_ch_bw) {
+        radio_caps->desc_word[5] = cpu_to_le16(adapter->per_params.per_ch_bw << 12);
+        radio_caps->desc_word[5] |= cpu_to_le16(FULL40M_ENABLE);
 			}
 		}
 	}
@@ -807,22 +778,16 @@ int rsi_load_radio_caps(struct rsi_common *common)
 	for (ii = 0; ii < (MAX_HW_QUEUES - 4); ii++) {
 		if (ii > 5)
 			jj = 1;
-		radio_caps->qos_params[ii].cont_win_min_q =
-			cpu_to_le16(common->edca_params[ii%4].cw_min + jj);
-		radio_caps->qos_params[ii].cont_win_max_q =
-			cpu_to_le16(common->edca_params[ii%4].cw_max + jj);
-		radio_caps->qos_params[ii].aifsn_val_q =
-			cpu_to_le16(common->edca_params[ii%4].aifs);
-		radio_caps->qos_params[ii].txop_q =
-			cpu_to_le16(common->edca_params[ii%4].txop << 5);
+    radio_caps->qos_params[ii].cont_win_min_q = cpu_to_le16(common->edca_params[ii % 4].cw_min + jj);
+    radio_caps->qos_params[ii].cont_win_max_q = cpu_to_le16(common->edca_params[ii % 4].cw_max + jj);
+    radio_caps->qos_params[ii].aifsn_val_q    = cpu_to_le16(common->edca_params[ii % 4].aifs);
+    radio_caps->qos_params[ii].txop_q         = cpu_to_le16(common->edca_params[ii % 4].txop << 5);
 	}
 
 	for (ii = 0; ii < MAX_HW_QUEUES; ii++) {
 		if (!(radio_caps->qos_params[ii].cont_win_min_q)) {
-			radio_caps->qos_params[ii].cont_win_min_q =
-							cpu_to_le16(7);
-			radio_caps->qos_params[ii].cont_win_max_q =
-							cpu_to_le16(0x3f);
+      radio_caps->qos_params[ii].cont_win_min_q = cpu_to_le16(7);
+      radio_caps->qos_params[ii].cont_win_max_q = cpu_to_le16(0x3f);
 			radio_caps->qos_params[ii].aifsn_val_q = cpu_to_le16(2);
 			radio_caps->qos_params[ii].txop_q = 0;
 		}
@@ -830,15 +795,7 @@ int rsi_load_radio_caps(struct rsi_common *common)
 	radio_caps->qos_params[BROADCAST_HW_Q].txop_q = 0xffff;
 	radio_caps->qos_params[MGMT_HW_Q].txop_q = 0;
 	radio_caps->qos_params[BEACON_HW_Q].txop_q = 0xffff;
-
-	memcpy(&common->rate_pwr[0], &gc[0], 40);
-	for (ii = 0; ii < 20; ii++)
-		radio_caps->gcpd_per_rate[inx++] =
-			cpu_to_le16(common->rate_pwr[ii]  & 0x00FF);
-
-	radio_caps->desc_word[0] = cpu_to_le16((sizeof(struct rsi_radio_caps) -
-						FRAME_DESC_SZ) |
-						(RSI_WIFI_MGMT_Q << 12));
+  radio_caps->desc_word[0] = cpu_to_le16((sizeof(struct rsi_radio_caps) - FRAME_DESC_SZ) | (RSI_WIFI_MGMT_Q << 12));
 
 	skb_put(skb, (sizeof(struct rsi_radio_caps)));
 	rsi_hex_dump(INT_MGMT_ZONE, "RADIO-CAP FRAME", skb->data, skb->len);
@@ -855,9 +812,7 @@ int rsi_load_radio_caps(struct rsi_common *common)
  *
  * Return: 0 on success, -1 on failure.
  */
-static int rsi_mgmt_pkt_to_core(struct rsi_common *common,
-				u8 *msg,
-				s32 msg_len)
+static int rsi_mgmt_pkt_to_core(struct rsi_common *common, u8 *msg, s32 msg_len)
 {
 	struct rsi_hw *adapter = common->priv;
 	struct ieee80211_tx_info *info;
@@ -918,9 +873,7 @@ static int rsi_mgmt_pkt_to_core(struct rsi_common *common,
 
 	buffer = skb_put(skb, msg_len);
 
-	memcpy(buffer,
-		(u8 *)(msg +  FRAME_DESC_SZ + pad_bytes),
-		msg_len);
+  memcpy(buffer, (u8 *)(msg + FRAME_DESC_SZ + pad_bytes), msg_len);
 
 	pkt_recv = buffer[0];
 
@@ -974,10 +927,17 @@ int rsi_send_sta_notify_frame(struct rsi_common *common,
 			      const unsigned char *bssid,
 			      u8 qos_enable,
 			      u16 aid,
+#ifndef CONFIG_STA_PLUS_AP
 			      u16 sta_id)
+#else
+                              u16 sta_id,
+                              struct ieee80211_vif *vif)
+#endif
 {
 	struct rsi_hw *adapter = common->priv;
+#ifndef CONFIG_STA_PLUS_AP
 	struct ieee80211_vif *vif = adapter->vifs[adapter->sc_nvifs - 1];
+#endif
 	struct sk_buff *skb = NULL;
 	struct rsi_peer_notify *peer_notify;
 	int status;
@@ -999,7 +959,11 @@ int rsi_send_sta_notify_frame(struct rsi_common *common,
 
 	peer_notify = (struct rsi_peer_notify *)skb->data;
 
-	sta = common->stations[RSI_MAX_ASSOC_STAS].sta;
+#ifndef CONFIG_STA_PLUS_AP
+  sta = common->stations[RSI_MAX_ASSOC_STAS].sta;
+#else
+  sta = common->stations[STA_PEER].sta;
+#endif
 	if (opmode == STA_OPMODE)
 		peer_notify->command = cpu_to_le16(PEER_TYPE_AP << 1);
 	else if (opmode == AP_OPMODE) {
@@ -1027,23 +991,19 @@ int rsi_send_sta_notify_frame(struct rsi_common *common,
 	peer_notify->command |= cpu_to_le16((aid & 0xfff) << 4);
 	ether_addr_copy(peer_notify->mac_addr, bssid);
 	ether_addr_copy(common->sta_bssid, bssid);
-	peer_notify->desc_word[0] = cpu_to_le16((frame_len - FRAME_DESC_SZ) |
-						(RSI_WIFI_MGMT_Q << 12));
+  peer_notify->desc_word[0] = cpu_to_le16((frame_len - FRAME_DESC_SZ) | (RSI_WIFI_MGMT_Q << 12));
 	peer_notify->desc_word[1] = cpu_to_le16(PEER_NOTIFY);
 	peer_notify->desc_word[7] |= cpu_to_le16(sta_id | vap_id << 8);
 
 	skb_put(skb, frame_len);
 	if (notify_event == STA_CONNECTED) {
-		rsi_hex_dump(INT_MGMT_ZONE, "ADD PEER FRAME",
-						skb->data, skb->len);
+    rsi_hex_dump(INT_MGMT_ZONE, "ADD PEER FRAME", skb->data, skb->len);
 	} else {
-		rsi_hex_dump(INT_MGMT_ZONE, "DELETE PEER FRAME",
-						skb->data, skb->len);
+    rsi_hex_dump(INT_MGMT_ZONE, "DELETE PEER FRAME", skb->data, skb->len);
 	}
 	status = rsi_send_internal_mgmt_frame(common, skb);
 
-	if ((vif->type == NL80211_IFTYPE_STATION) &&
-	    (!status) && qos_enable) {
+  if ((vif->type == NL80211_IFTYPE_STATION) && (!status) && qos_enable) {
 		rsi_set_contention_vals(common);
 		mdelay(1);
 		status = rsi_load_radio_caps(common);
@@ -1063,12 +1023,7 @@ int rsi_send_sta_notify_frame(struct rsi_common *common,
  *
  * Return: 0 on success, corresponding negative error code on failure.
  */
-int rsi_send_aggr_params_frame(struct rsi_common *common,
-			       u16 tid,
-			       u16 ssn,
-			       u8 buf_size,
-			       u8 event,
-			       u8 sta_id)
+int rsi_send_aggr_params_frame(struct rsi_common *common, u16 tid, u16 ssn, u8 buf_size, u8 event, u8 sta_id)
 {
 	struct sk_buff *skb = NULL;
 	struct rsi_mac_frame *mgmt_frame;
@@ -1095,25 +1050,14 @@ int rsi_send_aggr_params_frame(struct rsi_common *common,
 		mgmt_frame->desc_word[4] = cpu_to_le16(ssn);
 		mgmt_frame->desc_word[5] = cpu_to_le16(buf_size);
 		//mgmt_frame->desc_word[5] = cpu_to_le16(window_size);
-		mgmt_frame->desc_word[7] =
-			cpu_to_le16((tid |
-				    (START_AMPDU_AGGR << 4) |
-				    (peer_id << 8)));
+    mgmt_frame->desc_word[7] = cpu_to_le16((tid | (START_AMPDU_AGGR << 4) | (peer_id << 8)));
 	} else if (event == STA_RX_ADDBA_DONE) {
 		mgmt_frame->desc_word[4] = cpu_to_le16(ssn);
-		mgmt_frame->desc_word[7] = cpu_to_le16(tid |
-						       (START_AMPDU_AGGR << 4) |
-						       (RX_BA_INDICATION << 5) |
-						       (peer_id << 8));
+    mgmt_frame->desc_word[7] = cpu_to_le16(tid | (START_AMPDU_AGGR << 4) | (RX_BA_INDICATION << 5) | (peer_id << 8));
 	} else if (event == STA_TX_DELBA) {
-		mgmt_frame->desc_word[7] = cpu_to_le16(tid |
-						       (STOP_AMPDU_AGGR << 4) |
-						       (peer_id << 8));
+    mgmt_frame->desc_word[7] = cpu_to_le16(tid | (STOP_AMPDU_AGGR << 4) | (peer_id << 8));
 	} else if (event == STA_RX_DELBA) {
-		mgmt_frame->desc_word[7] = cpu_to_le16(tid |
-						       (STOP_AMPDU_AGGR << 4) |
-						       (RX_BA_INDICATION << 5) |
-						       (peer_id << 8));
+    mgmt_frame->desc_word[7] = cpu_to_le16(tid | (STOP_AMPDU_AGGR << 4) | (RX_BA_INDICATION << 5) | (peer_id << 8));
 	}
 
 	skb_put(skb, FRAME_DESC_SZ);
@@ -1174,11 +1118,7 @@ int rsi_program_bb_rf(struct rsi_common *common)
  *
  * Return: 0 on success, corresponding negative error code on failure.
  */
-int rsi_set_vap_capabilities(struct rsi_common *common,
-			     enum opmode mode,
-			     u8 *mac_addr,
-			     u8 vap_id,
-			     u8 vap_status)
+int rsi_set_vap_capabilities(struct rsi_common *common, enum opmode mode, u8 *mac_addr, u8 vap_id, u8 vap_status)
 {
 	struct sk_buff *skb = NULL;
 	struct rsi_vap_caps *vap_caps;
@@ -1232,14 +1172,11 @@ int rsi_set_vap_capabilities(struct rsi_common *common,
 
 	if (conf_is_ht40(conf)) {
 		if (conf_is_ht40_minus(conf))
-			vap_caps->default_ctrl_rate |=
-				cpu_to_le32(UPPER_20_ENABLE << 16);
+      vap_caps->default_ctrl_rate |= cpu_to_le32(UPPER_20_ENABLE << 16);
 		else if (conf_is_ht40_plus(conf))
-			vap_caps->default_ctrl_rate |=
-				cpu_to_le32(LOWER_20_ENABLE << 16);
+      vap_caps->default_ctrl_rate |= cpu_to_le32(LOWER_20_ENABLE << 16);
 		else
-			vap_caps->default_ctrl_rate |=
-				cpu_to_le32(FULL40M_ENABLE << 16);
+      vap_caps->default_ctrl_rate |= cpu_to_le32(FULL40M_ENABLE << 16);
 	}
 
 	vap_caps->default_data_rate = 0;
@@ -1266,15 +1203,21 @@ int rsi_set_vap_capabilities(struct rsi_common *common,
  *
  * Return: 0 on success, -1 on failure.
  */
+#ifndef CONFIG_STA_PLUS_AP
+int rsi_load_key(struct rsi_common *common, u8 *data, u16 key_len, u8 key_type, u8 key_id, u32 cipher, s16 sta_id)
+{
+  struct ieee80211_vif *vif = common->priv->vifs[common->priv->sc_nvifs - 1];
+#else
 int rsi_load_key(struct rsi_common *common,
 		 u8 *data,
 		 u16 key_len,
 		 u8 key_type,
 		 u8 key_id,
 		 u32 cipher,
-		 s16 sta_id)
+                 s16 sta_id,
+                 struct ieee80211_vif *vif)
 {
-	struct ieee80211_vif *vif = common->priv->vifs[common->priv->sc_nvifs - 1];
+#endif
 	struct sk_buff *skb = NULL;
 	struct rsi_set_key *set_key;
 	u16 key_descriptor = 0;
@@ -1324,16 +1267,13 @@ int rsi_load_key(struct rsi_common *common,
 	}
 	key_descriptor |= (key_t1 | BIT(13) | (key_id << 14));
 
-	set_key->desc_word[0] = cpu_to_le16((sizeof(struct rsi_set_key) -
-					    FRAME_DESC_SZ) |
-					    (RSI_WIFI_MGMT_Q << 12));
+  set_key->desc_word[0] = cpu_to_le16((sizeof(struct rsi_set_key) - FRAME_DESC_SZ) | (RSI_WIFI_MGMT_Q << 12));
 	set_key->desc_word[1] = cpu_to_le16(SET_KEY_REQ);
 	set_key->desc_word[4] = cpu_to_le16(key_descriptor);
 	set_key->desc_word[7] = cpu_to_le16(sta_id | (vap_id << 8));
 
 	if (data) {
-		if ((cipher == WLAN_CIPHER_SUITE_WEP40) ||
-		    (cipher == WLAN_CIPHER_SUITE_WEP104)) {
+    if ((cipher == WLAN_CIPHER_SUITE_WEP40) || (cipher == WLAN_CIPHER_SUITE_WEP104)) {
 			memcpy(&set_key->key[key_id][1], data, key_len * 2);
 		} else {
 			memcpy(&set_key->key[0][0], data, key_len);
@@ -1341,8 +1281,7 @@ int rsi_load_key(struct rsi_common *common,
 		memcpy(set_key->tx_mic_key, &data[16], 8);
 		memcpy(set_key->rx_mic_key, &data[24], 8);
 	} else {
-		memset(&set_key[FRAME_DESC_SZ], 0,
-		       sizeof(struct rsi_set_key) - FRAME_DESC_SZ);				
+    memset(&set_key[FRAME_DESC_SZ], 0, sizeof(struct rsi_set_key) - FRAME_DESC_SZ);
 	}
 
 	skb_put(skb, sizeof(struct rsi_set_key));
@@ -1379,24 +1318,21 @@ int rsi_send_common_dev_params(struct rsi_common *common)
 	dev_cfgs = (struct rsi_config_vals *)&skb->data[0];
 	memset(dev_cfgs, 0, (sizeof(struct rsi_config_vals)));
 
-	dev_cfgs->desc_word[0] = cpu_to_le16((frame_len - FRAME_DESC_SZ) |
-					     (RSI_COEX_Q << 12));
+  dev_cfgs->desc_word[0] = cpu_to_le16((frame_len - FRAME_DESC_SZ) | (RSI_COEX_Q << 12));
 	dev_cfgs->desc_word[1] = cpu_to_le16(COMMON_DEV_CONFIG);
 
 	dev_cfgs->lp_ps_handshake = common->lp_ps_handshake_mode;
 	dev_cfgs->ulp_ps_handshake = common->ulp_ps_handshake_mode;
 
 	dev_cfgs->unused_ulp_gpio = *(u8 *)&unused_ulp_gpio_bitmap;
-	dev_cfgs->unused_soc_gpio_bitmap =
-		cpu_to_le32(*(u32 *)&unused_soc_gpio_bitmap);
+  dev_cfgs->unused_soc_gpio_bitmap = cpu_to_le32(*(u32 *)&unused_soc_gpio_bitmap);
 
 	/*
 	 * For zigb functionality, send DEV_OPMODE_ZB_ALONE
 	 * as opermode to firmware, irrespective of router or
 	 * coordinator
 	 */
-	if (common->oper_mode == DEV_OPMODE_ZB_COORDINATOR ||
-	    common->oper_mode == DEV_OPMODE_ZB_ROUTER)
+  if (common->oper_mode == DEV_OPMODE_ZB_COORDINATOR || common->oper_mode == DEV_OPMODE_ZB_ROUTER)
 		dev_cfgs->opermode = DEV_OPMODE_ZB_ALONE;
 	else
 		dev_cfgs->opermode = common->oper_mode;
@@ -1408,7 +1344,7 @@ int rsi_send_common_dev_params(struct rsi_common *common)
 	dev_cfgs->dev_peer_dist = common->peer_dist;
 	dev_cfgs->dev_bt_feature_bitmap = common->bt_feature_bitmap;
 	dev_cfgs->uart_dbg = common->uart_debug;
-	if (common->priv->device_model == RSI_DEV_9116) {
+	if (COMMON_DEV_MODEL_9116) {
 		/*
 		 * In 9116_feature_bitmap, BITS(3:0) are used for module type
 		 * selection, BIT(4) is used for host interface on demand
@@ -1416,20 +1352,19 @@ int rsi_send_common_dev_params(struct rsi_common *common)
 		 * source. All variables below are module param of 2 byte
 		 * size.
 		 */
-		dev_cfgs->features_9116 = (common->ext_opt & 0xF) |
-					  (common->host_intf_on_demand << 4) |
-					  ((common->crystal_as_sleep_clk & 0x3) << 5) |
-					  (common->sleep_ind_gpio_sel << 7) |
-					  (common->feature_bitmap_9116 << 11);
+    dev_cfgs->features_9116 = (common->ext_opt & 0xF) | (common->host_intf_on_demand << 4)
+                              | ((common->crystal_as_sleep_clk & 0x3) << 5) | (common->sleep_ind_gpio_sel << 7)
+                              | (common->feature_bitmap_9116 << 11);
 		dev_cfgs->dev_ble_roles = common->ble_roles;
 		/* In bt_bdr, bt_bdr_mode used a byte[0:7],
 		 * three_wire_coex use one bit [8]. Module param of 2 byte
 		 * size.
 		 */
-		dev_cfgs->bt_bdr = ((common->three_wire_coex << 8) |
-				    common->bt_bdr_mode);
+    dev_cfgs->bt_bdr               = ((common->three_wire_coex << 8) | common->bt_bdr_mode);
 		dev_cfgs->dev_anchor_point_gap = common->anchor_point_gap;
 	}
+  if (common->rx_data_inactive_interval)
+    dev_cfgs->xtal_good_time |= EN_ENHANCED_MAX_PSP;
 
 	skb_put(skb, frame_len);
 	rsi_hex_dump(INT_MGMT_ZONE, "COMMON-DEV PARAM", skb->data, skb->len);
@@ -1443,7 +1378,7 @@ int rsi_send_common_dev_params(struct rsi_common *common)
  *
  * Return: 0 on success, corresponding error code on failure.
  */
-static int rsi_load_bootup_params(struct rsi_common *common)
+int rsi_load_bootup_params(struct rsi_common *common)
 {
 	struct sk_buff *skb;
 	struct rsi_boot_params *boot_params = NULL;
@@ -1453,7 +1388,7 @@ static int rsi_load_bootup_params(struct rsi_common *common)
 	redpine_dbg(INT_MGMT_ZONE,
 		"<===== SENDING BOOTUP_PARAMS_REQUEST FRAME =====>\n");
 
-	if (adapter->device_model == RSI_DEV_9116)
+	if (DEV_MODEL_9116)
 		skb = dev_alloc_skb(sizeof(struct rsi_boot_params_9116));
 	else
 		skb = dev_alloc_skb(sizeof(struct rsi_boot_params));
@@ -1463,7 +1398,7 @@ static int rsi_load_bootup_params(struct rsi_common *common)
 			__func__);
 		return -ENOMEM;
 	}
-	if (adapter->device_model == RSI_DEV_9116) {
+	if (DEV_MODEL_9116) {
 		memset(skb->data, 0, sizeof(struct rsi_boot_params_9116));
 		boot_params_9116 = (struct rsi_boot_params_9116 *)skb->data;
 	} else {
@@ -1472,7 +1407,7 @@ static int rsi_load_bootup_params(struct rsi_common *common)
 	}
 
 	if (common->channel_width == BW_40MHZ) {
-		if (adapter->device_model == RSI_DEV_9116) {
+		if (DEV_MODEL_9116) {
 			memcpy(&boot_params_9116->bootup_params,
 			       &boot_params_9116_40,
 			       sizeof(struct bootup_params_9116));
@@ -1491,7 +1426,7 @@ static int rsi_load_bootup_params(struct rsi_common *common)
 			boot_params->desc_word[7] = cpu_to_le16(UMAC_CLK_40BW);
 		}
 	} else {
-		if (adapter->device_model == RSI_DEV_9116)
+		if (DEV_MODEL_9116)
 			memcpy(&boot_params_9116->bootup_params,
 			       &boot_params_9116_20,
 			       sizeof(struct bootup_params_9116));
@@ -1500,7 +1435,7 @@ static int rsi_load_bootup_params(struct rsi_common *common)
 			       &boot_params_20,
 			       sizeof(struct bootup_params));
 
-		if (adapter->device_model == RSI_DEV_9116) {
+		if (DEV_MODEL_9116) {
 			if (boot_params_9116_20.valid !=
 					cpu_to_le32(VALID_20)) {
 				boot_params_9116->desc_word[7] =
@@ -1536,7 +1471,7 @@ static int rsi_load_bootup_params(struct rsi_common *common)
 	 * Bit{0:11} indicates length of the Packet
 	 * Bit{12:15} indicates host queue number
 	 */
-	if (adapter->device_model == RSI_DEV_9116) {
+	if (DEV_MODEL_9116) {
 		boot_params_9116->desc_word[0] =
 			cpu_to_le16(sizeof(struct bootup_params_9116) |
 				    (RSI_WIFI_MGMT_Q << 12));
@@ -1598,9 +1533,13 @@ static int rsi_send_reset_mac(struct rsi_common *common)
 	} else {
 		mgmt_frame->desc_word[3] |=  common->ta_aggr << 8;
 	}
+  if (common->driver_mode == RF_EVAL_MODE_ON) {
+    mgmt_frame->desc_word[5] = PER_MODE_EN;
+  }
 
 	if (common->antenna_diversity)
 		mgmt_frame->desc_word[6] = common->antenna_diversity;
+
 
 	skb_put(skb, FRAME_DESC_SZ);
 	rsi_hex_dump(INT_MGMT_ZONE, "RESET_MAC FRAME", skb->data, skb->len);
@@ -1614,26 +1553,50 @@ static int rsi_send_reset_mac(struct rsi_common *common)
  *
  * Return: 0 on success, corresponding error code on failure.
  */
-int rsi_band_check(struct rsi_common *common,
-		   struct ieee80211_channel *curchan)
+int rsi_band_check(struct rsi_common *common, enum nl80211_band band)
 {
 	struct rsi_hw *adapter = common->priv;
 	struct ieee80211_hw *hw = adapter->hw;
 	u8 prev_bw = common->channel_width;
 	u8 prev_ep = common->endpoint;
 	int status = 0;
+  bool skip               = 0;
 
-	if (common->band != curchan->band) {
+  if (common->band != band) {
 		common->rf_reset = 1;
-		common->band = curchan->band;
+    common->band     = band;
 	}
-
-	if ((hw->conf.chandef.width == NL80211_CHAN_WIDTH_20_NOHT) ||
-	    (hw->conf.chandef.width == NL80211_CHAN_WIDTH_20))
+  if (common->driver_mode == RF_EVAL_MODE_ON) {
+    switch (adapter->per_params.per_ch_bw) {
+      case 0:
+        common->channel_width = BW_20MHZ;
+        break;
+      case 1:
+      case 2:
+      case 4:
+      case 6:
+        common->channel_width = BW_40MHZ;
+        break;
+      case 5:
+        common->channel_width = BW_5MHZ;
+        break;
+      case 7:
+        common->channel_width = BW_10MHZ;
+        break;
+      default:
+        redpine_dbg(ERR_ZONE, "%s line %d Invalid BW settings\n", __func__, __LINE__);
+        return -1;
+    }
+    if (DEV_MODEL_9116) {
+      redpine_dbg(INFO_ZONE, "%s: skipping this for 9116 \n", __func__);
+      skip = 1;
+    }
+  } else {
+    if ((hw->conf.chandef.width == NL80211_CHAN_WIDTH_20_NOHT) || (hw->conf.chandef.width == NL80211_CHAN_WIDTH_20))
 		common->channel_width = BW_20MHZ;
 	else
 		common->channel_width = BW_40MHZ;
-
+  }
 	if (common->band == NL80211_BAND_2GHZ) {
 		if (common->channel_width)
 			common->endpoint = EP_2GHZ_40MHZ;
@@ -1645,6 +1608,8 @@ int rsi_band_check(struct rsi_common *common,
 		else
 			common->endpoint = EP_5GHZ_20MHZ;
 	}
+  if (skip)
+    return 0;
 
 	if (common->endpoint != prev_ep) {
 		status = rsi_program_bb_rf(common);
@@ -1672,6 +1637,10 @@ void rsi_apply_carcalla_power_values(struct rsi_hw *adapter,
 {
 	u16 max_power = 20;
 
+#ifdef CONFIG_STA_PLUS_AP
+  if (!vif)
+    return -ENODEV;
+#endif
 	if (!conf_is_ht(&adapter->hw->conf)) {
 		if (vif->bss_conf.basic_rates == 0xf) {
 			if (channel->hw_value == 12)
@@ -1717,11 +1686,16 @@ void rsi_apply_carcalla_power_values(struct rsi_hw *adapter,
  *
  * Return: 0 on success, corresponding error code on failure.
  */
-int rsi_set_channel(struct rsi_common *common,
-		    struct ieee80211_channel *channel)
+#ifndef CONFIG_STA_PLUS_AP
+int rsi_set_channel(struct rsi_common *common, struct ieee80211_channel *channel)
+#else
+int rsi_set_channel(struct rsi_common *common, struct ieee80211_channel *channel, struct ieee80211_vif *vif)
+#endif
 {
 	struct rsi_hw *adapter = common->priv;
-	struct ieee80211_vif *vif = adapter->vifs[adapter->sc_nvifs - 1];
+#ifndef CONFIG_STA_PLUS_AP
+   struct ieee80211_vif *vif = adapter->vifs[adapter->sc_nvifs - 1];
+#endif
 	struct sk_buff *skb = NULL;
 	struct rsi_mac_frame *mgmt_frame;
 
@@ -1753,33 +1727,27 @@ int rsi_set_channel(struct rsi_common *common,
 	mgmt_frame->desc_word[5] =
 		cpu_to_le16((char)(channel->max_antenna_gain));
 #endif
-	if ((vif->type == NL80211_IFTYPE_AP && adapter->auto_chan_sel) &&
-		(adapter->idx < adapter->n_channels)) {
+  if ((vif && vif->type == NL80211_IFTYPE_AP && adapter->auto_chan_sel) && (adapter->idx < adapter->n_channels)) {
 		mgmt_frame->desc_word[2] = cpu_to_le16(TIMER_ENABLE);
 		mgmt_frame->desc_word[3] = cpu_to_le16(ACS_TIMEOUT_TYPE);
 		mgmt_frame->desc_word[3] |= cpu_to_le16(ACS_TIMEOUT_TIME << 8);
 		adapter->rsi_survey[adapter->idx].channel = channel;
 	}
-	mgmt_frame->desc_word[4] |=
-		cpu_to_le16(common->antenna_gain[0] << 8);
-	mgmt_frame->desc_word[5] =
-		cpu_to_le16(common->antenna_gain[1]);
+  mgmt_frame->desc_word[4] |= cpu_to_le16(common->antenna_gain[0] << 8);
+  mgmt_frame->desc_word[5] = cpu_to_le16(common->antenna_gain[1]);
 
-	mgmt_frame->desc_word[7] = cpu_to_le16(PUT_BBP_RESET |
-					       BBP_REG_WRITE |
-					       (RSI_RF_TYPE << 4));
+  mgmt_frame->desc_word[7] = cpu_to_le16(PUT_BBP_RESET | BBP_REG_WRITE | (RSI_RF_TYPE << 4));
 
-	if ((channel->flags & IEEE80211_CHAN_NO_IR) ||
-	    (channel->flags & IEEE80211_CHAN_RADAR)) {
+  if ((channel->flags & IEEE80211_CHAN_NO_IR) || (channel->flags & IEEE80211_CHAN_RADAR)) {
 		mgmt_frame->desc_word[4] |= BIT(15);
 	} else {
 		if (common->tx_power < channel->max_power)
-			mgmt_frame->desc_word[6] =
-				cpu_to_le16(common->tx_power);
+      mgmt_frame->desc_word[6] = cpu_to_le16(common->tx_power);
 		else
-			mgmt_frame->desc_word[6] =
-				cpu_to_le16(channel->max_power);
+      mgmt_frame->desc_word[6] = cpu_to_le16(channel->max_power);
 	}
+  if (common->driver_mode == RF_EVAL_MODE_ON)
+    mgmt_frame->desc_word[6] = cpu_to_le16(adapter->per_params.power);
 	if (common->driver_mode == SNIFFER_MODE)
 		mgmt_frame->desc_word[6] = cpu_to_le16(TX_PWR_IN_SNIFFER_MODE);
 #ifdef CONFIG_CARACALLA_BOARD
@@ -1885,16 +1853,13 @@ int rsi_send_vap_dynamic_update(struct rsi_common *common)
 #ifdef CONFIG_REDPINE_WOW
 //	if (common->suspend_flag) {
 	if (1) {
-		dynamic_frame->desc_word[6] =
-			cpu_to_le16(24); /* bmiss_threshold */
-		dynamic_frame->frame_body.keep_alive_period =
-			cpu_to_le16(5);
+    dynamic_frame->desc_word[6]                 = cpu_to_le16(24); /* bmiss_threshold */
+    dynamic_frame->frame_body.keep_alive_period = cpu_to_le16(5);
 	} else
 		dynamic_frame->frame_body.keep_alive_period = cpu_to_le16(90);
 #else
 	dynamic_frame->frame_body.keep_alive_period = cpu_to_le16(90);
-	dynamic_frame->desc_word[6] =
-		cpu_to_le16(HW_BMISS_THRESHOLD); /* bmiss_threshold */
+  dynamic_frame->desc_word[6]                 = cpu_to_le16(HW_BMISS_THRESHOLD); /* bmiss_threshold */
 #endif
 
 	dynamic_frame->desc_word[3] = cpu_to_le32(common->use_protection ? BIT(1) : 0);/* Self cts enable */
@@ -1908,6 +1873,7 @@ int rsi_send_vap_dynamic_update(struct rsi_common *common)
 		dynamic_frame->desc_word[3] |= cpu_to_le16(BIT(0));/* fixed rate */
 		dynamic_frame->frame_body.data_rate = cpu_to_le16(common->fixed_rate);
 	}
+
 
 	dynamic_frame->desc_word[7] |= cpu_to_le16((0 << 8)); /* vap id */
 
@@ -2041,14 +2007,21 @@ static u32 evaluate_moderate_rateindex(u16 *bitrate, u32 moderate_rate, u32 rate
  *
  * Return: 0 on success, corresponding error code on failure.
  */
+#ifndef CONFIG_STA_PLUS_AP
+static int rsi_send_auto_rate_request(struct rsi_common *common, struct ieee80211_sta *sta, u16 sta_id)
+#else
 static int rsi_send_auto_rate_request(struct rsi_common *common,
 				      struct ieee80211_sta *sta,
-				      u16 sta_id)
+                                      u16 sta_id,
+                                      struct ieee80211_vif *vif)
+#endif
 {
+#ifndef CONFIG_STA_PLUS_AP
 	struct ieee80211_vif *vif = common->priv->vifs[0];
+#endif
 	struct sk_buff *skb;
 	struct rsi_auto_rate *auto_rate;
-	int ii = 0, jj = 0, kk = 0, m = 0, n = 0;
+  int ii = 0, jj = 0, kk = 0, m = 0, n = 0, last_non_aggr_rate = 0;
 	struct ieee80211_hw *hw = common->priv->hw;
 	u8 band = hw->conf.chandef.chan->band;
 	u8 rate_table_sz = 0;
@@ -2057,10 +2030,22 @@ static int rsi_send_auto_rate_request(struct rsi_common *common,
 	u32 rate_bitmap = 0;
 	u16 *selected_rates, *bitrate, min_rate;
 	bool is_ht = false, is_sgi = false;
+#ifdef CONFIG_STA_PLUS_AP
+  struct vif_priv *vif_info = (struct vif_priv *)vif->drv_priv;
+#endif
+  struct rsi_sta *sta_info = NULL;
 
 	redpine_dbg(INT_MGMT_ZONE,
 			"<===== SENDING AUTO_RATE_IND FRAME =====>\n");
 
+  if (!sta) {
+#ifdef CONFIG_STA_PLUS_AP
+    sta = common->stations[STA_PEER].sta;
+#else
+    sta    = common->stations[RSI_MAX_ASSOC_STAS].sta;
+#endif
+  }
+  sta_info = (struct rsi_sta *)sta->drv_priv;
 	skb = dev_alloc_skb(MAX_MGMT_PKT_SIZE);
 	if (!skb) {
 		redpine_dbg(ERR_ZONE, "%s: Failed in allocation of skb\n",
@@ -2097,13 +2082,17 @@ static int rsi_send_auto_rate_request(struct rsi_common *common,
 
 	if (vif->type == NL80211_IFTYPE_STATION) {
 		rate_bitmap = common->bitrate_mask[band];
+#ifndef CONFIG_STA_PLUS_AP
 		is_ht = common->vif_info[0].is_ht;
 		is_sgi = common->vif_info[0].sgi;
+#else
+    is_ht  = vif_info->is_ht;
+    is_sgi = vif_info->sgi;
+#endif
 	} else {
 		rate_bitmap = sta->supp_rates[band];
 		is_ht = sta->ht_cap.ht_supported;
-		if ((sta->ht_cap.cap & IEEE80211_HT_CAP_SGI_20) ||
-				(sta->ht_cap.cap & IEEE80211_HT_CAP_SGI_40))
+    if ((sta->ht_cap.cap & IEEE80211_HT_CAP_SGI_20) || (sta->ht_cap.cap & IEEE80211_HT_CAP_SGI_40))
 			is_sgi = true;
 	}
 	if(band == NL80211_BAND_5GHZ) {
@@ -2205,6 +2194,9 @@ static int rsi_send_auto_rate_request(struct rsi_common *common,
 			cpu_to_le16(auto_rate->supported_rates[ii-1]);
 		bitrate[n] = bitrate[n - 1];
 	}
+  last_non_aggr_rate           = ii - 1;
+  sta_info->min_supported_rate = auto_rate->supported_rates[last_non_aggr_rate];
+
 	/* loading HT rates in the bottom half of the auto rate table */
 	if (is_ht) {
 		kk = ARRAY_SIZE(rsi_mcsrates) - 1;
@@ -2220,10 +2212,8 @@ static int rsi_send_auto_rate_request(struct rsi_common *common,
 	}
 	/*Stuffing the unfilled entries with min rate*/
 	for (; ii < 2 * rate_table_sz; ii++) {
-		auto_rate->supported_rates[ii] =
-			cpu_to_le16(rsi_mcsrates[0]);
+      auto_rate->supported_rates[ii] = cpu_to_le16(auto_rate->supported_rates[last_non_aggr_rate]);
 	}
-
 	auto_rate->num_supported_rates = cpu_to_le16(rate_table_sz * 2);
 	auto_rate->moderate_rate_inx = evaluate_moderate_rateindex(bitrate, moderate_rate_inx, rate_table_sz);;
 	redpine_dbg(INT_MGMT_ZONE, "moderate rate index is %d\n", auto_rate->moderate_rate_inx);
@@ -2251,8 +2241,7 @@ static int rsi_send_auto_rate_request(struct rsi_common *common,
  *
  * Return: 0 on success, corresponding error code on failure.
  */
-void rsi_validate_bgscan_channels(struct rsi_hw *adapter,
-				  struct bgscan_config_params *params)
+void rsi_validate_bgscan_channels(struct rsi_hw *adapter, struct bgscan_config_params *params)
 {
 	struct ieee80211_supported_band *sband;
 	struct ieee80211_channel *ch;
@@ -2265,11 +2254,8 @@ void rsi_validate_bgscan_channels(struct rsi_hw *adapter,
 	for (cnt = 0; cnt < params->num_user_channels; cnt++) {
 		ch_num = params->user_channels[cnt];
 
-		if ((ch_num < 1) ||
-		    ((ch_num > 14) && (ch_num < 36)) ||
-		    ((ch_num > 64) && (ch_num < 100)) ||
-		    ((ch_num > 140) && (ch_num < 149)) ||
-		    (ch_num > 165))
+    if ((ch_num < 1) || ((ch_num > 14) && (ch_num < 36)) || ((ch_num > 64) && (ch_num < 100))
+        || ((ch_num > 140) && (ch_num < 149)) || (ch_num > 165))
 			continue;
 		if ((ch_num >= 36) && (ch_num < 149) && (ch_num % 4))
 			continue;
@@ -2343,20 +2329,16 @@ int rsi_send_bgscan_params(struct rsi_common *common, int enable)
 
 	bgscan = (struct rsi_bgscan_params *)skb->data;
 
-	bgscan->desc_word[0] = cpu_to_le16((frame_len - FRAME_DESC_SZ) |
-					   (RSI_WIFI_MGMT_Q << 12));
+  bgscan->desc_word[0] = cpu_to_le16((frame_len - FRAME_DESC_SZ) | (RSI_WIFI_MGMT_Q << 12));
 	bgscan->desc_word[1] = cpu_to_le16(BG_SCAN_PARAMS);
 
 	bgscan->bgscan_threshold = cpu_to_le16(info->bgscan_threshold);
 	bgscan->roam_threshold = cpu_to_le16(info->roam_threshold);
 	if (enable) {
-		bgscan->bgscan_periodicity =
-			cpu_to_le16(info->bgscan_periodicity);
+    bgscan->bgscan_periodicity = cpu_to_le16(info->bgscan_periodicity);
 	}
-	bgscan->active_scan_duration =
-			cpu_to_le16(info->active_scan_duration);
-	bgscan->passive_scan_duration =
-			cpu_to_le16(info->passive_scan_duration);
+  bgscan->active_scan_duration  = cpu_to_le16(info->active_scan_duration);
+  bgscan->passive_scan_duration = cpu_to_le16(info->passive_scan_duration);
 	bgscan->two_probe = info->two_probe;
 
 	if (!enable) {
@@ -2367,15 +2349,11 @@ int rsi_send_bgscan_params(struct rsi_common *common, int enable)
 
 	if (common->debugfs_bgscan) {
 		bgscan->num_bg_channels = common->bgscan_info.debugfs_bg_channels;
-		memcpy(bgscan->channels2scan,
-			common->bgscan_info.debugfs_channels,
-			bgscan->num_bg_channels * 2);
+    memcpy(bgscan->channels2scan, common->bgscan_info.debugfs_channels, bgscan->num_bg_channels * 2);
 	} else {
 		if (common->bgscan_info.num_user_channels > MAX_BG_CHAN_FROM_USER) {
 			if (!common->send_initial_bgscan_chan) {
-				memcpy(bgscan->channels2scan,
-						info->channels2scan,
-						MAX_BG_CHAN_FROM_USER * 2);
+        memcpy(bgscan->channels2scan, info->channels2scan, MAX_BG_CHAN_FROM_USER * 2);
 				bgscan->num_bg_channels = MAX_BG_CHAN_FROM_USER;
 				common->send_initial_bgscan_chan = true;
 			} else {
@@ -2386,9 +2364,7 @@ int rsi_send_bgscan_params(struct rsi_common *common, int enable)
 				common->send_initial_bgscan_chan = false;
 			}
 		} else {
-			memcpy(bgscan->channels2scan,
-					info->channels2scan,
-					info->num_bg_channels * 2);
+      memcpy(bgscan->channels2scan, info->channels2scan, info->num_bg_channels * 2);
 			bgscan->num_bg_channels = info->num_bg_channels;
 		}
 	}
@@ -2415,9 +2391,13 @@ int rsi_send_bgscan_probe_req(struct rsi_common *common)
 	u16 pbreq_len = 0;
 	struct sk_buff *probereq_skb;
 	void *temp_buf;
-	struct rsi_hw *adapter = common->priv;
-	struct cfg80211_scan_request *scan_req = common->scan_request;
-	struct ieee80211_vif *vif = adapter->vifs[adapter->sc_nvifs - 1];
+#ifndef CONFIG_STA_PLUS_AP
+   struct rsi_hw *adapter    = common->priv;
+   struct ieee80211_vif *vif = adapter->vifs[adapter->sc_nvifs - 1];
+#else
+  struct ieee80211_vif *sta_vif = rsi_get_sta_vif(common->priv);
+#endif
+  struct cfg80211_scan_request *scan_req = common->scan_request;
 
 	redpine_dbg(MGMT_TX_ZONE,
 		"<==== Sending bgscan probe req frame ====>\n");
@@ -2426,13 +2406,24 @@ int rsi_send_bgscan_probe_req(struct rsi_common *common)
 	if (!skb)
 		return -ENOMEM;
 	memset(skb->data, 0, frame_len + len);
-	if (!vif)
+#ifndef CONFIG_STA_PLUS_AP
+   if (!vif)
+#else
+  if (!sta_vif)
+#endif
 		return -EINVAL;
 
 	bgscan = (struct rsi_bgscan_probe *)skb->data;
 
 	bgscan->desc_word[1] = cpu_to_le16(BG_SCAN_PROBE_REQ);
-	bgscan->flags = cpu_to_le16(HOST_BG_SCAN_TRIG);
+#ifndef CONFIG_STA_PLUS_AP
+   bgscan->flags = cpu_to_le16(HOST_BG_SCAN_TRIG);
+#else
+  if (common->vap_mode == CONCURRENT)
+    bgscan->flags = cpu_to_le16(HOST_BG_SCAN_TRIG);
+  else
+    bgscan->flags = cpu_to_le16(BG_SCAN_TRIG);
+#endif
 	if (common->band == NL80211_BAND_5GHZ) {
 		bgscan->mgmt_rate = cpu_to_le16(RSI_RATE_6);
 		bgscan->channel_num = cpu_to_le16(40);
@@ -2444,31 +2435,36 @@ int rsi_send_bgscan_probe_req(struct rsi_common *common)
 	bgscan->channel_scan_time = cpu_to_le16(20);
 	if (common->bgscan_info.two_probe && common->bgscan_ssid_len) {
 #if LINUX_VERSION_CODE <= KERNEL_VERSION(3, 18, 140)
-		probereq_skb = ieee80211_probereq_get(common->priv->hw,
-						      vif,
-						      common->bgscan_ssid,
-						      common->bgscan_ssid_len,
-						      scan_req->ie_len);
+    probereq_skb =
+#ifndef CONFIG_STA_PLUS_AP
+      ieee80211_probereq_get(common->priv->hw, vif, common->bgscan_ssid, common->bgscan_ssid_len, scan_req->ie_len);
+#else
+      ieee80211_probereq_get(common->priv->hw, sta_vif, common->bgscan_ssid, common->bgscan_ssid_len, scan_req->ie_len);
+#endif
 #else
 		probereq_skb = ieee80211_probereq_get(common->priv->hw,
+#ifndef CONFIG_STA_PLUS_AP
 						      vif->addr,
+#else
+                                          sta_vif->addr,
+#endif
 						      common->bgscan_ssid,
 						      common->bgscan_ssid_len,
 						      scan_req->ie_len);
 #endif
 	} else {
 #if LINUX_VERSION_CODE <= KERNEL_VERSION(3, 18, 140)
-		probereq_skb = ieee80211_probereq_get(common->priv->hw,
-						      vif,
-						      NULL,
-						      0,
-						      scan_req->ie_len);
+#ifndef CONFIG_STA_PLUS_AP
+    probereq_skb = ieee80211_probereq_get(common->priv->hw, vif, NULL, 0, scan_req->ie_len);
 #else
-		probereq_skb = ieee80211_probereq_get(common->priv->hw,
-						      vif->addr,
-						      NULL,
-						      0,
-						      scan_req->ie_len);
+    probereq_skb = ieee80211_probereq_get(common->priv->hw, sta_vif, NULL, 0, scan_req->ie_len);
+#endif
+#else
+#ifndef CONFIG_STA_PLUS_AP
+    probereq_skb  = ieee80211_probereq_get(common->priv->hw, vif->addr, NULL, 0, scan_req->ie_len);
+#else
+    probereq_skb = ieee80211_probereq_get(common->priv->hw, sta_vif->addr, NULL, 0, scan_req->ie_len);
+#endif
 #endif
 	}
 	if (!probereq_skb) {
@@ -2481,11 +2477,9 @@ int rsi_send_bgscan_probe_req(struct rsi_common *common)
 	}
 	pbreq_len = probereq_skb->len;
 	bgscan->probe_req_length = pbreq_len;
-	memcpy(&skb->data[frame_len], probereq_skb->data,
-			probereq_skb->len);
+  memcpy(&skb->data[frame_len], probereq_skb->data, probereq_skb->len);
 	dev_kfree_skb(probereq_skb);
-	bgscan->desc_word[0] = cpu_to_le16((frame_len - FRAME_DESC_SZ + pbreq_len) |
-					   (RSI_WIFI_MGMT_Q << 12));
+  bgscan->desc_word[0] = cpu_to_le16((frame_len - FRAME_DESC_SZ + pbreq_len) | (RSI_WIFI_MGMT_Q << 12));
 
 	skb_put(skb, frame_len + pbreq_len);
 	rsi_hex_dump(MGMT_TX_ZONE, "Bgscan Probe_Req", skb->data, skb->len);
@@ -2512,21 +2506,29 @@ void rsi_inform_bss_status(struct rsi_common *common,
 			   u8 qos_enable,
 			   u16 aid,
 			   struct ieee80211_sta *sta,
-			   u16 sta_id, u16 assoc_cap)
+                           u16 sta_id,
+#ifndef CONFIG_STA_PLUS_AP
+                           u16 assoc_cap)
+#else
+                           u16 assoc_cap,
+                           struct ieee80211_vif *vif)
+#endif
 {
 	if (status) {
 		if (opmode == STA_OPMODE)
 			common->hw_data_qs_blocked = true;
-		rsi_send_sta_notify_frame(common,
-					  opmode,
-					  STA_CONNECTED,
-					  bssid,
-					  qos_enable,
-					  aid,
-					  sta_id);
+#ifndef CONFIG_STA_PLUS_AP
+    rsi_send_sta_notify_frame(common, opmode, STA_CONNECTED, bssid, qos_enable, aid, sta_id);
+#else
+    rsi_send_sta_notify_frame(common, opmode, STA_CONNECTED, bssid, qos_enable, aid, sta_id, vif);
+#endif
 		if (common->min_rate == 0xffff) {
 			redpine_dbg(INFO_ZONE, "Send auto rate request\n");
-			rsi_send_auto_rate_request(common, sta, sta_id);
+#ifndef CONFIG_STA_PLUS_AP
+      rsi_send_auto_rate_request(common, sta, sta_id);
+#else
+      rsi_send_auto_rate_request(common, sta, sta_id, vif);
+#endif
 		}
 		if (opmode == STA_OPMODE) {
 			rsi_load_radio_caps(common);
@@ -2543,16 +2545,18 @@ void rsi_inform_bss_status(struct rsi_common *common,
 	} else {
 		if (opmode == STA_OPMODE)
 			common->hw_data_qs_blocked = true;
+    if (common->priv->traffic_timer.function) {
+      del_timer(&common->priv->traffic_timer);
+      redpine_dbg(INFO_ZONE, "Removed Traffic Timer\n");
+    }
 #ifdef CONFIG_REDPINE_WOW
 		if (!(common->wow_flags & RSI_WOW_ENABLED)) {
 #endif
-		rsi_send_sta_notify_frame(common,
-					  opmode,
-					  STA_DISCONNECTED,
-					  bssid,
-					  qos_enable,
-					  aid,
-					  sta_id);
+#ifndef CONFIG_STA_PLUS_AP
+      rsi_send_sta_notify_frame(common, opmode, STA_DISCONNECTED, bssid, qos_enable, aid, sta_id);
+#else
+    rsi_send_sta_notify_frame(common, opmode, STA_DISCONNECTED, bssid, qos_enable, aid, sta_id, vif);
+#endif
 #ifdef CONFIG_REDPINE_WOW
 		}
 #endif
@@ -2638,12 +2642,20 @@ int rsi_send_block_unblock_frame(struct rsi_common *common, bool block_event)
 	if (block_event == true) {
 		redpine_dbg(INFO_ZONE, "blocking the data qs\n");
 		mgmt_frame->desc_word[4] = cpu_to_le16(0xf);
+#ifndef CONFIG_STA_PLUS_AP
 		mgmt_frame->desc_word[4] |= cpu_to_le16(0xf << 4);
+#endif
 	} else {
 		redpine_dbg(INFO_ZONE, "unblocking the data qs\n");
 		mgmt_frame->desc_word[5] = cpu_to_le16(0xf);
+#ifndef CONFIG_STA_PLUS_AP
 		mgmt_frame->desc_word[5] |= cpu_to_le16(0xf << 4);
+#endif
 	}
+#ifdef CONFIG_STA_PLUS_AP
+  // ! Unblocking AP queues
+  mgmt_frame->desc_word[5] |= cpu_to_le16(0xf << 4);
+#endif
 
 	skb_put(skb, FRAME_DESC_SZ);
 	if (block_event == true) {
@@ -2704,7 +2716,12 @@ EXPORT_SYMBOL_GPL(rsi_send_rx_filter_frame);
 int rsi_send_ps_request(struct rsi_hw *adapter, bool enable)
 {
 	struct rsi_common *common = adapter->priv;
-	struct ieee80211_bss_conf *bss;
+#ifndef CONFIG_STA_PLUS_AP
+   struct ieee80211_bss_conf *bss;
+#else
+  struct ieee80211_vif *sta_vif = rsi_get_sta_vif(common->priv);
+  struct ieee80211_bss_conf *sta_bss;
+#endif
 	struct rsi_request_ps *ps = NULL;
 	struct rsi_ps_info *ps_info = NULL;
 	struct sk_buff *skb = NULL;
@@ -2721,8 +2738,7 @@ int rsi_send_ps_request(struct rsi_hw *adapter, bool enable)
 	ps = (struct rsi_request_ps *)&skb->data[0];
 	ps_info = &adapter->ps_info;
 
-	ps->desc_word[0] = cpu_to_le16((frame_len - FRAME_DESC_SZ) |
-				       (RSI_WIFI_MGMT_Q << 12));
+  ps->desc_word[0] = cpu_to_le16((frame_len - FRAME_DESC_SZ) | (RSI_WIFI_MGMT_Q << 12));
 	ps->desc_word[1] = cpu_to_le16(WAKEUP_SLEEP_REQUEST);
 	if (enable) {
 		ps->ps_sleep.enable = 1;
@@ -2735,10 +2751,10 @@ int rsi_send_ps_request(struct rsi_hw *adapter, bool enable)
 
 	if (common->uapsd_bitmap) {
 //		ps->ps_mimic_support = 1;
-		ps->ps_uapsd_acs = common->uapsd_bitmap;
-		ps->ps_uapsd_acs |= (adapter->hw->uapsd_max_sp_len <<
-				    IEEE80211_WMM_IE_STA_QOSINFO_SP_SHIFT) |
-				    IEEE80211_WMM_IE_STA_QOSINFO_AC_MASK;
+    /* HW enables U-APSD on all ACs. Doesn't support enabling for specific AC.
+       Hence it is recommanded to configure uapsd_bitmap to 0x0F always */
+    ps->ps_uapsd_acs = common->uapsd_bitmap & IEEE80211_WMM_IE_STA_QOSINFO_AC_MASK;
+    ps->ps_uapsd_acs |= (adapter->hw->uapsd_max_sp_len << IEEE80211_WMM_IE_STA_QOSINFO_SP_SHIFT);
 		ps->ps_uapsd_wakeup_period = ps_info->uapsd_wakeup_period;
 	}
 	ps->ps_sleep.sleep_type = ps_info->sleep_type;
@@ -2749,9 +2765,18 @@ int rsi_send_ps_request(struct rsi_hw *adapter, bool enable)
 
 	if (adapter->sc_nvifs == 0) {
 		assoc = false;
-	} else {
+#ifdef CONFIG_STA_PLUS_AP
+  } else if (!sta_vif) {
+    assoc = true;
+#endif
+   } else {
+#ifndef CONFIG_STA_PLUS_AP
 		bss = &adapter->vifs[0]->bss_conf;
 		if (bss->assoc)
+#else
+    sta_bss = &sta_vif->bss_conf;
+    if (sta_bss->assoc)
+#endif
 			assoc = true;
 		else
 			assoc = false;
@@ -2825,9 +2850,7 @@ int rsi_get_channel_load_meas(struct rsi_common *common,
 
 	cmd_frame = (struct rsi_mac_frame *)skb->data;
 
-	channel_width = ieee80211_chan_to_bw(common->priv,
-					     chl_meas.regulatory_class,
-					     chl_meas.channel_num);
+  channel_width = ieee80211_chan_to_bw(common->priv, chl_meas.regulatory_class, chl_meas.channel_num);
 
 	dfs = is_dfs_channel(common->priv, chl_meas.channel_num);
 
@@ -2870,8 +2893,7 @@ int rsi_get_channel_load_meas(struct rsi_common *common,
 	cmd_frame->desc_word[1] = cpu_to_le16(RADIO_MEASUREMENT_REQ);
 	cmd_frame->desc_word[2] = cpu_to_le16(chl_meas.meas_type << 8);
 	cmd_frame->desc_word[3] = cpu_to_le16(chl_meas.meas_req_mode);
-	cmd_frame->desc_word[3] |=
-		cpu_to_le16(((u16)chl_meas.channel_num) << 8);
+  cmd_frame->desc_word[3] |= cpu_to_le16(((u16)chl_meas.channel_num) << 8);
 	cmd_frame->desc_word[4] = cpu_to_le16(chl_meas.meas_duration);
 	cmd_frame->desc_word[5] = cpu_to_le16(chl_meas.rand_interval);
 	cmd_frame->desc_word[6] = cpu_to_le16(dfs << 8);
@@ -2882,8 +2904,7 @@ int rsi_get_channel_load_meas(struct rsi_common *common,
 	return rsi_send_internal_mgmt_frame(common, skb);
 }
 
-int rsi_get_frame_meas(struct rsi_common *common,
-		       struct rsi_frame_meas_params params)
+int rsi_get_frame_meas(struct rsi_common *common, struct rsi_frame_meas_params params)
 {
 	struct rsi_frame_meas_req *cmd_frame;
 	struct sk_buff *skb;
@@ -2899,9 +2920,7 @@ int rsi_get_frame_meas(struct rsi_common *common,
 	memset(skb->data, 0, sizeof(*cmd_frame));
 	cmd_frame = (struct rsi_frame_meas_req *)skb->data;
 
-	channel_width = ieee80211_chan_to_bw(common->priv,
-					     params.mp.regulatory_class,
-					     params.mp.channel_num);
+  channel_width = ieee80211_chan_to_bw(common->priv, params.mp.regulatory_class, params.mp.channel_num);
 	if (channel_width == RSI_BW_5)
 		channel_width = 0;
 	else if (channel_width == RSI_BW_10)
@@ -2986,8 +3005,7 @@ int rsi_get_beacon_meas(struct rsi_common *common,
 	beacon_req->desc_word[1] |= cpu_to_le16(RADIO_MEASUREMENT_REQ);
 	beacon_req->desc_word[2] = cpu_to_le16(params.mp.meas_type << 8);
 	beacon_req->desc_word[3] = cpu_to_le16(params.mp.meas_req_mode);
-	beacon_req->desc_word[3] |=
-		cpu_to_le16(((u16)params.mp.channel_num) << 8);
+  beacon_req->desc_word[3] |= cpu_to_le16(((u16)params.mp.channel_num) << 8);
 	beacon_req->desc_word[4] = cpu_to_le16(params.mp.meas_duration);
 	beacon_req->desc_word[5] = cpu_to_le16(params.mp.rand_interval);
 	beacon_req->desc_word[6] = cpu_to_le16(dfs << 8); /* DFS chan */
@@ -3076,7 +3094,11 @@ int rsi_send_wowlan_request(struct rsi_common *common, u16 flags,
 }
 #endif
 
+#ifndef CONFIG_STA_PLUS_AP
 int rsi_send_beacon(struct rsi_common *common)
+#else
+int rsi_send_beacon(struct rsi_common *common, struct ieee80211_vif *vif)
+#endif
 {
 	struct sk_buff *skb = NULL;
 	u8 dword_align_bytes = 0;
@@ -3091,7 +3113,11 @@ int rsi_send_beacon(struct rsi_common *common)
 	if (dword_align_bytes) {
 		skb_pull(skb, (64 - dword_align_bytes));
 	}
-	if (rsi_prepare_beacon(common, skb)) {
+#ifndef CONFIG_STA_PLUS_AP
+  if (rsi_prepare_beacon(common, skb)) {
+#else
+  if (rsi_prepare_beacon(common, skb, vif)) {
+#endif
 		redpine_dbg(ERR_ZONE, "Failed to prepare beacon\n");
 		return -EINVAL;
 	}
@@ -3101,6 +3127,37 @@ int rsi_send_beacon(struct rsi_common *common)
 		"%s: Added to beacon queue\n", __func__);
 
 	return 0;
+}
+
+int rsi_update_wlan_gain_table(struct rsi_hw *adapter, struct nlmsghdr *nlh, int payload_len)
+{
+	struct rsi_common *common = adapter->priv;
+	struct sk_buff *skb;
+	u16 frame_len                    = payload_len;
+	struct rsi_mac_frame *gain_table = NULL;
+
+	redpine_dbg(INT_MGMT_ZONE, "<=== Update WLAN Gain table ===>\n");
+
+	skb = dev_alloc_skb(FRAME_DESC_SZ + frame_len);
+	if (!skb)
+		return -ENOMEM;
+
+	memset(skb->data, 0, FRAME_DESC_SZ + frame_len);
+
+	gain_table = (struct rsi_mac_frame *)skb->data;
+
+	gain_table->desc_word[0] = cpu_to_le16(frame_len | (RSI_WIFI_MGMT_Q <<
+							    12));
+	gain_table->desc_word[1] = cpu_to_le16(WLAN_GAIN_TABLE_UPDATE);
+	skb->priority            = MGMT_SOFT_Q;
+	memcpy(&skb->data[FRAME_DESC_SZ], nlmsg_data(nlh) + FRAME_DESC_SZ,
+	       payload_len);
+	skb_put(skb, frame_len + FRAME_DESC_SZ);
+
+	rsi_hex_dump(INT_MGMT_ZONE, "GAIN TABLE UPDATE", skb->data,
+		     skb->len);
+
+	return rsi_send_internal_mgmt_frame(common, skb);
 }
 
 #if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 20, 17)
@@ -3150,10 +3207,7 @@ static int init_channel_timer(struct rsi_hw *adapter, u32 timeout)
  * @param  Indicates LMAC/UMAC Q number.
  * @return 0 if success else -1.
  */
-int rsi_send_probe_request(struct rsi_common *common,
-			   struct cfg80211_scan_request *scan_req,
-			   u8 n_ssid,
-			   u8 channel)
+int rsi_send_probe_request(struct rsi_common *common, struct cfg80211_scan_request *scan_req, u8 n_ssid, u8 channel)
 {
 	struct cfg80211_ssid *ssid_info;
 	struct ieee80211_tx_info *info;
@@ -3164,7 +3218,13 @@ int rsi_send_probe_request(struct rsi_common *common,
 	u32 len = 0;
 	u8 ie_ssid_len;
 	u8 q_num;
-
+#ifdef CONFIG_STA_PLUS_AP
+  struct ieee80211_vif *sta_vif = rsi_get_sta_vif(common->priv);
+  if (!sta_vif) {
+    redpine_dbg(ERR_ZONE, "%s: sta_vif is NULL\n", __func__);
+    return 0;
+  }
+#endif
 	if (common->priv->sc_nvifs <= 0)
 		return 0;
 	if (!scan_req)
@@ -3197,12 +3257,15 @@ int rsi_send_probe_request(struct rsi_common *common,
 	*/
 
 	hdr = (struct ieee80211_hdr *)skb->data;
-	hdr->frame_control = cpu_to_le16(IEEE80211_FTYPE_MGMT | 
-					 IEEE80211_STYPE_PROBE_REQ);
+  hdr->frame_control = cpu_to_le16(IEEE80211_FTYPE_MGMT | IEEE80211_STYPE_PROBE_REQ);
 	hdr->duration_id = 0x0;
 	memset(hdr->addr1, 0xff, ETH_ALEN);
 	memset(hdr->addr3, 0xFF, 6);
+#ifndef CONFIG_STA_PLUS_AP
 	memcpy(hdr->addr2, common->mac_addr, ETH_ALEN);
+#else
+  memcpy(hdr->addr2, sta_vif->addr, ETH_ALEN);
+#endif
 	hdr->seq_ctrl = 0x00;
 	pos += MIN_802_11_HDR_LEN; 
 
@@ -3224,7 +3287,7 @@ int rsi_send_probe_request(struct rsi_common *common,
        
 	if ((common->iface_down == true))
 		goto out;
-#if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 20, 17)
+#if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 20, 17) || defined(OFFLOAD_SCAN_TO_DEVICE)
 	if (!common->scan_in_prog)
 		goto out;
 #endif
@@ -3233,7 +3296,11 @@ int rsi_send_probe_request(struct rsi_common *common,
 	tx_params = (struct skb_info *)info->driver_data;
 	tx_params->internal_hdr_size = skb_headroom(skb);
 #ifndef CONFIG_REDPINE_P2P
-	info->control.vif = common->priv->vifs[0];
+#ifndef CONFIG_STA_PLUS_AP
+   info->control.vif = common->priv->vifs[0];
+#else
+  info->control.vif = sta_vif;
+#endif
 	if (!info->control.vif) {
 		redpine_dbg(ERR_ZONE,
 			"%s: VIF is NULL\n", __func__);
@@ -3265,20 +3332,23 @@ out:
 	return 0;
 }
 
-#if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 20, 17)
+#if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 20, 17) || defined(OFFLOAD_SCAN_TO_DEVICE)
 void rsi_scan_start(struct work_struct *work)
 {
 	struct ieee80211_channel *cur_chan = NULL;
 	struct cfg80211_scan_request *scan_req = NULL;
-	struct rsi_common *common =
-		container_of(work, struct rsi_common, scan_work);
+  struct rsi_common *common              = container_of(work, struct rsi_common, scan_work);
 	u8 ii, jj;
 	int status = 0;
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0))
 	struct cfg80211_scan_info info;
 #endif
 	struct rsi_hw *adapter = common->priv;
+#ifndef CONFIG_STA_PLUS_AP
 	struct ieee80211_vif *vif = adapter->vifs[adapter->sc_nvifs - 1];
+#else
+  struct ieee80211_vif *vif = common->scan_vif;
+#endif
 
 	scan_req = common->scan_request;
 	if (!scan_req)
@@ -3286,7 +3356,7 @@ void rsi_scan_start(struct work_struct *work)
 
 	common->scan_in_prog = true;
 #ifndef CONFIG_REDPINE_P2P
-	if (adapter->ps_state == PS_ENABLED) {
+  if (!adapter->rx_stats_inprog && adapter->ps_state == PS_ENABLED) {
 		rsi_disable_ps(common->priv);
 		rsi_reset_event(&common->mgmt_cfm_event);
 		rsi_wait_event(&common->mgmt_cfm_event, msecs_to_jiffies(2000));
@@ -3295,19 +3365,24 @@ void rsi_scan_start(struct work_struct *work)
 	for (ii =0; ii < scan_req->n_channels ; ii++) {
 		if (common->iface_down)
 			break;
-	
+
 		if (!common->scan_in_prog)
 			break;
-		
+
 		redpine_dbg(INFO_ZONE, "Programming channel no: %d",
 			scan_req->channels[ii]->hw_value);
 		cur_chan = scan_req->channels[ii];
 
+    rsi_band_check(common, cur_chan->band);
 		rsi_band_check(common, cur_chan);
 		if (cur_chan->flags & IEEE80211_CHAN_DISABLED)
 			continue;
-				 
-		if (rsi_set_channel(common, cur_chan)) {
+
+#ifndef CONFIG_STA_PLUS_AP
+     if (rsi_set_channel(common, cur_chan)) {
+#else
+    if (rsi_set_channel(common, cur_chan, vif)) {
+#endif
 			redpine_dbg(ERR_ZONE, "Failed to set the channel\n");
 			break;
 		}
@@ -3358,9 +3433,7 @@ void rsi_scan_start(struct work_struct *work)
 		if (common->iface_down)
 			break;
 
-
-		status = rsi_wait_event(&common->chan_change_event, 
-					EVENT_WAIT_FOREVER);
+    status = rsi_wait_event(&common->chan_change_event, EVENT_WAIT_FOREVER);
 		if (status < 0)
 			break;
 		rsi_reset_event(&common->chan_change_event);
@@ -3369,7 +3442,7 @@ void rsi_scan_start(struct work_struct *work)
 	del_timer(&common->scan_timer);
 	common->scan_in_prog = false;
 #ifndef CONFIG_REDPINE_P2P
-	if (vif->type != NL80211_IFTYPE_AP && adapter->ps_state == PS_NONE) {
+  if (!adapter->rx_stats_inprog && vif->type != NL80211_IFTYPE_AP && adapter->ps_state == PS_NONE) {
 		rsi_enable_ps(common->priv);
 		rsi_reset_event(&common->mgmt_cfm_event);
 		rsi_wait_event(&common->mgmt_cfm_event,
@@ -3391,7 +3464,7 @@ void rsi_scan_start(struct work_struct *work)
 }
 #endif
 
-static int rsi_send_w9116_features(struct rsi_common *common)
+int rsi_send_w9116_features(struct rsi_common *common)
 {
 	struct rsi_wlan_9116_features *w9116_features;
 	u16 frame_len = sizeof(struct rsi_wlan_9116_features);
@@ -3415,23 +3488,18 @@ static int rsi_send_w9116_features(struct rsi_common *common)
 	if (common->w9116_features.dpd)
 		w9116_features->feature_enable |= cpu_to_le32(RSI_DPD);
 	if (common->w9116_features.sifs_tx_enable)
-		w9116_features->feature_enable |=
-			cpu_to_le32(RSI_SIFS_TX_ENABLE);
+    w9116_features->feature_enable |= cpu_to_le32(RSI_SIFS_TX_ENABLE);
 	if (common->w9116_features.ps_options & RSI_DUTY_CYCLING)
 		w9116_features->feature_enable |= cpu_to_le32(RSI_DUTY_CYCLING);
 	if (common->w9116_features.ps_options & RSI_END_OF_FRAME)
 		w9116_features->feature_enable |= cpu_to_le32(RSI_END_OF_FRAME);
-	w9116_features->feature_enable |=
-				cpu_to_le32(common->wlan_pwrsave_options);
+  w9116_features->feature_enable |= cpu_to_le32(common->wlan_pwrsave_options);
 	if (w9116_features->feature_enable & LMAC_BCON_DROP_EN) {
-		w9116_features->feature_enable |=
-				cpu_to_le32(DROP_BYTES_FEATURE);
-		w9116_features->feature_enable |=
-			cpu_to_le32(LMAC_BCON_EN_DIS_THRESHOLD << 28);
+    w9116_features->feature_enable |= cpu_to_le32(DROP_BYTES_FEATURE);
+    w9116_features->feature_enable |= cpu_to_le32(LMAC_BCON_EN_DIS_THRESHOLD << 28);
 	}
 
-	w9116_features->desc_word[0] = cpu_to_le16((frame_len - FRAME_DESC_SZ) |
-						   (RSI_WIFI_MGMT_Q << 12));
+  w9116_features->desc_word[0] = cpu_to_le16((frame_len - FRAME_DESC_SZ) | (RSI_WIFI_MGMT_Q << 12));
 	w9116_features->desc_word[1] = cpu_to_le16(FEATURES_ENABLE);
 	skb_put(skb, frame_len);
 	rsi_hex_dump(INT_MGMT_ZONE, "Internal Mgmt Pkt", skb->data, skb->len);
@@ -3457,16 +3525,14 @@ int rsi_send_bt_reg_params(struct rsi_common *common)
 
 	bt_reg_param->desc_word[7] = cpu_to_le16(BT_PKT_TYPE);
 	bt_reg_param->desc_word[0] = (RSI_BT_MGMT_Q << 12);
-	if (common->priv->device_model == RSI_DEV_9116) {
-		bt_reg_param->desc_word[0] |= cpu_to_le16((sizeof(*bt_reg_param) 
-							   - FRAME_DESC_SZ));
+  if (COMMON_DEV_MODEL_9116) {
+    bt_reg_param->desc_word[0] |= cpu_to_le16((sizeof(*bt_reg_param) - FRAME_DESC_SZ));
 		bt_reg_param->params[2] = (common->bt_rf_type & 0x0F);
 		bt_reg_param->params[3] = common->ble_tx_pwr_inx;
 		bt_reg_param->params[4] = (common->ble_pwr_save_options & 0x0F);
 		skb_put(skb, sizeof(struct bt_register_param));
 	} else {
-		bt_reg_param->desc_word[0] |= cpu_to_le16((sizeof(*bt_reg_param) 
-					  		   - FRAME_DESC_SZ - 3));
+    bt_reg_param->desc_word[0] |= cpu_to_le16((sizeof(*bt_reg_param) - FRAME_DESC_SZ - 3));
 		bt_reg_param->params[0] = (common->bt_rf_tx_power_mode & 0x0F);
 		bt_reg_param->params[0] |= (common->bt_rf_rx_power_mode & 0xF0);
 		skb_put(skb, sizeof(struct bt_register_param) - 3);
@@ -3478,7 +3544,6 @@ int rsi_send_bt_reg_params(struct rsi_common *common)
 #else
 	return rsi_send_bt_pkt(common, skb);
 #endif
-
 }
 
 /**
@@ -3492,10 +3557,16 @@ static int rsi_handle_ta_confirm(struct rsi_common *common, u8 *msg)
 {
 	struct rsi_hw *adapter = common->priv;
 	u8 sub_type = (msg[15] & 0xff);
+  u32 msg_len            = (((u16 *)msg)[0]) & 0xfff;
+  int no_of_fragments;
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0))
 	struct cfg80211_scan_info info;
 #endif
-	struct ieee80211_vif *vif = adapter->vifs[adapter->sc_nvifs - 1];
+#ifndef CONFIG_STA_PLUS_AP
+   struct ieee80211_vif *vif = adapter->vifs[adapter->sc_nvifs - 1];
+#else
+  struct ieee80211_vif *vif = rsi_get_first_valid_vif(adapter);
+#endif
 
 	redpine_dbg(MGMT_RX_ZONE, "%s: subtype=%d\n", __func__, sub_type);
 
@@ -3521,7 +3592,7 @@ static int rsi_handle_ta_confirm(struct rsi_common *common, u8 *msg)
 	case BOOTUP_PARAMS_REQUEST:
 		redpine_dbg(FSM_ZONE, "Bootup params confirmation.\n");
 		if (common->fsm_state == FSM_BOOT_PARAMS_SENT) {
-			if (adapter->device_model == RSI_DEV_9116) {
+        if (DEV_MODEL_9116) {
 				if (common->band == NL80211_BAND_5GHZ)
 					common->num_supp_bands = 2;
 				else
@@ -3646,7 +3717,7 @@ static int rsi_handle_ta_confirm(struct rsi_common *common, u8 *msg)
 	case RADIO_CAPABILITIES:
 		if (common->fsm_state == FSM_RADIO_CAPS_SENT) {
 			common->rf_reset = 1;
-			if ((adapter->device_model == RSI_DEV_9116) &&
+			if ((DEV_MODEL_9116) &&
 			    rsi_send_w9116_features(common)) {
 				redpine_dbg(ERR_ZONE,
 					"Failed to send 9116 features\n");
@@ -3667,6 +3738,20 @@ static int rsi_handle_ta_confirm(struct rsi_common *common, u8 *msg)
 		break;
 
 	case BB_PROG_VALUES_REQUEST:
+      redpine_dbg(FSM_ZONE, "BBP PROG STATS: Utils BB confirm Received: msg_len: %d \n", msg_len);
+      if (msg_len > 0) {
+        rsi_hex_dump(ERR_ZONE, "Message", &msg[FRAME_DESC_SZ], msg_len);
+        memcpy((&adapter->bb_rf_read.Data[0]), &msg[FRAME_DESC_SZ], msg_len);
+        adapter->bb_rf_read.no_of_values = msg_len / 2;
+        redpine_dbg(FSM_ZONE,
+                "BBP PROG STATS: msg_len is : %d no_of_vals is %d \n",
+                msg_len,
+                adapter->bb_rf_read.no_of_values);
+        if ((rsi_bb_prog_data_to_app(adapter)) < 0)
+          return -1;
+        redpine_dbg(INFO_ZONE, "%s : Success in Performing operation\n", __func__);
+      }
+      break;
 	case RF_PROG_VALUES_REQUEST:
 	case BBP_PROG_IN_TA:
 		redpine_dbg(FSM_ZONE, "BB/RF confirmation.\n");
@@ -3692,10 +3777,28 @@ static int rsi_handle_ta_confirm(struct rsi_common *common, u8 *msg)
 
 	case AMPDU_IND:
 		redpine_dbg(INFO_ZONE, "AMPDU indication.\n");
+      if (common->driver_mode == RF_EVAL_MODE_ON) {
+        no_of_fragments = adapter->no_of_per_fragments = adapter->per_params.aggr_count;
+        do {
+          if (adapter->per_params.enable) {
+            rsi_start_per_burst(adapter);
+            no_of_fragments--;
+          }
+        } while (no_of_fragments && adapter->per_params.aggr_enable);
+        common->fsm_state   = FSM_MAC_INIT_DONE;
+        adapter->tx_running = BURST_RUNNING;
+      }
 		break;
 
 	case SCAN_REQUEST:
 		redpine_dbg(INFO_ZONE, "Scan confirm.\n");
+#ifdef CONFIG_STA_PLUS_AP
+      if (!vif) {
+        /* FIXME: vif can be destroyed just before getting confirm from LMAC */
+        redpine_dbg(ERR_ZONE, "Vif is NULL\n");
+        break;
+      }
+#endif
 		if ((vif->type == NL80211_IFTYPE_AP && adapter->auto_chan_sel) &&
 				(adapter->idx < adapter->n_channels)) {
 			u8 id;
@@ -3720,7 +3823,10 @@ static int rsi_handle_ta_confirm(struct rsi_common *common, u8 *msg)
 			}
 		}
 
-#if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 20, 17)
+#if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 20, 17) || defined(OFFLOAD_SCAN_TO_DEVICE)
+      rsi_set_event(&common->chan_set_event);
+#else
+      if (common->driver_mode == RF_EVAL_MODE_ON)
 		rsi_set_event(&common->chan_set_event);
 #endif
 		break;
@@ -3731,7 +3837,7 @@ static int rsi_handle_ta_confirm(struct rsi_common *common, u8 *msg)
 
 	case WAKEUP_SLEEP_REQUEST:
 		redpine_dbg(INFO_ZONE, "Wakeup/Sleep confirmation.\n");
-#if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 20, 17)
+#if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 20, 17) || defined(OFFLOAD_SCAN_TO_DEVICE)
 #ifndef CONFIG_REDPINE_P2P
 		rsi_set_event(&common->mgmt_cfm_event);
 #endif
@@ -3776,11 +3882,26 @@ static int rsi_handle_ta_confirm(struct rsi_common *common, u8 *msg)
 				mutex_unlock(&common->bgscan_lock);
 				common->hwscan_en = false;
 			}
+#ifdef CONFIG_STA_PLUS_AP
+      } else if (common->vap_mode == CONCURRENT && rsi_get_sta_vif(adapter)->bss_conf.assoc) {
+        mutex_lock(&common->bgscan_lock);
+        common->bgscan_in_prog = false;
+        rsi_send_bgscan_params(common, 0);
+        common->bgscan_en = false;
+        init_bgscan_params(common);
+        mutex_unlock(&common->bgscan_lock);
+#endif
 		}
 		if (common->hw_scan_cancel)
 			rsi_set_event(&common->cancel_hw_scan_event);
 		break;
 
+    case STATS_REQUEST:
+      redpine_dbg(MGMT_DEBUG_ZONE, "<==== RECEIVED STATS FRAME FROM LMAC ===>\n");
+      memset(&adapter->sta_info, 0, msg_len);
+      memcpy((&adapter->sta_info), &msg[16], msg_len);
+      rsi_process_rx_stats(adapter);
+      break;
 	default:
 		redpine_dbg(INFO_ZONE,
 			"%s: Invalid TA confirm type : %x\n",
@@ -3819,22 +3940,29 @@ int rsi_handle_card_ready(struct rsi_common *common, u8 *msg)
 	case FSM_COMMON_DEV_PARAMS_SENT:
 		redpine_dbg(INIT_ZONE, "Card ready indication from WLAN HAL\n");
 
-		if (common->priv->device_model == RSI_DEV_9116) {
-			if ((msg[16] != MAGIC_WORD) ||
-			    ((msg[16] == MAGIC_WORD) && (msg[21] == 0x00))) {
-				memcpy(common->mac_addr, rsi_standard_mac,
-				       RSI_MAC_SUB_LEN);
-				get_random_bytes(&common->mac_addr[3],
-						 RSI_MAC_SUB_LEN);
+      if (COMMON_DEV_MODEL_9116) {
+        if ((msg[16] != MAGIC_WORD) || ((msg[16] == MAGIC_WORD) && (msg[21] == 0x00))) {
+          memcpy(common->mac_addr, rsi_standard_mac, RSI_MAC_SUB_LEN);
+          get_random_bytes(&common->mac_addr[3], RSI_MAC_SUB_LEN);
+          common->band = NL80211_BAND_5GHZ;
 			} else {
-				memcpy(common->mac_addr, &msg[20],
-				       ETH_ALEN);
+          memcpy(common->mac_addr, &msg[20], ETH_ALEN);
+          common->band = (msg[27] == RSI_BAND_CHECK ? NL80211_BAND_5GHZ : NL80211_BAND_2GHZ);
+        }
+        rsi_hex_dump(INIT_ZONE, "MAC Addr", common->mac_addr, ETH_ALEN);
+
+        if ((msg[FRAME_DESC_SZ] == MAGIC_WORD) && (msg[7] & BIT(0))) {
+          common->efuse_map.efuse_map_version = msg[EFUSE_MAP_VERSION_OFFSET];
+          common->efuse_map.module_version    = msg[MODULE_VERSION_OFFSET];
+          common->efuse_map.module_part_no    = *(u16 *)&msg[MODULE_PART_NO_OFFSET];
+          common->efuse_map.mfg_sw_version    = msg[MFG_SW_VERSION_OFFSET];
+          common->efuse_map.module_type       = msg[MODULE_TYPE_OFFSET];
+          common->efuse_map.chip_version      = msg[CHIP_VERSION_OFFSET];
+          common->efuse_map.m4sb_cert_en      = msg[HW_CONFIG_BITMAP_OFFSET] & BIT(3);
+          common->efuse_map.mfg_sw_subversion = msg[MANF_SW_SUB_VERSION_OFFSET];
+          common->efuse_map.chip_id_no        = *(u32 *)&msg[CHIP_ID_NO_OFFSET];
+          common->efuse_map.sdb_mode          = *(u16 *)&msg[SDB_MODE_OFFSET];
 			}
-			common->band =
-				(msg[27] == RSI_BAND_CHECK ? NL80211_BAND_5GHZ
-				 : NL80211_BAND_2GHZ);
-			rsi_hex_dump(INIT_ZONE, "MAC Addr",
-				     common->mac_addr, ETH_ALEN);
 		}
 		/* Get usb buffer status register address */
 		common->priv->usb_buffer_status_reg = *(u32 *)&msg[8];
@@ -3877,9 +4005,7 @@ int redpine_send_ack_for_ulp_entry(struct rsi_common *common)
 	ulp_params->desc_word[7] = cpu_to_le16(ULP_SLEEP_NOTIFY << 8);
 	skb_put(skb, sizeof(struct rsi_ulp_params));
 	common->ulp_sleep_ack_sent = true;
-	return common->priv->host_intf_ops->write_pkt(common->priv,
-						      skb->data,
-						      skb->len);
+  return common->priv->host_intf_ops->write_pkt(common->priv, skb->data, skb->len);
 }
 EXPORT_SYMBOL_GPL(redpine_send_ack_for_ulp_entry);
 
@@ -3890,6 +4016,7 @@ EXPORT_SYMBOL_GPL(redpine_send_ack_for_ulp_entry);
  */
 static void rsi_process_ulp_sleep_notify(struct rsi_common *common, u8 *msg)
 {
+  u8 proto_id = 0;
 	if ((msg[12] & BIT(0)) == ULP_SLEEP_ENTRY) {
 		redpine_dbg(INFO_ZONE, "%s: ULP sleep entry received\n", __func__);
 		down(&common->tx_access_lock);
@@ -3898,6 +4025,18 @@ static void rsi_process_ulp_sleep_notify(struct rsi_common *common, u8 *msg)
 		if (!redpine_protocol_tx_access(common)) {
 			common->common_hal_tx_access = false;
 			redpine_send_ack_for_ulp_entry(common);
+    } else {
+      redpine_dbg(INFO_ZONE, "%s:ULP sleep entry without sleep exit\n", __func__);
+      common->common_hal_tx_access = true;
+      common->ulp_sleep_ack_sent   = false;
+      while (proto_id < MAX_IDS) {
+        if (common->techs[proto_id].wait_for_tx_access) {
+          common->techs[proto_id].wait_for_tx_access = 0;
+          redpine_dbg(INFO_ZONE, "Waking up Event for proto %d\n", proto_id);
+          wake_up(&common->techs[proto_id].tx_access_event);
+        }
+        proto_id++;
+      }
 		}
 		up(&common->tx_access_lock);
 	} else {
@@ -3920,7 +4059,14 @@ int rsi_mgmt_pkt_recv(struct rsi_common *common, u8 *msg)
 	struct rsi_hw *adapter = common->priv;
 	s32 msg_len = (le16_to_cpu(*(__le16 *)&msg[0]) & 0x0fff);
 	u16 msg_type = msg[2];
+  u8 hw_bmiss_for_channel_change;
+#ifndef CONFIG_STA_PLUS_AP
 	struct ieee80211_vif *vif = adapter->vifs[adapter->sc_nvifs - 1];
+#else
+  struct ieee80211_vif *sta_vif = rsi_get_sta_vif(adapter);
+  struct ieee80211_vif *vif     = NULL;
+  u8 vap_id;
+#endif
 
 	switch (msg_type) {
 	case TA_CONFIRM_TYPE:
@@ -3934,7 +4080,7 @@ int rsi_mgmt_pkt_recv(struct rsi_common *common, u8 *msg)
 		if (msg[15] == PROBEREQ_CONFIRM) {
 			redpine_dbg(INT_MGMT_ZONE,
 				"<==== Recv PROBEREQ CONFIRM =====>\n");
-#if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 20, 17)
+#if LINUX_VERSION_CODE <= KERNEL_VERSION(4, 20, 17) || defined(OFFLOAD_SCAN_TO_DEVICE)
 			rsi_set_event(&common->probe_cfm_event);
 #endif
 		}
@@ -3942,7 +4088,11 @@ int rsi_mgmt_pkt_recv(struct rsi_common *common, u8 *msg)
 			u8 status = msg[12];
 
 			if (status) {	
-				if(vif->type == NL80211_IFTYPE_STATION) {
+#ifndef CONFIG_STA_PLUS_AP
+           if (vif->type == NL80211_IFTYPE_STATION) {
+#else
+          if (sta_vif->type == NL80211_IFTYPE_STATION) {
+#endif
 					redpine_dbg(ERR_ZONE, "EAPOL 4 confirm\n");
 					common->start_bgscan = 1;
 					common->eapol4_confirm = 1;
@@ -3958,9 +4108,12 @@ int rsi_mgmt_pkt_recv(struct rsi_common *common, u8 *msg)
 			u8 sta_id = msg[13];
 			redpine_dbg(MGMT_DEBUG_ZONE,
 					"NULL DATA CNFM RECVD sta_id = %d\n",sta_id);
-			skb = (vif->type == NL80211_IFTYPE_STATION) ?
-				common->stations[RSI_MAX_ASSOC_STAS].sta_skb:
-				common->stations[sta_id].sta_skb;
+#ifndef CONFIG_STA_PLUS_AP
+        skb = (vif->type == NL80211_IFTYPE_STATION) ? common->stations[RSI_MAX_ASSOC_STAS].sta_skb
+                                                    : common->stations[sta_id].sta_skb;
+#else
+        skb = common->stations[sta_id].sta_skb;
+#endif
 			if (status) {
 				rsi_indicate_tx_status(common->priv,
 						skb,
@@ -3996,13 +4149,37 @@ int rsi_mgmt_pkt_recv(struct rsi_common *common, u8 *msg)
 		break;
 
 	case HW_BMISS_EVENT:
+      hw_bmiss_for_channel_change = (msg[15] & CHANNEL_CHANGE_EVENT);
+      if (hw_bmiss_for_channel_change) {
+        redpine_dbg(ERR_ZONE, "<==== Hardware BMISS event due to Channel Change ====>\n");
+#ifndef CONFIG_STA_PLUS_AP
+        ieee80211_connection_loss(adapter->vifs[adapter->sc_nvifs - 1]);
+#else
+        ieee80211_connection_loss(rsi_get_sta_vif(adapter));
+#endif
+      } else {
 		redpine_dbg(ERR_ZONE, "<==== Hardware beacon miss event ====>\n");
 		rsi_indicate_bcnmiss(common);
-		rsi_resume_conn_channel(common->priv,
-					adapter->vifs[adapter->sc_nvifs - 1]);
+#ifndef CONFIG_STA_PLUS_AP
+        rsi_resume_conn_channel(common->priv, adapter->vifs[adapter->sc_nvifs - 1]);
+#else
+        rsi_resume_conn_channel(common->priv, rsi_get_sta_vif(adapter));
+#endif
+      }
 		break;
 
 	case BEACON_EVENT_IND:
+#ifdef CONFIG_STA_PLUS_AP
+      vap_id = msg[VAP_ID_OFFSET];
+      vif    = rsi_get_vif_using_vap_id(adapter, vap_id);
+      if (!vif) {
+        redpine_dbg(ERR_ZONE, "%s: Vif is NULL", __func__);
+        return -ENODEV;
+      }
+
+      if (vif->type == NL80211_IFTYPE_STATION)
+        return 0;
+#endif
 		if (!common->init_done)
 			return -1;
 		if (common->iface_down)
@@ -4011,7 +4188,11 @@ int rsi_mgmt_pkt_recv(struct rsi_common *common, u8 *msg)
 			return -1;
 		redpine_dbg(MGMT_DEBUG_ZONE,
 			"<==== Beacon Interrupt Received ====>\n");
-		rsi_send_beacon(common);
+#ifndef CONFIG_STA_PLUS_AP
+      rsi_send_beacon(common);
+#else
+      rsi_send_beacon(common, vif);
+#endif
 		break;
 
 	case WOWLAN_WAKEUP_REASON:
@@ -4070,6 +4251,12 @@ int rsi_mgmt_pkt_recv(struct rsi_common *common, u8 *msg)
 		}
 		break;
 
+    case DISABLE_PS_FROM_LMAC:
+      redpine_dbg(MGMT_DEBUG_ZONE, "<==== RECEIVED DISABLE PS FRAME FROM LMAC ===>\n");
+      common->disable_ps_from_lmac = true;
+      check_traffic_pwr_save(adapter);
+      break;
+
 	default:
 		redpine_dbg(INFO_ZONE, "Cmd Frame Type: %d\n", msg_type);
 		break;
@@ -4078,4 +4265,171 @@ int rsi_mgmt_pkt_recv(struct rsi_common *common, u8 *msg)
 	return 0;
 }
 
+int rsi_bb_prog_data_to_app(struct rsi_hw *adapter)
+{
+  struct sk_buff *skb_out = { 0 };
+  struct nlmsghdr *nlh;
+  int msg_size, res;
+  msg_size = sizeof(adapter->bb_rf_read);
+  skb_out  = nlmsg_new(msg_size, 0);
+  if (!skb_out) {
+    redpine_dbg(ERR_ZONE, "%s: Failed to allocate new skb\n", __func__);
+    return 0;
+  }
 
+  nlh = nlmsg_put(skb_out, adapter->wlan_nl_pid, 0, NLMSG_DONE, msg_size, 0);
+  /* NETLINK_CB(skb_out).dst_group = 0; */
+  memcpy(nlmsg_data(nlh), &adapter->bb_rf_read, msg_size);
+  res = nlmsg_unicast(adapter->nl_sk, skb_out, adapter->wlan_nl_pid);
+  if (res < 0) {
+    redpine_dbg(ERR_ZONE, "%s: Failed to send stats to App\n", __func__);
+    return -1;
+  }
+  return 0;
+}
+
+int rsi_mgmt_send_bb_prog_frames(struct rsi_hw *adapter, unsigned short *bb_prog_vals, unsigned short num_of_vals)
+{
+  struct rsi_bb_prog_params *bb_prog_req;
+  struct sk_buff *skb;
+  unsigned short count;
+  unsigned short frame_len;
+  unsigned char ii = 0;
+
+  skb = dev_alloc_skb(sizeof(struct rsi_bb_prog_params));
+  if (!skb)
+    return -1;
+
+  bb_prog_req = (struct rsi_bb_prog_params *)skb->data;
+  memset(skb->data, 0, sizeof(struct rsi_bb_prog_params));
+
+  redpine_dbg(INT_MGMT_ZONE, "====> Sending Baseband Programmimg Packet <====\n");
+
+  //Preparing BB Request Frame Body
+  for (count = 1; ((count < num_of_vals) && (ii < num_of_vals)); ii++, count += 2) {
+    bb_prog_req->bb_params_req[ii].reg_addr     = cpu_to_le16(bb_prog_vals[count]);
+    bb_prog_req->bb_params_req[ii].bb_prog_vals = cpu_to_le16(bb_prog_vals[count + 1]);
+  }
+
+  if (num_of_vals % 2)
+    bb_prog_req->bb_params_req[ii].reg_addr = cpu_to_le16(bb_prog_vals[count]);
+  // Preparing BB Request Frame Header
+  frame_len = ((num_of_vals)*2); //each 2 bytes
+
+  // Preparing the Frame descriptor
+
+  bb_prog_req->desc_word[0] = cpu_to_le16((frame_len) | (RSI_WIFI_MGMT_Q << 12));
+  bb_prog_req->desc_word[1] = cpu_to_le16(BB_PROG_VALUES_REQUEST);
+
+  if (adapter->soft_reset & BBP_REMOVE_SOFT_RST_BEFORE_PROG) {
+    bb_prog_req->desc_word[7] |= cpu_to_le16(BBP_REMOVE_SOFT_RST_BEFORE_PROG);
+  }
+
+  if (adapter->soft_reset & BBP_REMOVE_SOFT_RST_AFTER_PROG) {
+    bb_prog_req->desc_word[7] |= cpu_to_le16(BBP_REMOVE_SOFT_RST_AFTER_PROG);
+  }
+
+  if (adapter->bb_rf_rw) {
+    bb_prog_req->desc_word[7] |= cpu_to_le16(BBP_REG_READ);
+    adapter->bb_rf_rw = 0;
+  }
+  adapter->soft_reset = 0;
+
+  //Flag not handled
+  bb_prog_req->desc_word[4] = cpu_to_le16(num_of_vals);
+  bb_prog_req->desc_word[7] |= cpu_to_le16(PUT_BBP_RESET | BBP_REG_WRITE | (RSI_RF_TYPE << 4));
+
+  skb_put(skb, (frame_len + FRAME_DESC_SZ));
+  rsi_hex_dump(INT_MGMT_ZONE, "BB_PROG_VAUE", skb->data, skb->len);
+
+  rsi_send_internal_mgmt_frame(adapter->priv, skb);
+
+  return 0;
+}
+
+int rsi_set_bb_rf_values(struct rsi_hw *adapter)
+{
+  unsigned char type, i;
+  struct rsi_common *common = adapter->priv;
+
+  if (common->driver_mode == E2E_MODE) {
+#ifndef CONFIG_STA_PLUS_AP
+    struct ieee80211_vif *vif = adapter->vifs[0];
+    bool assoc                = vif && vif->bss_conf.assoc;
+#else
+    struct ieee80211_vif *sta_vif = rsi_get_sta_vif(adapter);
+    bool assoc                    = sta_vif && sta_vif->bss_conf.assoc;
+#endif
+
+    if (!assoc && adapter->ps_state == PS_ENABLED)
+      rsi_disable_ps(adapter);
+  }
+
+  redpine_dbg(INFO_ZONE,
+          "BB_RF_VALUES: Address = %x value = %d \n",
+          adapter->bb_rf_params.Data[0],
+          adapter->bb_rf_params.value);
+  redpine_dbg(INFO_ZONE,
+          "No 0f values = %d No 0f fields = %d \n",
+          adapter->bb_rf_params.no_of_values,
+          adapter->bb_rf_params.no_of_fields);
+  adapter->bb_rf_params.Data[0] = adapter->bb_rf_params.no_of_values;
+  type                          = adapter->bb_rf_params.value;
+
+  if (!(DEV_MODEL_9116)) {
+    for (i = 0; i <= adapter->bb_rf_params.no_of_values; i++)
+      redpine_dbg(INFO_ZONE, "bb_rf_params.Data[] = %x \n", adapter->bb_rf_params.Data[i]);
+  }
+
+  if (type == BB_READ_REQ) {
+    adapter->bb_rf_rw = 1; //set_read;
+    redpine_dbg(INFO_ZONE, "*** READ *** \n");
+  }
+  adapter->soft_reset = adapter->bb_rf_params.soft_reset;
+
+  if (type == BB_WRITE_REQ || type == BB_READ_REQ) {
+    redpine_dbg(INFO_ZONE, "READ_BUF_VALUES : BB_REQ\n");
+    if ((rsi_mgmt_send_bb_prog_frames(adapter, adapter->bb_rf_params.Data, adapter->bb_rf_params.no_of_values)) < 0)
+      return -1;
+  } else {
+    redpine_dbg(INFO_ZONE, "Invalid R/W type\n");
+    return -1;
+  }
+
+  redpine_dbg(INFO_ZONE, "Written Success and trying to read\n");
+
+  return 0;
+}
+
+int rsi_process_efuse_content(struct rsi_common *common, struct efuse_map_s efuse_map)
+{
+  struct sk_buff *skb_out = NULL;
+  struct nlmsghdr *nlh    = NULL;
+  int msg_size, res;
+  struct rsi_hw *adapter = common->priv;
+  msg_size               = sizeof(struct efuse_map_s);
+  skb_out                = nlmsg_new(msg_size, 0);
+  if (!skb_out) {
+    redpine_dbg(ERR_ZONE, "%s: Failed to allocate skb\n", __func__);
+    return -1;
+  }
+  nlh = nlmsg_put(skb_out, adapter->wlan_nl_pid, 0, NLMSG_DONE, msg_size, 0);
+  memcpy(nlmsg_data(nlh), &efuse_map, msg_size);
+  redpine_dbg(INFO_ZONE, "<==== Sending EFUSE MAP content to Application ====>\n");
+  res = nlmsg_unicast(adapter->nl_sk, skb_out, adapter->wlan_nl_pid);
+  if (res < 0) {
+    redpine_dbg(ERR_ZONE, "%s: Failed to send EFUSE MAP content to Application\n", __func__);
+    return -1;
+  }
+  return 0;
+}
+
+int rsi_copy_efuse_content(struct rsi_hw *adapter)
+{
+  struct rsi_common *common = adapter->priv;
+  struct efuse_map_s efuse_content;
+  redpine_dbg(INFO_ZONE, " Copying EFUSE MAP content \n");
+  memcpy(&efuse_content, &common->efuse_map, sizeof(struct efuse_map_s));
+  rsi_process_efuse_content(common, efuse_content);
+  return 0;
+}
