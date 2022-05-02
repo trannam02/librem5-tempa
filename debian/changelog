@@ -1,3 +1,13 @@
+linux-librem5 (5.17.5pureos1) byzantium; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * [105ed8fc] CI: Set image to pureos/byzantium
+
+  [ Martin Kepplinger ]
+  * [d1fcfdb5] Merge tag 'v5.17.5' into stable/5.17.5
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 02 May 2022 12:55:32 +0200
+
 linux-librem5 (5.17.3pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
