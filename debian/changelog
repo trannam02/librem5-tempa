@@ -1,3 +1,26 @@
+linux-librem5 (5.17.6pureos1) byzantium; urgency=medium
+
+  [ Li Jun ]
+  * [8489eb2f] MLK-23412-11 phy: freescale: imx8mq-usb: enable RxTermination_override_sel
+  * [4f10edd3] MLK-23917-3 phy: freescale: imx8mq-usb: disable alternate clock
+  * [0437a4ab] MLK-24051 phy: freescale: imx8mq-usb: fix wrong use of GENMASK()
+  * [1536719f] MLK-24507-2 phy: freescale: imx8mq-usb: add usb charger detect support
+  * [089cb0a8] MLK-24530 phy: freescale: imx8mq-usb: balance power supply use count
+
+  [ Peter Chen ]
+  * [32134b3c] MLK-19442-2 phy: phy-fsl-imx8mq-usb: change ssc_range value
+
+  [ Sebastian Krzyszkowiak ]
+  * [a87c8162] hack: dwc3: Call set_mode even when already in device mode
+  * [fc073918] phy-fsl-imx8mq-usb: Register an extcon device to signal BC1.2 status out
+  * [42461a7c] tipd: Handle external BC1.2 status by an additional extcon device
+  * [c501923a] dts: imx8mq-librem5: Wire up usb-phy BC1.2 extcon to tps65982
+
+  [ Martin Kepplinger ]
+  * [3dbd978b] Merge tag 'v5.17.6' into stable/5.17.6
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 10 May 2022 09:08:38 +0200
+
 linux-librem5 (5.17.5pureos1) byzantium; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
