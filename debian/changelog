@@ -1,3 +1,15 @@
+linux-librem5 (5.17.8pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [d5996a57] usb: quirks: hub_slow_reset for usb2642
+  * [a51508ef] usb: xhci: increase XHCI_MAX_REXIT_TIMEOUT_MS
+  * [d1499432] Merge tag 'v5.17.8' into stable/5.17.8
+
+  [ Sarah Sharp ]
+  * [815d00ff] [RFT & RFC] USB: Fix USB device disconnects on resume.
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 17 May 2022 16:45:50 +0200
+
 linux-librem5 (5.17.6pureos1) byzantium; urgency=medium
 
   [ Li Jun ]
