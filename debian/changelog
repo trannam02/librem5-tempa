@@ -1,3 +1,11 @@
+linux-librem5 (5.17.9pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [51b577a4] hack: drm/panel: mantix: remove shutdown callback
+  * [ba85a77c] Merge tag 'v5.17.9' into stable/5.17.9
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 24 May 2022 15:50:20 +0200
+
 linux-next-librem5 (5.18.0pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
