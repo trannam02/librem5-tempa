@@ -1,3 +1,11 @@
+linux-librem5 (5.18.1pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * rebase the l5 tree onto v5.18 and merge v5.18.1
+  * commit message fix of [51b577a4] drm/panel: mantix: remove shutdown callback
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 30 May 2022 14:51:28 +0200
+
 linux-librem5 (5.17.9pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
