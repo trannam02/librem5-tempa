@@ -564,7 +564,7 @@ void redpine_mac80211_hw_scan_cancel(struct ieee80211_hw *hw,
 	}
 #endif
 	if (common->bgscan_in_prog) {
-		if (bss->assoc) {
+		if (bss && bss->assoc) {
 			rsi_wait_event(&common->cancel_hw_scan_event,
 				       EVENT_WAIT_FOREVER);
 			rsi_reset_event(&common->cancel_hw_scan_event);
