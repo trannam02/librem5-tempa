@@ -367,9 +367,9 @@ static void rsi_set_min_rate(struct ieee80211_hw *hw,
 		common->bitrate_mask[band] = common->fixedrate_mask[band];
 		rate_bitmap = common->bitrate_mask[band];
 	} else {
-		common->bitrate_mask[band] = sta->supp_rates[band];
+		common->bitrate_mask[band] = sta->deflink.supp_rates[band];
 		rate_bitmap = (common->fixedrate_mask[band] &
-			       sta->supp_rates[band]);
+			       sta->deflink.supp_rates[band]);
 	}
 	redpine_dbg(INFO_ZONE, "bitrate_mask = %x\n", common->bitrate_mask[band]);
 	redpine_dbg(INFO_ZONE, "rate_bitmap = %x\n", rate_bitmap);
@@ -386,9 +386,9 @@ static void rsi_set_min_rate(struct ieee80211_hw *hw,
 	}
 
 	if (vif->type == NL80211_IFTYPE_STATION) {
-		common->vif_info[0].is_ht = sta->ht_cap.ht_supported;
-		if ((sta->ht_cap.cap & IEEE80211_HT_CAP_SGI_20) ||
-		    (sta->ht_cap.cap & IEEE80211_HT_CAP_SGI_40))
+		common->vif_info[0].is_ht = sta->deflink.ht_cap.ht_supported;
+		if ((sta->deflink.ht_cap.cap & IEEE80211_HT_CAP_SGI_20) ||
+		    (sta->deflink.ht_cap.cap & IEEE80211_HT_CAP_SGI_40))
 			common->vif_info[0].sgi = true;
 	}
 
@@ -2361,8 +2361,8 @@ static int rsi_mac80211_sta_add(struct ieee80211_hw *hw,
 		}
 	}
 
-	if ((sta->ht_cap.cap & IEEE80211_HT_CAP_SGI_20) ||
-	    (sta->ht_cap.cap & IEEE80211_HT_CAP_SGI_40)) {
+	if ((sta->deflink.ht_cap.cap & IEEE80211_HT_CAP_SGI_20) ||
+	    (sta->deflink.ht_cap.cap & IEEE80211_HT_CAP_SGI_40)) {
 		common->vif_info[0].sgi = true;
 	}
 	if (vif->type == NL80211_IFTYPE_STATION) {
@@ -2379,12 +2379,12 @@ static int rsi_mac80211_sta_add(struct ieee80211_hw *hw,
 
 	if (((vif->type == NL80211_IFTYPE_STATION) ||
 	     (vif->type == NL80211_IFTYPE_P2P_CLIENT)) &&
-	    (sta->ht_cap.ht_supported)) {
+	    (sta->deflink.ht_cap.ht_supported)) {
 		common->vif_info[0].is_ht = true;
 		common->bitrate_mask[NL80211_BAND_2GHZ] =
-				sta->supp_rates[NL80211_BAND_2GHZ];
-		if ((sta->ht_cap.cap & IEEE80211_HT_CAP_SGI_20) ||
-		    (sta->ht_cap.cap & IEEE80211_HT_CAP_SGI_40))
+				sta->deflink.supp_rates[NL80211_BAND_2GHZ];
+		if ((sta->deflink.ht_cap.cap & IEEE80211_HT_CAP_SGI_20) ||
+		    (sta->deflink.ht_cap.cap & IEEE80211_HT_CAP_SGI_40))
 			common->vif_info[0].sgi = true;
 		ieee80211_start_tx_ba_session(sta, 0, 0);
 	}
