@@ -29,6 +29,7 @@
 #define TPS_REG_CUSTOMER_USE		0x06
 #define TPS_REG_CMD1			0x08
 #define TPS_REG_DATA1			0x09
+#define TPS_REG_VERSION			0x0F
 #define TPS_REG_INT_EVENT1		0x14
 #define TPS_REG_INT_EVENT2		0x15
 #define TPS_REG_INT_MASK1		0x16
@@ -116,6 +117,7 @@ struct tps6598x {
 #ifdef CONFIG_DEBUG_FS
 	struct dentry *dev_dentry;
 	struct dentry *customer_use_dentry;
+	struct dentry *code_version_dentry;
 #endif
 };
 
@@ -274,6 +276,25 @@ static int tps6598x_debug_customer_use_show(struct seq_file *s, void *v)
 }
 DEFINE_SHOW_ATTRIBUTE(tps6598x_debug_customer_use);
 
+static int tps6598x_debug_code_version_show(struct seq_file *s, void *v)
+{
+	struct tps6598x *tps = (struct tps6598x *)s->private;
+	u8 version[4];
+	int ret;
+
+	mutex_lock(&tps->lock);
+
+	ret =  tps6598x_block_read(tps, TPS_REG_VERSION, &version, sizeof(version));
+	if (!ret)
+		seq_printf(s, "%.2x%.2x.%.2x.%.2x\n",
+			   version[3], version[2], version[1], version[0]);
+
+	mutex_unlock(&tps->lock);
+
+	return 0;
+}
+DEFINE_SHOW_ATTRIBUTE(tps6598x_debug_code_version);
+
 static void tps6598x_debugfs_init(struct tps6598x *tps)
 {
 	struct dentry *dentry;
@@ -292,11 +313,19 @@ static void tps6598x_debugfs_init(struct tps6598x *tps)
 	if (IS_ERR(dentry))
 		return;
 	tps->customer_use_dentry = dentry;
+
+	dentry = debugfs_create_file("code_version",
+				     S_IFREG | 0444, tps->dev_dentry,
+				     tps, &tps6598x_debug_code_version_fops);
+	if (IS_ERR(dentry))
+		return;
+	tps->code_version_dentry = dentry;
 }
 
 static void tps6598x_debugfs_exit(struct tps6598x *tps)
 {
 	debugfs_remove(tps->customer_use_dentry);
+	debugfs_remove(tps->code_version_dentry);
 	debugfs_remove(tps->dev_dentry);
 	debugfs_remove(rootdir);
 	rootdir = NULL;
