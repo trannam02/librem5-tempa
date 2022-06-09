@@ -119,7 +119,7 @@ struct tps6598x {
 	struct extcon_dev *extcon;
 #ifdef CONFIG_DEBUG_FS
 	struct dentry *dev_dentry;
-	struct dentry *customer_user_dentry;
+	struct dentry *customer_use_dentry;
 #endif
 };
 
@@ -285,12 +285,12 @@ static void tps6598x_debugfs_init(struct tps6598x *tps)
 				     tps, &tps6598x_debug_customer_use_fops);
 	if (IS_ERR(dentry))
 		return;
-	tps->customer_user_dentry = dentry;
+	tps->customer_use_dentry = dentry;
 }
 
 static void tps6598x_debugfs_exit(struct tps6598x *tps)
 {
-	debugfs_remove(tps->customer_user_dentry);
+	debugfs_remove(tps->customer_use_dentry);
 	debugfs_remove(tps->dev_dentry);
 	debugfs_remove(rootdir);
 	rootdir = NULL;
