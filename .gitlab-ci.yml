@@ -52,3 +52,17 @@ build:deb:
     paths:
       - "${WORKING_DIR}"
     expire_in: 1 week
+
+build:tools:
+  image: pureos/byzantium
+  stage: build
+  tags:
+    - librem5:arm64
+  script:
+    - make librem5_defconfig
+    - cd tools
+    - make perf
+  artifacts:
+    paths:
+      - tools/perf/perf
+    expire_in: 1 week
