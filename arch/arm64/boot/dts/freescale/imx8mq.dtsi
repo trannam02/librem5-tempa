@@ -1137,6 +1137,7 @@
 			mipi_csi1: csi@30a70000 {
 				compatible = "fsl,imx8mq-mipi-csi2";
 				reg = <0x30a70000 0x1000>;
+				interrupts = <GIC_SPI 44 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&clk IMX8MQ_CLK_CSI1_CORE>,
 				   <&clk IMX8MQ_CLK_CSI1_ESC>,
 				   <&clk IMX8MQ_CLK_CSI1_PHY_REF>;
@@ -1144,7 +1145,7 @@
 				assigned-clocks = <&clk IMX8MQ_CLK_CSI1_CORE>,
 				    <&clk IMX8MQ_CLK_CSI1_PHY_REF>,
 				    <&clk IMX8MQ_CLK_CSI1_ESC>;
-				assigned-clock-rates = <266000000>, <333000000>, <66000000>;
+				assigned-clock-rates = <266000000>, <200000000>, <66000000>;
 				assigned-clock-parents = <&clk IMX8MQ_SYS1_PLL_266M>,
 					<&clk IMX8MQ_SYS2_PLL_1000M>,
 					<&clk IMX8MQ_SYS1_PLL_800M>;
@@ -1189,6 +1190,7 @@
 			mipi_csi2: csi@30b60000 {
 				compatible = "fsl,imx8mq-mipi-csi2";
 				reg = <0x30b60000 0x1000>;
+				interrupts = <GIC_SPI 45 IRQ_TYPE_LEVEL_HIGH>;
 				clocks = <&clk IMX8MQ_CLK_CSI2_CORE>,
 				   <&clk IMX8MQ_CLK_CSI2_ESC>,
 				   <&clk IMX8MQ_CLK_CSI2_PHY_REF>;

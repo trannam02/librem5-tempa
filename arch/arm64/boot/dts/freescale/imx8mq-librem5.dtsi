@@ -439,6 +439,10 @@
 	status = "okay";
 };
 
+&csi2 {
+	status = "okay";
+};
+
 &ddrc {
 	operating-points-v2 = <&ddrc_opp_table>;
 	status = "okay";
@@ -506,6 +510,16 @@
 };
 
 &iomuxc {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_hog>;
+
+	pinctrl_hog: hoggrp {
+		fsl,pins = <
+			/* CLKO2 for cameras on both CSI1 and CSI2 */
+			MX8MQ_IOMUXC_GPIO1_IO15_CCMSRCGPCMIX_CLKO2      0x1f
+		>;
+	};
+
 	pinctrl_audiopwr: audiopwrgrp {
 		fsl,pins = <
 			/* AUDIO_POWER_EN_3V3 */
@@ -1386,16 +1400,39 @@
 	pinctrl-0 = <&pinctrl_i2c4>;
 	status = "okay";
 
-	/* Dongwoon DW9714A - Voice Coil Motor for 13MP Camera */
-	vcm@c {
+	voice_coil_motor: vcm@c {
+		compatible = "dongwoon,dw9714";
 		reg = <0x0c>;
-		status = "disabled";
+		vcc-supply = <&reg_csi_1v8>;
 	};
 
 	/* Samsung S5K3L6XX - 13MP Rear-Facing Camera */
-	camera2@10 {
-		reg = <0x10>;
-		status = "disabled";
+	camera@2d {
+		compatible = "samsung,s5k3l6xx";
+		reg = <0x2d>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&pinctrl_csi2>;
+		clocks = <&clk IMX8MQ_CLK_CLKO2>;
+		clock-names = "mclk";
+		rstn-gpios = <&gpio1 26 GPIO_ACTIVE_LOW>;
+		//stdbyn-gpios = <&gpio1 0 GPIO_ACTIVE_LOW>;
+		/* analog power 2,8V */
+		vdda-supply = <&reg_vcam_2v8>;
+		/* VDDD digital power 1,2V, camera expects 0.95V..1.15V */
+		vddd-supply = <&reg_vcam_1v2>;
+		/* I/O power supply 1,8V */
+		vddio-supply = <&reg_csi_1v8>;
+		lens-focus = <&voice_coil_motor>;
+		status = "okay";
+		rotation = <270>;
+		orientation = <1>;
+
+		port {
+			camera2_ep: endpoint {
+				data-lanes = <1 2>;
+				remote-endpoint = <&mipi2_sensor_ep>;
+			};
+		};
 	};
 
 	bat: fuel-gauge@36 {
@@ -1451,6 +1488,23 @@
 
 			mipi1_sensor_ep: endpoint {
 				remote-endpoint = <&camera1_ep>;
+				data-lanes = <1 2>;
+			};
+		};
+	};
+};
+
+&mipi_csi2 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+
+	ports {
+		port@0 {
+			reg = <0>;
+
+			mipi2_sensor_ep: endpoint {
+				remote-endpoint = <&camera2_ep>;
 				data-lanes = <1 2>;
 			};
 		};
