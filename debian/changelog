@@ -1,3 +1,25 @@
+linux-librem5 (5.18.5pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [0062ab04] leds-lm3560: add v4l2 flash support
+  * [ab425f87] librem5_defconfig: enable V4L2_FLASH_LED_CLASS
+  * [68797de6] arm64: dts: imx8mq-librem5: add flash-leds to the rear cam
+  * [5f726409] librem5_defconfig: add a few recommended CIFS options
+  * [0547414c] Merge tag 'v5.18.5' into stable/5.18.5
+  * [069e6b0b] Revert "hack: suspend: Revert "arm64: dts: imx8mq: Enable both G1 and G2 VPU's with vpu-blk-ctrl""
+  * [c7f17e35] Revert "hack: suspend: soc: imx: gpcv2: avoid unbalanced powering off of one device"
+  * [b90a742f] Revert "hack: suspend: Revert "soc: imx: gpcv2: support system suspend/resume""
+  * [b0045e3b] redpine: add check for bss to be available
+  * [d8aba42a] soc: imx: gpcv2: print errno for regulator errors
+  * [2d6f916d] hack: power: domain: move suspend callbacks to the outer (normal) stage
+
+  [ Guido Günther ]
+  * [abc18750] gitlab-ci: Build perf
+  * [69a09401] usb: typec: tpid: Fix dentry name type
+  * [6730619b] usb: typec: tpid: Allow to fetch firmware code version via debugfs
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Sun, 19 Jun 2022 15:47:32 +0200
+
 linux-librem5 (5.18.1pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
