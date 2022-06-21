@@ -547,7 +547,9 @@ void redpine_mac80211_hw_scan_cancel(struct ieee80211_hw *hw,
 {
 	struct rsi_hw *adapter = hw->priv;
 	struct rsi_common *common = adapter->priv;
+#if 0
 	struct ieee80211_bss_conf *bss = &adapter->vifs[0]->bss_conf;
+#endif
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0))
 	struct cfg80211_scan_info info;
 #endif
@@ -564,6 +566,8 @@ void redpine_mac80211_hw_scan_cancel(struct ieee80211_hw *hw,
 	}
 #endif
 	if (common->bgscan_in_prog) {
+/* use the hunk below instead, taken from the mainline rsi driver */
+#if 0
 		if (bss->assoc) {
 			rsi_wait_event(&common->cancel_hw_scan_event,
 				       EVENT_WAIT_FOREVER);
@@ -576,6 +580,11 @@ void redpine_mac80211_hw_scan_cancel(struct ieee80211_hw *hw,
 			ieee80211_scan_completed(adapter->hw, false);
 #endif
 		}
+#endif
+		if (!rsi_send_bgscan_params(common, 0))
+			common->bgscan_en = false;
+		info.aborted = false;
+		ieee80211_scan_completed(adapter->hw, &info);
 	}
 	common->hw_scan_cancel = false;
 	mutex_unlock(&common->mutex);
