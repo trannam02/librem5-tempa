@@ -547,7 +547,9 @@ void redpine_mac80211_hw_scan_cancel(struct ieee80211_hw *hw,
 {
 	struct rsi_hw *adapter = hw->priv;
 	struct rsi_common *common = adapter->priv;
+#if 0
 	struct ieee80211_bss_conf *bss = &adapter->vifs[0]->bss_conf;
+#endif
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0))
 	struct cfg80211_scan_info info;
 #endif
