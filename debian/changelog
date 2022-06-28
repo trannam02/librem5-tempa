@@ -1,3 +1,15 @@
+linux-librem5 (5.18.7pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [80f19fb9] hack: suspend: redpine: use rsi_send_bgscan_params() in hw_scan_cancel
+  * [27174abd] redpine: remove unused variable from rsi_send_bgscan_params()
+  * [635fbdb2] Merge tag 'v5.18.7' into stable/5.18.7
+
+  [ Li Jun ]
+  * [5d229ade] MLK-25653 phy: freescale: imx8mq-usb: fix BC 1.2 detection timing
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 28 Jun 2022 13:26:10 +0200
+
 linux-librem5 (5.18.5pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
