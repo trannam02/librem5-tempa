@@ -2299,6 +2299,28 @@ static bool genpd_present(const struct generic_pm_domain *genpd)
 }
 
 /**
+ * of_genpd_get_power_supply_irq() - Adjust if power-supply needs interrupts
+ * @genpd: Pointer to PM domain associated with the PM domain provider.
+ */
+static void of_genpd_get_power_supply_irq(struct generic_pm_domain *pd)
+{
+	struct device_node *dn;
+
+	dn = of_parse_phandle(pd->dev.of_node, "power-supply", 0);
+	if (!dn)
+		return;
+
+	while ((dn = of_get_next_parent(dn))) {
+		if (of_get_property(dn, "interrupts", NULL)) {
+			pd->domain.ops.suspend = genpd_suspend_noirq;
+			pd->domain.ops.resume = genpd_resume_noirq;
+			pd->domain.ops.suspend_noirq = NULL;
+			pd->domain.ops.resume_noirq = NULL;
+		}
+	}
+}
+
+/**
  * of_genpd_add_provider_simple() - Register a simple PM domain provider
  * @np: Device node pointer associated with the PM domain provider.
  * @genpd: Pointer to PM domain associated with the PM domain provider.
@@ -2342,6 +2364,8 @@ int of_genpd_add_provider_simple(struct device_node *np,
 
 	genpd->provider = &np->fwnode;
 	genpd->has_provider = true;
+
+	of_genpd_get_power_supply_irq(genpd);
 
 	return 0;
 }
@@ -2394,6 +2418,8 @@ int of_genpd_add_provider_onecell(struct device_node *np,
 
 		genpd->provider = &np->fwnode;
 		genpd->has_provider = true;
+
+		of_genpd_get_power_supply_irq(genpd);
 	}
 
 	ret = genpd_add_provider(np, data->xlate, data);
