@@ -1,3 +1,14 @@
+linux-librem5 (5.18.11pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [9a67ffc8] Merge tag 'v5.18.9' into stable/5.18.9
+  * [527f066d] Merge tag 'v5.18.11' into stable/5.18.11
+
+  [ Angus Ainslie ]
+  * [e066bc16] arm64: dts: imx8mq-librem5: add the magnetometer mount matrix
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 14 Jul 2022 12:21:26 +0200
+
 linux-librem5 (5.18.7pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
