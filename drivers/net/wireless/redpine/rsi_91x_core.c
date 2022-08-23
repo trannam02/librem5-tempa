@@ -477,7 +477,7 @@ void rsi_core_xmit(struct rsi_common *common, struct sk_buff *skb)
 			rsi_send_sta_notify_frame(common, STA_OPMODE,
 						  STA_CONNECTED,
 						  bss->bssid, bss->qos,
-						  bss->aid, 0);
+						  vif->cfg.aid, 0);
 		}
 		q_num = MGMT_SOFT_Q;
 		skb->priority = q_num;
