@@ -1673,7 +1673,7 @@ void rsi_apply_carcalla_power_values(struct rsi_hw *adapter,
 	u16 max_power = 20;
 
 	if (!conf_is_ht(&adapter->hw->conf)) {
-		if (vif->bss_conf.basic_rates == 0xf) {
+		if (vif->cfg.basic_rates == 0xf) {
 			if (channel->hw_value == 12)
 				max_power = 15;
 			else if (channel->hw_value == 13)
@@ -2704,7 +2704,7 @@ EXPORT_SYMBOL_GPL(rsi_send_rx_filter_frame);
 int rsi_send_ps_request(struct rsi_hw *adapter, bool enable)
 {
 	struct rsi_common *common = adapter->priv;
-	struct ieee80211_bss_conf *bss;
+	struct ieee80211_vif_cfg *bss;
 	struct rsi_request_ps *ps = NULL;
 	struct rsi_ps_info *ps_info = NULL;
 	struct sk_buff *skb = NULL;
@@ -2750,7 +2750,7 @@ int rsi_send_ps_request(struct rsi_hw *adapter, bool enable)
 	if (adapter->sc_nvifs == 0) {
 		assoc = false;
 	} else {
-		bss = &adapter->vifs[0]->bss_conf;
+		bss = &adapter->vifs[0]->cfg;
 		if (bss->assoc)
 			assoc = true;
 		else
