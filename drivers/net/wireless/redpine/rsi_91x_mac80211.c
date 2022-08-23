@@ -438,7 +438,6 @@ static int rsi_mac80211_hw_scan_start(struct ieee80211_hw *hw,
 	struct cfg80211_ssid *cfg_ssid;
 	struct rsi_hw *adapter = hw->priv;
 	struct rsi_common *common = adapter->priv;
-	struct ieee80211_bss_conf *bss = &adapter->vifs[0]->bss_conf;
 	int ii = 0, n;
 	common->scan_request = scan_req;
 
@@ -450,7 +449,7 @@ static int rsi_mac80211_hw_scan_start(struct ieee80211_hw *hw,
 	if (common->wow_flags & RSI_WOW_ENABLED)
 		return -ENETDOWN;
 #endif
-	if (!bss->assoc) {
+	if (!vif->cfg.assoc) {
 		if (common->antenna_diversity)
 			rsi_trigger_antenna_change(common);
 		if (vif->type == NL80211_IFTYPE_AP) {
@@ -488,7 +487,7 @@ static int rsi_mac80211_hw_scan_start(struct ieee80211_hw *hw,
 		common->rsi_scan_count = 0;
 
 		/* Wait for EAPOL4 completion before starting bg scan */
-		if ((bss->assoc_capability & BIT(4))) {
+		if ((vif->bss_conf.assoc_capability & BIT(4))) {
 			if (!common->start_bgscan) {
 				mutex_unlock(&common->mutex);
 				return -EBUSY;
@@ -547,9 +546,6 @@ void redpine_mac80211_hw_scan_cancel(struct ieee80211_hw *hw,
 {
 	struct rsi_hw *adapter = hw->priv;
 	struct rsi_common *common = adapter->priv;
-#if 0
-	struct ieee80211_bss_conf *bss = &adapter->vifs[0]->bss_conf;
-#endif
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0))
 	struct cfg80211_scan_info info;
 #endif
@@ -690,7 +686,6 @@ static void rsi_mac80211_tx(struct ieee80211_hw *hw,
 	struct rsi_common *common = adapter->priv;
 	struct ieee80211_hdr *wlh = (struct ieee80211_hdr *)skb->data;
 	struct ieee80211_vif *vif = adapter->vifs[adapter->sc_nvifs - 1];
-	struct ieee80211_bss_conf *bss = &adapter->vifs[0]->bss_conf;
 
 	if (rsi_validate_mac_addr(common, wlh->addr2)) {
 		ieee80211_free_txskb(common->priv->hw, skb);
@@ -707,7 +702,7 @@ static void rsi_mac80211_tx(struct ieee80211_hw *hw,
 		ieee80211_free_txskb(common->priv->hw, skb);
 		return;
 	}
-	if (((!bss->assoc) || (vif->type == NL80211_IFTYPE_AP)) &&
+	if (((!vif->cfg.assoc) || (vif->type == NL80211_IFTYPE_AP)) &&
 	    (adapter->ps_state == PS_ENABLED))
 		rsi_disable_ps(adapter);
 
@@ -820,7 +815,7 @@ static int rsi_mac80211_add_interface(struct ieee80211_hw *hw,
 			ret = -EINVAL;
 			goto out;
 		}
-		if (adapter->vifs[0]->bss_conf.assoc)
+		if (adapter->vifs[0]->cfg.assoc)
 			return -EOPNOTSUPP;
 	}
 
@@ -1067,14 +1062,12 @@ static int rsi_channel_change(struct ieee80211_hw *hw)
 	int status = -EOPNOTSUPP;
 	struct ieee80211_channel *curchan = hw->conf.chandef.chan;
 	u16 channel = curchan->hw_value;
-	struct ieee80211_bss_conf *bss = NULL;
 	struct ieee80211_vif *vif = adapter->vifs[adapter->sc_nvifs - 1];
 
 	if (adapter->sc_nvifs <= 0) {
 		redpine_dbg(ERR_ZONE, "%s: No virtual interface found\n", __func__);
 		return -EINVAL;
 	}
-	bss = &vif->bss_conf;
 
 	redpine_dbg(INFO_ZONE,
 		"%s: Set channel: %d MHz type: %d channel_no %d\n",
@@ -1096,7 +1089,7 @@ static int rsi_channel_change(struct ieee80211_hw *hw)
 		return 0;
 	}
 	common->mac80211_cur_channel = channel;
-	if (bss->assoc) {
+	if (vif->cfg.assoc) {
 		redpine_dbg(INFO_ZONE, "%s: connected\n", __func__);
 
 		if (common->bgscan_en)
@@ -1110,14 +1103,14 @@ static int rsi_channel_change(struct ieee80211_hw *hw)
 		}
 	} else {
 		redpine_dbg(INFO_ZONE, "assoc status:%d channel:%d\n",
-			bss->assoc, channel);
+			vif->cfg.assoc, channel);
 	}
 
 	status = rsi_band_check(common, curchan);
 	if (!status)
 		status = rsi_set_channel(adapter->priv, curchan);
 
-	if (bss->assoc) {
+	if (vif->cfg.assoc) {
 		if (common->hw_data_qs_blocked &&
 		    (rsi_get_connected_channel(adapter) == channel)) {
 			redpine_dbg(INFO_ZONE, "unblk data q %d\n", channel);
@@ -1183,7 +1176,6 @@ static int rsi_mac80211_config(struct ieee80211_hw *hw,
 	struct rsi_hw *adapter = hw->priv;
 	struct rsi_common *common = adapter->priv;
 	struct ieee80211_vif *vif = adapter->vifs[adapter->sc_nvifs - 1];
-	struct ieee80211_bss_conf *bss = &vif->bss_conf;
 	struct ieee80211_conf *conf = &hw->conf;
 	int status = -EOPNOTSUPP;
 
@@ -1194,7 +1186,7 @@ static int rsi_mac80211_config(struct ieee80211_hw *hw,
 
 	/* channel */
 	if (changed & IEEE80211_CONF_CHANGE_CHANNEL) {
-		if (!bss->assoc && (adapter->ps_state == PS_ENABLED))
+		if (!vif->cfg.assoc && (adapter->ps_state == PS_ENABLED))
 			rsi_disable_ps(adapter);
 		status = rsi_channel_change(hw);
 	}
@@ -1263,8 +1255,7 @@ u16 rsi_get_connected_channel(struct rsi_hw *adapter)
 	if ((!adapter->vifs[0]) || (!vif))
 		return -EINVAL;
 	if (vif) {
-		struct ieee80211_bss_conf *bss = &vif->bss_conf;
-		struct ieee80211_channel *channel = bss->chandef.chan;
+		struct ieee80211_channel *channel = vif->bss_conf.chandef.chan;
 
 		if (!channel)
 			return 0;
@@ -1278,18 +1269,16 @@ void rsi_resume_conn_channel(struct rsi_hw *adapter,
 			     struct ieee80211_vif *vif)
 {
 	struct rsi_common *common = adapter->priv;
-	struct ieee80211_bss_conf *bss = NULL;
 
 	if (common->iface_down)
 		return;
 	if ((!adapter->vifs[0]) || (!vif))
 		return;
 
-	bss = &vif->bss_conf;
-	if ((bss->assoc) ||
+	if ((vif->cfg.assoc) ||
 	    (vif->type == NL80211_IFTYPE_AP) ||
 	    (vif->type == NL80211_IFTYPE_P2P_GO)) {
-		struct ieee80211_channel *channel = bss->chandef.chan;
+		struct ieee80211_channel *channel = vif->bss_conf.chandef.chan;
 
 		if (!channel)
 			return;
@@ -1320,12 +1309,11 @@ static void rsi_mac80211_bss_info_changed(struct ieee80211_hw *hw,
 {
 	struct rsi_hw *adapter = hw->priv;
 	struct rsi_common *common = adapter->priv;
-	struct ieee80211_bss_conf *bss = &vif->bss_conf;
 	struct ieee80211_conf *conf = &hw->conf;
 	u16 rx_filter_word = 0;
 	u8 addr[ETH_ALEN] = {0};
 
-	redpine_dbg(INFO_ZONE, "%s: BSS status changed; changed=%08x\n",
+	redpine_dbg(INFO_ZONE, "%s: BSS status changed; changed=%08llx\n",
 		__func__, changed);
 
 	if (common->fsm_state != FSM_MAC_INIT_DONE)
@@ -1336,9 +1324,8 @@ static void rsi_mac80211_bss_info_changed(struct ieee80211_hw *hw,
 	if ((changed & BSS_CHANGED_ASSOC) &&
 	    (vif->type == NL80211_IFTYPE_STATION)) {
 		redpine_dbg(INFO_ZONE, "%s: Changed Association status: %d\n",
-			__func__, bss_conf->assoc);
-		bss->assoc = bss_conf->assoc;
-		if (bss->assoc) {
+			__func__, vif->cfg.assoc);
+		if (vif->cfg.assoc) {
 			/* Send the RX filter frame */
 			rx_filter_word = (ALLOW_DATA_ASSOC_PEER |
 					  ALLOW_CTRL_ASSOC_PEER |
@@ -1350,24 +1337,24 @@ static void rsi_mac80211_bss_info_changed(struct ieee80211_hw *hw,
 		}
 		redpine_dbg(INFO_ZONE,
 			"assoc_status=%d, qos=%d, aid=%d\n",
-			bss->assoc, bss->qos, bss->aid);
+			vif->cfg.assoc, vif->bss_conf.qos, vif->cfg.aid);
 		redpine_dbg(INFO_ZONE,
 				"bssid=%02x:%02x:%02x:%02x:%02x:%02x",
-				bss->bssid[0], bss->bssid[1], bss->bssid[2],
-				bss->bssid[3], bss->bssid[4], bss->bssid[5]);
+				vif->bss_conf.bssid[0], vif->bss_conf.bssid[1], vif->bss_conf.bssid[2],
+				vif->bss_conf.bssid[3], vif->bss_conf.bssid[4], vif->bss_conf.bssid[5]);
 
 		/* Send peer notify to device */
 		redpine_dbg(INFO_ZONE, "Indicate bss status to device\n");
-		rsi_inform_bss_status(common, STA_OPMODE, bss->assoc,
-				      bss->bssid, bss->qos, bss->aid, NULL, 0,
-				      bss->assoc_capability);
+		rsi_inform_bss_status(common, STA_OPMODE, vif->cfg.assoc,
+				      vif->bss_conf.bssid, vif->bss_conf.qos, vif->cfg.aid, NULL, 0,
+				      vif->bss_conf.assoc_capability);
 
 		redpine_dbg(INFO_ZONE, "Beacon_Int = %d Lis_Int = %d Dtim = %d\n",
-			bss->beacon_int, conf->listen_interval,
-			bss->dtim_period);
+			vif->bss_conf.beacon_int, conf->listen_interval,
+			vif->bss_conf.dtim_period);
 
 		/* If UAPSD is updated send ps params */
-		if (bss->assoc) {
+		if (vif->cfg.assoc) {
 			if (common->uapsd_bitmap) {
 				redpine_dbg(INFO_ZONE, "Configuring UAPSD\n");
 				rsi_conf_uapsd(adapter);
@@ -1378,12 +1365,12 @@ static void rsi_mac80211_bss_info_changed(struct ieee80211_hw *hw,
 
 	if ((vif->type == NL80211_IFTYPE_STATION) &&
 		    changed & BSS_CHANGED_BSSID) {
-		if(common->peer_notify_state == true && !bss_conf->assoc &&
+		if(common->peer_notify_state == true && !vif->cfg.assoc &&
 			!(changed & BSS_CHANGED_ASSOC) && !(memcmp(bss_conf->bssid, addr, ETH_ALEN))) {
 			rsi_send_sta_notify_frame(common, STA_OPMODE,
 						  STA_DISCONNECTED,
 						  common->sta_bssid, bss_conf->qos,
-						  bss_conf->aid, 0);
+						  vif->cfg.aid, 0);
 
 		}
 	}
@@ -1407,8 +1394,8 @@ static void rsi_mac80211_bss_info_changed(struct ieee80211_hw *hw,
 	if (changed & BSS_CHANGED_BEACON_INT) {
 		redpine_dbg(INFO_ZONE, "%s: Changed Beacon interval: %d\n",
 			__func__, bss_conf->beacon_int);
-		if (common->beacon_interval != bss->beacon_int) {
-			common->beacon_interval = bss->beacon_int;
+		if (common->beacon_interval != bss_conf->beacon_int) {
+			common->beacon_interval = bss_conf->beacon_int;
 			if(vif->type == NL80211_IFTYPE_AP) 
 				rsi_set_vap_capabilities(common, AP_OPMODE,
 						vif->addr, common->last_vap_id,
@@ -1419,7 +1406,7 @@ static void rsi_mac80211_bss_info_changed(struct ieee80211_hw *hw,
 	if ((changed & BSS_CHANGED_BEACON_ENABLED) &&
 	    ((vif->type == NL80211_IFTYPE_AP) ||
 	     (vif->type == NL80211_IFTYPE_P2P_GO))) {
-		if (bss->enable_beacon) {
+		if (bss_conf->enable_beacon) {
 			redpine_dbg(INFO_ZONE, "===> BEACON ENABLED <===\n");
 			common->beacon_enabled = 1;
 		} else {
@@ -2071,7 +2058,6 @@ struct dot11_tkip_hdr {
 int rsi_validate_pn(struct rsi_hw *adapter, struct ieee80211_hdr *hdr)
 {
 	struct ieee80211_vif *vif;
-	struct ieee80211_bss_conf *bss;
 	struct vif_priv *vif_info = NULL;
 	u8 cur_pn[IEEE80211_CCMP_PN_LEN];
 	u8 *last_pn;
@@ -2090,10 +2076,9 @@ int rsi_validate_pn(struct rsi_hw *adapter, struct ieee80211_hdr *hdr)
 		if ((vif->type != NL80211_IFTYPE_STATION) &&
 		    (vif->type != NL80211_IFTYPE_P2P_CLIENT))
 			continue;
-		bss = &vif->bss_conf;
-		if (!bss->assoc)
+		if (!vif->cfg.assoc)
 			continue;
-		if (!ether_addr_equal(bss->bssid, hdr->addr2))
+		if (!ether_addr_equal(vif->bss_conf.bssid, hdr->addr2))
 			continue;
 		vif_info = (struct vif_priv *)vif->drv_priv;
 		if (!vif_info->key) {
@@ -2181,7 +2166,6 @@ static int rsi_fill_rx_status(struct ieee80211_hw *hw,
 {
 	struct rsi_hw *adapter = common->priv;
 	struct ieee80211_vif *vif = adapter->vifs[adapter->sc_nvifs - 1];
-	struct ieee80211_bss_conf *bss = NULL;
 	struct ieee80211_tx_info *info = IEEE80211_SKB_CB(skb);
 	struct skb_info *rx_params = (struct skb_info *)info->driver_data;
 	struct ieee80211_hdr *hdr;
@@ -2239,11 +2223,10 @@ static int rsi_fill_rx_status(struct ieee80211_hw *hw,
 		redpine_dbg(INFO_ZONE, "No virtual interface\n");
 		return 0;
 	}
-	bss = &vif->bss_conf;
 
 	/* CQM only for connected AP beacons, the RSSI is a weighted avg */
-	if ((vif->type == NL80211_IFTYPE_STATION) && bss->assoc &&
-	    ether_addr_equal(bss->bssid, hdr->addr2)) {
+	if ((vif->type == NL80211_IFTYPE_STATION) && vif->cfg.assoc &&
+	    ether_addr_equal(vif->bss_conf.bssid, hdr->addr2)) {
 		if (ieee80211_is_beacon(hdr->frame_control))
 			rsi_perform_cqm(common, hdr->addr2, rxs->signal);
 	}
@@ -2736,7 +2719,7 @@ int redpine_config_wowlan(struct rsi_hw *adapter, struct cfg80211_wowlan *wowlan
 	struct rsi_common *common = adapter->priv;
 	u16 triggers = 0;
        	u16 rx_filter_word = 0;
-	struct ieee80211_bss_conf *bss = &adapter->vifs[0]->bss_conf;
+	struct ieee80211_bss_conf *bss = &adapter->vifs[0]->cfg;
 
 	redpine_dbg(INFO_ZONE, "Config WoWLAN to device\n");
 
@@ -3071,7 +3054,7 @@ static void rsi_mac80211_event_callback(struct ieee80211_hw *hw,
 		rsi_send_sta_notify_frame(common, STA_OPMODE,
 					  STA_DISCONNECTED,
 					  bss->bssid, bss->qos,
-					  bss->aid, 0);
+					  vif->cfg.aid, 0);
 	}
 }
 #endif
