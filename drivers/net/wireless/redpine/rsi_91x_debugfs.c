@@ -463,7 +463,7 @@ static ssize_t rsi_bgscan_write(struct file *file,
 {
 	struct rsi_common *common = file->f_inode->i_private;
 	struct rsi_hw *adapter = NULL;
-	struct ieee80211_bss_conf *bss = NULL;
+	struct ieee80211_vif_cfg *bss = NULL;
 	int bgscan_vals[64] = { 0 };
 	int bytes_read = 0, t_bytes;
 	int ret, bgscan_enable = 0;
@@ -479,7 +479,7 @@ static ssize_t rsi_bgscan_write(struct file *file,
 		return -ENODEV;
 	}
 	adapter = common->priv;
-	bss = &adapter->vifs[adapter->sc_nvifs - 1]->bss_conf;
+	bss = &adapter->vifs[adapter->sc_nvifs - 1]->cfg;
 	if (bss && !bss->assoc) {
 		redpine_dbg(ERR_ZONE, "Send Bgscan params after connection\n");
 		return -ENODEV;
