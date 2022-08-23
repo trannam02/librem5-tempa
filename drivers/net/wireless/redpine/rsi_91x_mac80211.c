@@ -223,7 +223,8 @@ static struct reg_map rsi_caracalla_reg_db[MAX_REG_COUNTRIES] = {
  *
  * Return: Status of validity of params.
  */
-int rsi_start_ap(struct ieee80211_hw *hw, struct ieee80211_vif *vif)
+int rsi_start_ap(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+		 struct ieee80211_bss_conf *link_conf)
 {
 	if((vif->bss_conf.beacon_int < MIN_BEACON_INTVL) ||
 		(vif->bss_conf.beacon_int > MAX_BEACON_INTVL)){
