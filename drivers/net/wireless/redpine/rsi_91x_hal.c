@@ -432,7 +432,6 @@ int rsi_send_data_pkt(struct rsi_common *common, struct sk_buff *skb)
 	struct ieee80211_hdr *wh = NULL;
 	struct ieee80211_tx_info *info;
 	struct skb_info *tx_params;
-	struct ieee80211_bss_conf *bss = NULL;
 	int status = -EINVAL;
 	u8 header_size = 0;
 
@@ -443,7 +442,6 @@ int rsi_send_data_pkt(struct rsi_common *common, struct sk_buff *skb)
 	info = IEEE80211_SKB_CB(skb);
 	if (!info->control.vif)
 		goto err;
-	bss = &info->control.vif->bss_conf;
 	tx_params = (struct skb_info *)info->driver_data;
 
 	header_size = tx_params->internal_hdr_size;
@@ -457,9 +455,9 @@ int rsi_send_data_pkt(struct rsi_common *common, struct sk_buff *skb)
 		goto err;
 	}
 	if (vif->type == NL80211_IFTYPE_STATION) {
-		if (!bss->assoc)
+		if (!vif->cfg.assoc)
 			goto err;
-		if (!ether_addr_equal(wh->addr1, bss->bssid))
+		if (!ether_addr_equal(wh->addr1, vif->bss_conf.bssid))
 			goto err;
 	}
 
@@ -493,7 +491,6 @@ int rsi_send_mgmt_pkt(struct rsi_common *common, struct sk_buff *skb)
 	struct skb_info *tx_params;
 	u8 header_size = 0;
 	int status = -EINVAL;
-	struct ieee80211_bss_conf *bss = NULL;
 	__le16 *desc = NULL;
 	struct xtended_desc *xtend_desc = NULL;
 	struct ieee80211_vif *vif = NULL;
@@ -526,7 +523,6 @@ int rsi_send_mgmt_pkt(struct rsi_common *common, struct sk_buff *skb)
 		goto out;
 	if (!info->control.vif)
 		goto out;
-	bss = &info->control.vif->bss_conf;
 	wh = (struct ieee80211_hdr *)&skb->data[header_size];
 	vif = rsi_get_vif(adapter, wh->addr2);
 	if (!vif) {
@@ -567,7 +563,7 @@ int rsi_send_mgmt_pkt(struct rsi_common *common, struct sk_buff *skb)
 	}
 	/* Indicate to firmware to give cfm */
 	if (ieee80211_is_probe_req(wh->frame_control)) {
-		if (!bss->assoc) {
+		if (!info->control.vif->cfg.assoc) {
 			redpine_dbg(INFO_ZONE,
 				"%s: blocking mgmt queue\n", __func__);
 			desc[1] |= cpu_to_le16(RSI_DESC_REQUIRE_CFM_TO_HOST);
