@@ -115,7 +115,7 @@
 			default-state = "on";
 		};
 
-		sd-en {
+		sd_en: sd-en {
 			label = "sd_en";
 			gpios = <&gpio1 3 GPIO_ACTIVE_HIGH>;
 			default-state = "on";
