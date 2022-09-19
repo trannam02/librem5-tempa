@@ -142,11 +142,12 @@ TODO properly collect some interactive tests:
 
 PureOS distributions
 --------------------
-This kernel is released to the amber-phone PureOS distribution (based on
-Debian buster) and to the byzantium PureOS distribution (based on bullseye).
-As suggested by the default branch, changes are usually merged into
-pureos/byzantium first. The pureos/amber-phone branch contains changes on
+This kernel is released to the byzantium PureOS distribution (based on
+bullseye). As suggested by the repo's default branch, in this case, changes
+are merged into pureos/byzantium first.
+
+Any other pureos/<old_distro> branch should contain changes on
 top, in order to support the older userspace environment.
 Other than that, the kernels are the same but the respective branches
 are of course used to release to the distributions.
-For amber-phone, append "~amber1" to the version number.
+For example, for amber-phone, append "~amber1" to the version number.
