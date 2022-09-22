@@ -497,7 +497,8 @@ static int s5k3l6xx_submit_regstable(struct s5k3l6xx *state, const struct regsta
 {
 	struct i2c_client *c = v4l2_get_subdevdata(&state->sd);
 	unsigned i;
-	int ret;
+	int ret = 0;
+
 	for (i = 0; i < regs->entry_count; i++) {
 		u16 addr = regs->entries[i].address;
 		u8 val = regs->entries[i].value;
