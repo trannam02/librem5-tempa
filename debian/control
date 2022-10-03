@@ -35,6 +35,7 @@ Breaks:
  megapixels (<< 0.17.0),
  millipixels (<< 0.19.0-1pureos1),
  phosh (<< 0.12.0),
+ libgl1-mesa-dri (<< 21.2.6-1pureos4),
 Description: Linux 6.0 for the Librem 5 and its devkit
   The linux kernel, modules and corresponding other files for the Librem 5 and
   the Librem 5 devkit.
