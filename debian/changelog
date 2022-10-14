@@ -1,3 +1,24 @@
+linux-librem5 (6.0.2pureos1) byzantium; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * Merge v6.0.2 release
+  * ASoC: wm8962: Add WM8962_ADC_MONOMIX to "3D Coefficients" mask
+  * ASoC: wm8962: Don't disable SYSCLK if it's enabled via DAPM
+  * ASoC: wm8962: Don't report a microphone if it's shorted to ground on plug
+  * ASoC: wm8962: Don't mark WM8962_ADDITIONAL_CONTROL_4 as volatile
+  * dts: imx8mq-librem5: Don't set mic-cfg for wm8962
+  * ASoC: wm8962: wm8962_mic_work: Allow a one-shot operation without IRQ
+  * hack: ASoC: simple-card-utils: Call into wm8962's mic detection
+  * hack: ASoC: wm8962: Trigger mic detection on out_pga_event
+  * Revert "drm: etnaviv: Unmap gems on gem_close"
+  * d/control: Add breaks relationship for Mesa without BO fixes
+
+  [ Lucas Stach ]
+  * drm/etnaviv: move idle mapping reaping into separate function
+  * drm/etnaviv: reap idle mapping if it doesn't match the softpin address
+
+ -- Sebastian Krzyszkowiak <sebastian.krzyszkowiak@puri.sm>  Fri, 14 Oct 2022 02:25:20 +0200
+
 linux-librem5 (6.0.0pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
