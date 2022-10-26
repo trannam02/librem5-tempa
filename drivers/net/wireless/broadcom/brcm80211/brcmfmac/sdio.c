@@ -17,6 +17,7 @@
 #include <linux/mmc/sdio_func.h>
 #include <linux/mmc/card.h>
 #include <linux/mmc/core.h>
+#include <linux/mmc/host.h>
 #include <linux/semaphore.h>
 #include <linux/firmware.h>
 #include <linux/module.h>
@@ -970,6 +971,10 @@ brcmf_sdio_bus_sleep(struct brcmf_sdio *bus, bool sleep, bool pendok)
 		  (sleep ? "SLEEP" : "WAKE"),
 		  (bus->sleeping ? "SLEEP" : "WAKE"));
 
+	if (sleep) {
+		bus->sdiodev->func1->card->host->caps |= MMC_CAP_NONREMOVABLE;
+	}
+
 	/* If SR is enabled control bus state with KSO */
 	if (bus->sr_enabled) {
 		/* Done if we're already in the requested state */
@@ -1012,6 +1017,14 @@ end:
 		  (sleep ? "SLEEP" : "WAKE"));
 done:
 	brcmf_dbg(SDIO, "Exit: err=%d\n", err);
+
+	if (!sleep || err) {
+		bus->sdiodev->func1->card->host->caps &= ~MMC_CAP_NONREMOVABLE;
+	}
+	if (err) {
+		mmc_detect_change(bus->sdiodev->func1->card->host, 0);
+	}
+
 	return err;
 
 }
