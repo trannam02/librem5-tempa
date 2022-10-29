@@ -1112,8 +1112,8 @@
 				regulator-max-microvolt = <1300000>;
 				regulator-boot-on;
 				regulator-ramp-delay = <1250>;
-				rohm,dvs-run-voltage = <930000>;
-				rohm,dvs-idle-voltage = <840000>;
+				rohm,dvs-run-voltage = <950000>;
+				rohm,dvs-idle-voltage = <850000>;
 				regulator-always-on;
 			};
 
@@ -1746,10 +1746,10 @@
 
 &a53_opp_table {
 	opp-1000000000 {
-		opp-microvolt = <840000>;
+		opp-microvolt = <850000>;
 	};
 
 	opp-1500000000 {
-		opp-microvolt = <930000>;
+		opp-microvolt = <950000>;
 	};
 };
