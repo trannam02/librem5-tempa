@@ -1584,7 +1584,7 @@ err_me:
 	return ret;
 }
 
-static int s5k3l6xx_remove(struct i2c_client *c)
+static void s5k3l6xx_remove(struct i2c_client *c)
 {
 	struct v4l2_subdev *sd = i2c_get_clientdata(c);
 	struct s5k3l6xx *state = to_s5k3l6xx(sd);
@@ -1600,8 +1600,6 @@ static int s5k3l6xx_remove(struct i2c_client *c)
 	pm_runtime_disable(&c->dev);
 	pm_runtime_set_suspended(&c->dev);
 	pm_runtime_put_noidle(&c->dev);
-
-	return 0;
 }
 
 static const struct dev_pm_ops s5k3l6xx_pm_ops = {
