@@ -1,3 +1,10 @@
+linux-librem5 (6.0.8pureos1) byzantium; urgency=medium
+
+  * d/gbp.conf: Update debian-branch to pureos/byzantium
+  * Merge tag 'v6.0.8' into pureos/byzantium
+
+ -- Sebastian Krzyszkowiak <sebastian.krzyszkowiak@puri.sm>  Tue, 15 Nov 2022 16:16:50 +0100
+
 linux-librem5 (6.0.6pureos1) byzantium; urgency=medium
 
   [ Angus Ainslie ]
