@@ -63,7 +63,7 @@
 	gpio-keys {
 		compatible = "gpio-keys";
 		pinctrl-names = "default";
-		pinctrl-0 = <&pinctrl_keys>;
+		pinctrl-0 = <&pinctrl_keys>, <&pinctrl_hall>;
 
 		wwan_wake {
 			label = "WWAN_WAKE";
@@ -87,6 +87,15 @@
 			gpios = <&gpio1 16 GPIO_ACTIVE_LOW>;
 			linux,code = <KEY_VOLUMEUP>;
 			debounce-interval = <50>;
+			wakeup-source;
+		};
+
+		event-hall-sensor {
+			label = "Hall Effect Sensor";
+			gpios = <&gpio1 18 GPIO_ACTIVE_LOW>;
+			debounce-interval = <15>;
+			linux,input-type = <EV_SW>;
+			linux,code = <SW_LID>;
 			wakeup-source;
 		};
 	};
