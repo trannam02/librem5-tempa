@@ -1,3 +1,13 @@
+linux-librem5 (6.1.1pureos1) byzantium; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * [572f303b6] dts: imx8mq-librem5: Add 166MHz to DDRC OPP table
+
+  [ Martin Kepplinger ]
+  * [3512746de] Merge tag 'v6.1.1' into stable/6.1.1
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 22 Dec 2022 11:22:51 +0100
+
 linux-librem5 (6.1.0pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
