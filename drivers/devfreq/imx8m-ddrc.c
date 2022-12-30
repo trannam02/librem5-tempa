@@ -310,9 +310,14 @@ static int imx8m_ddrc_target(struct device *dev, unsigned long *freq, u32 flags)
 	return ret;
 }
 
+static int imx8m_ddrc_perf_enable(struct imx8m_ddrc *priv);
+static int imx8m_ddrc_perf_disable(struct imx8m_ddrc *priv);
+
 static int imx8m_ddrc_suspend(struct device *dev)
 {
 	struct imx8m_ddrc *priv = dev_get_drvdata(dev);
+
+	imx8m_ddrc_perf_disable(priv);
 
 	priv->resume_rate = clk_get_rate(priv->dram_core);
 
@@ -322,6 +327,8 @@ static int imx8m_ddrc_suspend(struct device *dev)
 static int imx8m_ddrc_resume(struct device *dev)
 {
 	struct imx8m_ddrc *priv = dev_get_drvdata(dev);
+
+	imx8m_ddrc_perf_enable(priv);
 
 	return imx8m_ddrc_target(dev, &priv->resume_rate, 0);
 }
