@@ -1,3 +1,13 @@
+linux-librem5 (6.1.4pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [004662ece] Merge tag 'v6.1.4' into stable/6.1.4
+
+  [ Sebastian Krzyszkowiak ]
+  * [06f31b248] librem5_defconfig: Enable Multi-Gen LRU implementation (disabled by default)
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 10 Jan 2023 14:21:50 +0100
+
 linux-librem5 (6.1.1pureos1) byzantium; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
