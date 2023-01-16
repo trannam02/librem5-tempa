@@ -120,6 +120,12 @@
 			#cooling-cells = <2>;
 			nvmem-cells = <&cpu_speed_grade>;
 			nvmem-cell-names = "speed_grade";
+			cpu-idle-states = <&CPU_SLEEP>;
+			thermal-idle {
+				#cooling-cells = <2>;
+				duration-us = <10000>;
+				exit-latency-us = <700>;
+			};
 		};
 
 		A53_1: cpu@1 {
@@ -138,6 +144,12 @@
 			next-level-cache = <&A53_L2>;
 			operating-points-v2 = <&a53_opp_table>;
 			#cooling-cells = <2>;
+			cpu-idle-states = <&CPU_SLEEP>;
+			thermal-idle {
+				#cooling-cells = <2>;
+				duration-us = <10000>;
+				exit-latency-us = <700>;
+			};
 		};
 
 		A53_2: cpu@2 {
@@ -156,6 +168,12 @@
 			next-level-cache = <&A53_L2>;
 			operating-points-v2 = <&a53_opp_table>;
 			#cooling-cells = <2>;
+			cpu-idle-states = <&CPU_SLEEP>;
+			thermal-idle {
+				#cooling-cells = <2>;
+				duration-us = <10000>;
+				exit-latency-us = <700>;
+			};
 		};
 
 		A53_3: cpu@3 {
@@ -174,6 +192,12 @@
 			next-level-cache = <&A53_L2>;
 			operating-points-v2 = <&a53_opp_table>;
 			#cooling-cells = <2>;
+			cpu-idle-states = <&CPU_SLEEP>;
+			thermal-idle {
+				#cooling-cells = <2>;
+				duration-us = <10000>;
+				exit-latency-us = <700>;
+			};
 		};
 
 		A53_L2: l2-cache0 {
@@ -184,6 +208,22 @@
 			cache-line-size = <64>;
 			cache-sets = <1024>;
 		};
+
+		idle-states {
+			entry-method = "psci";
+
+			CPU_SLEEP: cpu-sleep {
+				compatible = "arm,idle-state";
+				arm,psci-suspend-param = <0x0010033>;
+				local-timer-stop;
+				entry-latency-us = <1000>;
+				exit-latency-us = <700>;
+				min-residency-us = <2700>;
+				wakeup-latency-us = <1500>;
+				#cooling-cells = <2>; /* min followed by max */
+			};
+		};
+
 	};
 
 	a53_opp_table: opp-table {
@@ -244,8 +284,14 @@
 
 			trips {
 				cpu_alert: cpu-alert {
-					temperature = <80000>;
+					temperature = <50000>;
 					hysteresis = <2000>;
+					type = "passive";
+				};
+
+				cpu_hot: cpu-hot {
+					temperature = <60000>;
+					hysteresis = <0>;
 					type = "passive";
 				};
 
@@ -265,6 +311,13 @@
 						<&A53_2 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
 						<&A53_3 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
 				};
+				map1 {
+					trip = <&cpu_hot>;
+					cooling-device = <&{/cpus/cpu@0/thermal-idle} 0 60>,
+						<&{/cpus/cpu@1/thermal-idle} 0 60>,
+						<&{/cpus/cpu@2/thermal-idle} 0 60>,
+						<&{/cpus/cpu@3/thermal-idle} 0 60>;
+				};
 			};
 		};
 
@@ -275,7 +328,7 @@
 
 			trips {
 				gpu_alert: gpu-alert {
-					temperature = <80000>;
+					temperature = <65000>;
 					hysteresis = <2000>;
 					type = "passive";
 				};
@@ -689,6 +742,7 @@
 				interrupts = <GIC_SPI 87 IRQ_TYPE_LEVEL_HIGH>;
 				interrupt-parent = <&gic>;
 				interrupt-controller;
+				broken-wake-request-signals;
 				#interrupt-cells = <3>;
 
 				pgc {
@@ -1078,7 +1132,13 @@
 							reg = <0>;
 							remote-endpoint = <&lcdif_mipi_dsi>;
 						};
+
+						mipi_dsi_dcss_in: endpoint@1 {
+							reg = <1>;
+							remote-endpoint = <&dcss_mipi_dsi>;
+						};
 					};
+
 				};
 			};
 
@@ -1384,6 +1444,45 @@
 			#size-cells = <1>;
 			ranges = <0x32c00000 0x32c00000 0x400000>;
 
+			hdmi: hdmi@32c00000 {
+				reg = <0x32c00000 0x100000>,
+					<0x32e40000 0x40000>;
+				interrupts = <GIC_SPI 16 IRQ_TYPE_LEVEL_HIGH>,
+							 <GIC_SPI 25 IRQ_TYPE_LEVEL_HIGH>;
+				interrupt-names = "plug_in", "plug_out";
+				status = "disabled";
+			};
+
+			dcss: display-controller@32e00000 {
+				compatible = "nxp,imx8mq-dcss";
+				reg = <0x32e00000 0x2d000>, <0x32e2f000 0x1000>;
+				interrupts = <6>, <8>, <9>;
+				interrupt-names = "ctxld", "ctxld_kick", "vblank";
+				interrupt-parent = <&irqsteer>;
+			        clocks = <&clk IMX8MQ_CLK_DISP_APB_ROOT>,
+				         <&clk IMX8MQ_CLK_DISP_AXI_ROOT>,
+                                         <&clk IMX8MQ_CLK_DISP_RTRM_ROOT>,
+				         <&clk IMX8MQ_VIDEO2_PLL_OUT>,
+                                         <&clk IMX8MQ_CLK_DISP_DTRC>;
+				clock-names = "apb", "axi", "rtrm", "pix", "dtrc";
+			        assigned-clocks = <&clk IMX8MQ_CLK_DISP_AXI>,
+				                  <&clk IMX8MQ_CLK_DISP_RTRM>,
+                                                  <&clk IMX8MQ_VIDEO2_PLL1_REF_SEL>;
+                                assigned-clock-parents = <&clk IMX8MQ_SYS1_PLL_800M>,
+				                         <&clk IMX8MQ_SYS1_PLL_800M>,
+                                                         <&clk IMX8MQ_CLK_27M>;
+				assigned-clock-rates = <800000000>,
+						       <400000000>;
+				interconnects = <&noc IMX8MQ_ICM_DCSS &noc IMX8MQ_ICS_DRAM>;
+				interconnect-names = "dram";
+				status = "disabled";
+				dcss_dsi_out: port@0 {
+					dcss_mipi_dsi: endpoint {
+						remote-endpoint = <&mipi_dsi_dcss_in>;
+					};
+				};
+			};
+
 			irqsteer: interrupt-controller@32e2d000 {
 				compatible = "fsl,imx8m-irqsteer", "fsl,imx-irqsteer";
 				reg = <0x32e2d000 0x1000>;
@@ -1604,12 +1703,15 @@
 		ddrc: memory-controller@3d400000 {
 			compatible = "fsl,imx8mq-ddrc", "fsl,imx8m-ddrc";
 			reg = <0x3d400000 0x400000>;
-			clock-names = "core", "pll", "alt", "apb";
+			clock-names = "core", "pll", "alt", "apb", "main_axi", "ahb", "osc_25m", "sys2_pll_333m";
 			clocks = <&clk IMX8MQ_CLK_DRAM_CORE>,
 				 <&clk IMX8MQ_DRAM_PLL_OUT>,
 				 <&clk IMX8MQ_CLK_DRAM_ALT>,
-				 <&clk IMX8MQ_CLK_DRAM_APB>;
-			status = "disabled";
+				 <&clk IMX8MQ_CLK_DRAM_APB>,
+				 <&clk IMX8MQ_CLK_MAIN_AXI>,
+				 <&clk IMX8MQ_CLK_AHB>,
+				 <&clk IMX8MQ_CLK_25M>,
+				 <&clk IMX8MQ_SYS2_PLL_333M>;
 		};
 
 		ddr-pmu@3d800000 {
