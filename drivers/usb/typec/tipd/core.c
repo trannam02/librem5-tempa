@@ -1206,14 +1206,14 @@ static int tps6598x_probe(struct i2c_client *client)
 	if (IS_ERR(tps->extcon)) {
 		dev_err(tps->dev, "failed to allocate memory for extcon\n");
 		ret = PTR_ERR(tps->extcon);
-		goto err_role_put;
+		goto err_unregister_port;
 	}
 
 	/* Register extcon device */
 	ret = devm_extcon_dev_register(tps->dev, tps->extcon);
 	if (ret) {
 		dev_err(tps->dev, "failed to register extcon device: %d\n", ret);
-		goto err_role_put;
+		goto err_unregister_port;
 	}
 
 	tps->edev = extcon_get_edev_by_phandle(tps->dev, 0);
