@@ -1730,7 +1730,7 @@
 	vmmc-supply = <&reg_wifi_3v3>;
 	mmc-pwrseq = <&usdhc2_pwrseq>;
 	post-power-on-delay-ms = <1000>;
-	max-frequency = <50000000>;
+	max-frequency = <100000000>;
 	broken-cd;
 	disable-wp;
 	cap-sdio-irq;
