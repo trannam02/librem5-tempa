@@ -1,3 +1,11 @@
+linux-librem5 (6.1.8pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [59ac98979] Merge tag 'v6.1.6' into stable/6.1.6
+  * [930871f3b] Merge tag 'v6.1.8' into stable/6.1.8
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 26 Jan 2023 08:45:01 +0100
+
 linux-librem5 (6.1.4pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
