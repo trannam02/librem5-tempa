@@ -10,6 +10,7 @@
 #include <dt-bindings/leds/common.h>
 #include "dt-bindings/pwm/pwm.h"
 #include "dt-bindings/usb/pd.h"
+#include "dt-bindings/rfkill/rfkill.h"
 #include "imx8mq.dtsi"
 
 / {
@@ -38,7 +39,7 @@
 	gpio-keys {
 		compatible = "gpio-keys";
 		pinctrl-names = "default";
-		pinctrl-0 = <&pinctrl_keys>, <&pinctrl_hsw>;
+		pinctrl-0 = <&pinctrl_keys>;
 
 		wwan_wake {
 			label = "WWAN_WAKE";
@@ -106,12 +107,6 @@
 			gpios = <&gpio3 2 GPIO_ACTIVE_HIGH>;
 			default-state = "off";
 			retain-state-suspended;
-		};
-
-		chg-otg-en {
-			label = "chg_otg_en";
-			gpios = <&gpio3 4 GPIO_ACTIVE_HIGH>;
-			default-state = "off";
 		};
 
 		hub-nreset {
@@ -315,6 +310,36 @@
 		gpio = <&gpio3 10 GPIO_ACTIVE_HIGH>;
 		enable-active-high;
 		vin-supply = <&reg_vdd_3v3>;
+	};
+
+	rfkill-hks {
+		compatible = "rfkill-hks";
+		pinctrl-names = "default";
+		pinctrl-0 = <&pinctrl_hsw>;
+
+		mic-hks {
+			gpios = <&gpio4 1 GPIO_ACTIVE_LOW>;
+			name = "mic-hks";
+			type = <RFKILL_MIC>;
+		};
+
+		camera-hks {
+			gpios = <&gpio4 1 GPIO_ACTIVE_LOW>;
+			name = "camera-hks";
+			type = <RFKILL_CAMERA>;
+		};
+
+		wlan-hks {
+			gpios = <&gpio4 10 GPIO_ACTIVE_LOW>;
+			name = "wlan-hks";
+			type = <RFKILL_WLAN>;
+		};
+
+		wwan-hks {
+			gpios = <&gpio4 0 GPIO_ACTIVE_LOW>;
+			name = "wwan-hks";
+			type = <RFKILL_WWAN>;
+		};
 	};
 
 	sound {
@@ -528,6 +553,11 @@
 		fsl,pins = <
 			/* CHG_EN */
 			MX8MQ_IOMUXC_NAND_CE1_B_GPIO3_IO2	0x3
+		>;
+	};
+
+	pinctrl_otg: otggrp {
+		fsl,pins = <
 			/* CHG_OTG_OUT_EN */
 			MX8MQ_IOMUXC_NAND_CE3_B_GPIO3_IO4	0x3
 		>;
@@ -578,6 +608,15 @@
 			MX8MQ_IOMUXC_ECSPI1_MISO_ECSPI1_MISO	0x83
 			MX8MQ_IOMUXC_ECSPI1_SS0_GPIO5_IO9	0x19
 			MX8MQ_IOMUXC_ECSPI1_SCLK_ECSPI1_SCLK	0x83
+		>;
+	};
+
+	pinctrl_flash: flashgrp {
+		fsl,pins = <
+			/* FLASH_STROBE */
+			MX8MQ_IOMUXC_ENET_TD0_GPIO1_IO21	0x83
+			/* FLASH_EN */
+			MX8MQ_IOMUXC_ENET_TXC_GPIO1_IO23	0x83
 		>;
 	};
 
@@ -1012,6 +1051,7 @@
 		interrupt-parent = <&gpio1>;
 		interrupts = <10 IRQ_TYPE_LEVEL_LOW>;
 		interrupt-names = "irq";
+		extcon = <&usb3_phy0>;
 
 		connector {
 			compatible = "usb-c-connector";
@@ -1229,25 +1269,24 @@
 	};
 
 	flash@53 {
-		compatible = "lm3560";
-		reg = <0x53>; /* A6 ?? */
+		compatible = "ti,lm3560";
+		pinctrl-0 = <&pinctrl_flash>;
+		pinctrl-names = "default";
 		#address-cells = <1>;
 		#size-cells = <0>;
-
-		flash@0 {
-			reg = <0x0>;
-			flash-timeout-us = <150000>;
-			flash-max-microamp = <320000>;
-			led-max-microamp = <60000>;
-			label = "lm3560:flash";
+		reg = <0x53>;
+		enable-gpios = <&gpio1 23 GPIO_ACTIVE_HIGH>;
+		/* TODO */
+		//strobe-gpios = <&gpio1 2 GPIO_ACTIVE_HIGH>;
+		vin-supply = <&reg_vsys_3v4>;
+		torch: led@0 {
+			reg = <1>;
+			function = LED_FUNCTION_TORCH;
+			color = <LED_COLOR_ID_WHITE>;
+			led-max-microamp = <93750>;
+			flash-max-microamp = <875000>;
+			flash-max-timeout-us = <1024000>;
 		};
-
-		torch@1 {
-			reg = <0x1>;
-			led-max-microamp = <10000>;
-			label = "lm3560:torch";
-		};
-
 	};
 
 	proximity: prox@60 {
@@ -1281,7 +1320,6 @@
 		assigned-clock-parents = <&clk IMX8MQ_AUDIO_PLL1_OUT>;
 		assigned-clock-rates = <24576000>;
 		#sound-dai-cells = <0>;
-		mic-cfg = <0x200>;
 		DCVDD-supply = <&reg_aud_1v8>;
 		DBVDD-supply = <&reg_aud_1v8>;
 		AVDD-supply = <&reg_aud_1v8>;
@@ -1419,7 +1457,7 @@
 		compatible = "ti,bq25895", "ti,bq25890";
 		reg = <0x6a>;
 		pinctrl-names = "default";
-		pinctrl-0 = <&pinctrl_charger_in>;
+		pinctrl-0 = <&pinctrl_charger_in>, <&pinctrl_otg>;
 		interrupt-parent = <&gpio3>;
 		interrupts = <3 IRQ_TYPE_EDGE_FALLING>;
 		phys = <&usb3_phy0>;
@@ -1431,8 +1469,11 @@
 		ti,boost-max-current = <1500000>; /* uA */
 		ti,use-vinmin-threshold = <1>; /* enable VINDPM */
 		ti,vinmin-threshold = <3900000>; /* uV */
+		ti,thermal-regulation-threshold = <60>; /* °C */
+		ti,auto_dpdm_disable;
 		monitored-battery = <&bat>;
 		power-supplies = <&typec_pd>;
+		otg-gpios = <&gpio3 4 GPIO_ACTIVE_HIGH>;
 	};
 };
 
@@ -1616,6 +1657,9 @@
 	#size-cells = <0>;
 	dr_mode = "otg";
 	snps,dis_u3_susphy_quirk;
+	hnp-disable;
+	srp-disable;
+	adp-disable;
 	usb-role-switch;
 	status = "okay";
 
@@ -1641,6 +1685,7 @@
 	status = "okay";
 	#address-cells = <1>;
 	#size-cells = <0>;
+	snps,parkmode-disable-ss-quirk;
 
 	/* Microchip USB2642 */
 	hub@1 {
