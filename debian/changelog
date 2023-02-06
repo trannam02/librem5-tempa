@@ -1,3 +1,15 @@
+linux-librem5 (6.1.10pureos1) byzantium; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * [7a0f7a6ab] dts: imx8mq-librem5: Bump usdhc2 frequency to 100MHz
+  * [c3d5ab658] brcmfmac: Don't use CARDCAP_CMD_NODEC with BCM43752
+  * [860858e80] brcmfmac: Bump BRCMF_SDIO_MAX_ACCESS_ERRORS to 15
+
+  [ Martin Kepplinger ]
+  * [3b4cc1ed8] Merge tag 'v6.1.10' into stable/6.1.10
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 06 Feb 2023 15:17:10 +0100
+
 linux-next-librem5 (6.2.0~rc6pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
