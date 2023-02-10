@@ -58,8 +58,10 @@ config DRM_CDNS_MHDP
 
 config DRM_CDNS_DP
 	tristate "Cadence DP DRM driver"
+	imply SND_SOC_HDMI_CODEC
 	depends on DRM_CDNS_MHDP
 
 config DRM_CDNS_HDMI
 	tristate "Cadence HDMI DRM driver"
+	imply SND_SOC_HDMI_CODEC
 	depends on DRM_CDNS_MHDP
