@@ -289,6 +289,8 @@ static void dp_phy_power_down(struct cdns_mhdp_device *mhdp)
 		dev_err(mhdp->dev, "Wait PLL disable Ack failed\n");
 		return;
 	}
+
+	mhdp->power_up = false;
 }
 
 static int dp_phy_power_up(struct cdns_mhdp_device *mhdp)
