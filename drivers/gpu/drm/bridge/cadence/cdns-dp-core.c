@@ -501,13 +501,9 @@ static int __cdns_dp_probe(struct platform_device *pdev,
 #endif
 	dp_aux_init(mhdp, dev);
 
-#ifndef CDNS_EXTCON_ONLY
-	pm_runtime_set_active(dev);
-	pm_runtime_mark_last_busy(dev);
-#endif
+	pm_runtime_set_suspended(dev);
+	pm_runtime_allow(dev);
 	pm_runtime_enable(dev);
-	pm_runtime_set_autosuspend_delay(dev, 2000);
-	pm_runtime_use_autosuspend(dev);
 
 	return 0;
 }
