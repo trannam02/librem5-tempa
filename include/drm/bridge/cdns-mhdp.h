@@ -587,6 +587,7 @@ struct cdns_plat_data {
 	void (*unbind)(struct device *dev);
 
 	int (*phy_set)(struct cdns_mhdp_device *mhdp);
+	int (*phy_power_down)(struct cdns_mhdp_device *mhdp);
 	bool (*phy_video_valid)(struct cdns_mhdp_device *mhdp);
 	int (*firmware_init)(struct cdns_mhdp_device *mhdp);
 	void (*pclk_rate)(struct cdns_mhdp_device *mhdp);
