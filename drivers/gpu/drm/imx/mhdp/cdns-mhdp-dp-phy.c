@@ -390,3 +390,10 @@ int cdns_dp_phy_set_imx8mq(struct cdns_mhdp_device *mhdp)
 
 	return ret;
 }
+
+int cdns_dp_phy_power_down_imx8mq(struct cdns_mhdp_device *mhdp)
+{
+	dp_phy_power_down(mhdp);
+
+	return 0;
+}
