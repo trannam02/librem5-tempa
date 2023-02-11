@@ -392,7 +392,11 @@ static int cdns_dp_pd_event(struct notifier_block *nb,
 	int state = extcon_get_state(mhdp->extcon, EXTCON_DISP_DP);
 
 	dev_dbg(mhdp->dev, "Extcon notification: %d", state);
-	pm_runtime_get_sync(mhdp->dev);
+	if (state > 0) {
+		pm_runtime_get_sync(mhdp->dev);
+	} else {
+		pm_runtime_put(mhdp->dev);
+	}
 	return NOTIFY_DONE;
 }
 
