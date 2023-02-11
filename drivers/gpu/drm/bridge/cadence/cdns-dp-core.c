@@ -581,7 +581,8 @@ EXPORT_SYMBOL_GPL(cdns_dp_unbind);
 int cdns_dp_pm_runtime_suspend(struct cdns_mhdp_device *mhdp)
 {
 	dev_dbg(mhdp->dev, "Runtime suspend");
-	/* TODO: power down phy */
+	cdns_mhdp_plat_call(mhdp, phy_power_down);
+	/* TODO: stop firmware, etc. */
 
 	return 0;
 }
