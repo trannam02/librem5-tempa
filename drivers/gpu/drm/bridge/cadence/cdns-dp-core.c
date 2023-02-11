@@ -362,11 +362,11 @@ static void hotplug_work_func(struct work_struct *work)
 	drm_helper_hpd_irq_event(connector->dev);
 
 	if (connector->status == connector_status_connected) {
-		/* Cable connedted  */
+		/* Cable connected  */
 		DRM_INFO("HDMI/DP Cable Plug In\n");
 		enable_irq(mhdp->irq[IRQ_OUT]);
 	} else if (connector->status == connector_status_disconnected) {
-		/* Cable Disconnedted  */
+		/* Cable Disconnected  */
 		DRM_INFO("HDMI/DP Cable Plug Out\n");
 		enable_irq(mhdp->irq[IRQ_IN]);
 	}
