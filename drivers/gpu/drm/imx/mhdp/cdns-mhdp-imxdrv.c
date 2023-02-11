@@ -37,6 +37,7 @@ static struct cdns_plat_data imx8mq_dp_drv_data = {
 	.bind	= cdns_dp_bind,
 	.unbind	= cdns_dp_unbind,
 	.phy_set = cdns_dp_phy_set_imx8mq,
+	.phy_power_down = cdns_dp_phy_power_down_imx8mq,
 	.lane_mapping = 0xc6,
 	.pm_runtime_suspend = cdns_dp_pm_runtime_suspend,
 	.pm_runtime_resume = cdns_dp_pm_runtime_resume,
