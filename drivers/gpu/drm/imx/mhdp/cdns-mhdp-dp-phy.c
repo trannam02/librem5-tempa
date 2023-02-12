@@ -70,6 +70,15 @@ static int link_rate_index(u32 rate)
 	}
 }
 
+
+static void dp_aux_power_down(struct cdns_mhdp_device *mhdp)
+{
+	/* TODO: complete sequence */
+	cdns_phy_reg_write(mhdp, TXDA_CYA_AUXDA_CYA, 0);
+	ndelay(150);
+}
+
+
 static void dp_aux_cfg(struct cdns_mhdp_device *mhdp)
 {
 	/* Power up Aux */
@@ -395,6 +404,7 @@ int cdns_dp_phy_set_imx8mq(struct cdns_mhdp_device *mhdp)
 
 int cdns_dp_phy_power_down_imx8mq(struct cdns_mhdp_device *mhdp)
 {
+	dp_aux_power_down(mhdp);
 	dp_phy_power_down(mhdp);
 
 	return 0;
