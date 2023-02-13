@@ -471,6 +471,11 @@ static int cdns_dp_pd_event(struct notifier_block *nb,
 
 	dev_dbg(mhdp->dev, "Extcon notification: %d", state);
 	if (state > 0) {
+#ifdef CDNS_EXTCON_ONLY
+		if (pm_runtime_active(mhdp->dev))
+			cdns_mhdp_plat_call(mhdp, phy_set);
+#endif
+
 		pm_runtime_get_sync(mhdp->dev);
 	} else {
 		pm_runtime_put(mhdp->dev);
@@ -573,10 +578,8 @@ static int __cdns_dp_probe(struct platform_device *pdev,
 					    EXTCON_DISP_DP,
 					    &mhdp->event_nb);
 
-#ifndef CDNS_EXTCON_ONLY
 	/* register audio driver */
 	cdns_mhdp_register_audio_driver(dev);
-#endif
 	dp_aux_init(mhdp, dev);
 
 	pm_runtime_set_suspended(dev);
@@ -669,6 +672,12 @@ EXPORT_SYMBOL_GPL(cdns_dp_pm_runtime_suspend);
 int cdns_dp_pm_runtime_resume(struct cdns_mhdp_device *mhdp)
 {
 	dev_dbg(mhdp->dev, "Runtime resume");
+
+#ifdef CDNS_EXTCON_ONLY
+	if (!extcon_get_state(mhdp->extcon, EXTCON_DISP_DP))
+		return 0;
+#endif
+
 	cdns_mhdp_plat_call(mhdp, phy_set);
 
 	return 0;
