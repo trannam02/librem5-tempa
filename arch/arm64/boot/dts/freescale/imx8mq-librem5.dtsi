@@ -1287,7 +1287,7 @@
 			reg = <1>;
 			function = LED_FUNCTION_TORCH;
 			color = <LED_COLOR_ID_WHITE>;
-			led-max-microamp = <93750>;
+			led-max-microamp = <125000>;
 			flash-max-microamp = <875000>;
 			flash-max-timeout-us = <384000>;
 		};
