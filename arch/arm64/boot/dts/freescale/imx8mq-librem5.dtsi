@@ -1289,7 +1289,7 @@
 			color = <LED_COLOR_ID_WHITE>;
 			led-max-microamp = <93750>;
 			flash-max-microamp = <875000>;
-			flash-max-timeout-us = <1024000>;
+			flash-max-timeout-us = <384000>;
 		};
 	};
 
