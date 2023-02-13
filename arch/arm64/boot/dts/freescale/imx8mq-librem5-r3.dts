@@ -14,3 +14,7 @@
 &buck3_reg {
 	regulator-always-on;
 };
+
+&torch {
+	led-max-microamp = <93750>;
+};
