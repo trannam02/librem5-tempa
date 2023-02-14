@@ -13,6 +13,7 @@
 #include <linux/bitops.h>
 #include <linux/extcon.h>
 #include <linux/platform_device.h>
+#include <sound/hdmi-codec.h>
 
 #define ADDR_IMEM		0x10000
 #define ADDR_DMEM		0x20000
@@ -619,6 +620,7 @@ struct cdns_mhdp_device {
 	struct platform_device *audio_pdev;
 	struct audio_info audio_info;
 	struct clk *spdif_clk;
+	hdmi_codec_plugged_cb audio_plugged_cb;
 
 	unsigned int fw_version;
 
