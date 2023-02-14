@@ -361,12 +361,14 @@ static int lm3560_register_leds(struct lm3560_data *priv, struct fwnode_handle *
 	setting->max = priv->flash_timeout_max;
 	setting->step = LM3560_FLASH_TIMEOUT_STEP_us;
 	setting->val = LM3560_FLASH_TIMEOUT_DEFAULT_us;
+	setting->val = min(setting->val, priv->flash_timeout_max);
 
 	setting = &priv->fled_cdev.brightness;
 	setting->min = LM3560_FLASH_BRIGHT_MIN_uA;
 	setting->max = priv->flash_current_max;
 	setting->step = LM3560_FLASH_BRIGHT_STEP_uA;
 	setting->val = LM3560_FLASH_BRIGHT_DEFAULT;
+	setting->val = min(setting->val, priv->flash_current_max);
 
 	led_cdev = &priv->fled_cdev.led_cdev;
 	led_cdev->brightness_set_blocking = lm3560_brightness_set;
@@ -441,6 +443,7 @@ static void lm3560_init_v4l2_flash_config(struct lm3560_data *priv,
 	s->max = priv->flash_current_max;
 	s->step = LM3560_FLASH_BRIGHT_STEP_uA;
 	s->val = LM3560_FLASH_BRIGHT_DEFAULT;
+	s->val = min(s->val, priv->flash_current_max);
 }
 
 #else
