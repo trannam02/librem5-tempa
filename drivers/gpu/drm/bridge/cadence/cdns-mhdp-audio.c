@@ -255,6 +255,23 @@ static int audio_mute(struct device *dev, void *data,
 	return ret;
 }
 
+static int audio_hook_plugged_cb(struct device *dev, void *data,
+					hdmi_codec_plugged_cb fn,
+					struct device *codec_dev)
+{
+	struct cdns_mhdp_device *mhdp = dev_get_drvdata(dev);
+	struct drm_connector *connector = &mhdp->connector.base;
+
+	mhdp->audio_plugged_cb = fn;
+
+	if (mhdp->audio_plugged_cb)
+		mhdp->audio_plugged_cb(codec_dev,
+		                       connector->status == connector_status_connected);
+
+	return 0;
+}
+
+
 static int audio_get_eld(struct device *dev, void *data,
 				u8 *buf, size_t len)
 {
@@ -271,6 +288,7 @@ static const struct hdmi_codec_ops audio_codec_ops = {
 	.audio_shutdown = audio_shutdown,
 	.mute_stream = audio_mute,
 	.get_eld = audio_get_eld,
+	.hook_plugged_cb = audio_hook_plugged_cb,
 	.no_capture_mute = 1,
 };
 

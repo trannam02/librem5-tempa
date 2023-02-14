@@ -429,6 +429,10 @@ static void hotplug_work_func(struct work_struct *work)
 		DRM_INFO("HDMI Cable Plug Out\n");
 		enable_irq(mhdp->irq[IRQ_IN]);
 	}
+
+	if (mhdp->audio_plugged_cb)
+		mhdp->audio_plugged_cb(&mhdp->audio_pdev->dev,
+		                       connector->status == connector_status_connected);
 }
 
 static irqreturn_t cdns_hdmi_irq_thread(int irq, void *data)
