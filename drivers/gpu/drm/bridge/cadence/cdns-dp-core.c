@@ -472,18 +472,20 @@ static int cdns_dp_pd_event(struct notifier_block *nb,
 	struct cdns_mhdp_device *mhdp = container_of(nb, struct cdns_mhdp_device,
 						     event_nb);
 	int state = extcon_get_state(mhdp->extcon, EXTCON_DISP_DP);
+	static int old_state = false;
 
 	dev_dbg(mhdp->dev, "Extcon notification: %d", state);
-	if (state > 0) {
+	if (state && !old_state) {
 #ifdef CDNS_EXTCON_ONLY
 		if (pm_runtime_active(mhdp->dev))
 			cdns_mhdp_plat_call(mhdp, phy_set);
 #endif
 
 		pm_runtime_get_sync(mhdp->dev);
-	} else {
+	} else if (!state && old_state) {
 		pm_runtime_put(mhdp->dev);
 	}
+	old_state = state;
 	return NOTIFY_DONE;
 }
 
