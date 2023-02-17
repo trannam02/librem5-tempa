@@ -1,3 +1,28 @@
+linux-librem5 (6.1.12pureos1) byzantium; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * [2a41be3e5] leds-lm3560: Use both LEDs in torch mode
+  * [8bdea4368] leds-lm3560: Increase brightness granularity
+  * [da5fdf367] leds-lm3560: Fix handling of default values below DT limits
+  * [cb8b4dfd3] dts: imx8mq-librem5: Reduce max flash timeout to 384ms
+  * [c3bb54b50] dts: imx8mq-librem5: Bump max current of torch LED to 125mA
+  * [e79b4e60f] dts: imx8mq-librem5-*: Adjust proximity sensor's near levels
+  * [6ae0d9585] dts: imx8mq-librem5: Remove dis_u3_susphy_quirk from usb_dwc3_0
+
+  [ Guido Günther ]
+  * [307831809] drm: cadence: Fix typos
+  * [9031fe43b] drm: cadence: Fix runtime suspend reference counter
+  * [476082dec] drm: cadence: Avoid autosuspend
+  * [c5114060b] drm: mhdp: Add phy power down helper
+  * [bc06f2def] drm: mhdp: Mark phy as powered off
+  * [cc0d6b983] drm: cadence: Invoke the phy's power down on runtime suspend
+  * [6c267ea95] drm: mhdp: Power down aux
+
+  [ Martin Kepplinger ]
+  * [5df8d5bc5] Merge tag 'v6.1.12' into stable/6.1.12
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Fri, 17 Feb 2023 11:59:27 +0100
+
 linux-librem5 (6.1.10pureos1) byzantium; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
