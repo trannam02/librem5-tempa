@@ -170,6 +170,21 @@
 		};
 	};
 
+	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		/* global autoconfigured region for contiguous allocations */
+		linux,cma {
+			compatible = "shared-dma-pool";
+			reusable;
+			size = <0 0x18000000>;
+			alloc-ranges = <0 0x98000000 0 0x18000000>;
+			linux,cma-default;
+		};
+	};
+	
 	reg_audio_pwr_en: regulator-audio-pwr-en {
 		compatible = "regulator-fixed";
 		pinctrl-names = "default";
