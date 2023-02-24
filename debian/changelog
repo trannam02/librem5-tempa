@@ -1,3 +1,25 @@
+linux-librem5 (6.1.13pureos1) byzantium; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * [aec235f91] arm64: dts: imx8mq: Add UART DMA support
+  * [937c04d93] dts: imx8mq-librem5: Reduce I2C frequency to 384MHz
+  * [6a0db6bd9] dts: imx8mq-librem5: Bump BUCK1 suspend voltage to 0.81V
+  * [5d56cd508] redpine: Fix unresponsive connections with UAPSD
+
+  [ Julien Jayat ]
+  * [faed4d984] MLK-24491: drm: bridge: cdns: Add support of i2c-over-aux
+
+  [ Martin Kepplinger ]
+  * [c82d3c316] Revert "librem5_defconfig: add the focaltech FTS touchscreen driver"
+  * [7de3b70ab] Revert "hack: input: touchscreen: focaltech driver Kconfig and Makefile"
+  * [510586339] Revert "hack: focaltech: add probe defer and better debugging"
+  * [8aa6d7d63] Revert "hack: focaltech API updates to build the driver"
+  * [8d0095261] Revert "hack: add focaltech touchscreen driver"
+  * [4695912fd] hack: input: touchscreen: edt-ft5x06: add focaltech fw upgrade from binary file
+  * [10648c0f8] Merge tag 'v6.1.13' into stable/6.1.13
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Fri, 24 Feb 2023 15:55:39 +0100
+
 linux-librem5 (6.1.12pureos1) byzantium; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
