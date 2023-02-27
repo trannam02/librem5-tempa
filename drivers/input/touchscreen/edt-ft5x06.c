@@ -3019,10 +3019,16 @@ static int edt_ft5x06_ts_probe(struct i2c_client *client,
 	int error;
 	u32 report_rate;
 
-	/* Since the panel handles the reset via gpio we need to wait until the panel is up */
-	if (!mantix_panel_prepared()) {
-	  dev_dbg(&client->dev, "Panel not yet ready\n");
-	  return -EPROBE_DEFER;
+	/*
+	 * Since the panel handles the reset via gpio we need to wait until the
+	 * panel is up.
+	 */
+	if (device_property_read_bool(&client->dev,
+				      "purism,panel-touchscreen-workaround")) {
+		if (!mantix_panel_prepared()) {
+			dev_dbg(&client->dev, "Panel not yet ready\n");
+			return -EPROBE_DEFER;
+		}
 	}
 
 	dev_dbg(&client->dev, "probing for EDT FT5x06 I2C\n");
