@@ -3755,7 +3755,6 @@ int usb_port_resume(struct usb_device *udev, pm_message_t msg)
 
  SuspendCleared:
 	if (status == 0) {
-		udev->port_is_suspended = 0;
 		if (hub_is_superspeed(hub->hdev)) {
 			if (portchange & USB_PORT_STAT_C_LINK_STATE)
 				usb_clear_port_feature(hub->hdev, port1,
@@ -3766,7 +3765,10 @@ int usb_port_resume(struct usb_device *udev, pm_message_t msg)
 						USB_PORT_FEAT_C_SUSPEND);
 		}
 
-		msleep(TRSMRCY);
+		if (udev->port_is_suspended)
+			msleep(TRSMRCY);
+
+		udev->port_is_suspended = 0;
 	}
 
 	if (udev->persist_enabled)
