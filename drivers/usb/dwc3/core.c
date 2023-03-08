@@ -1867,6 +1867,8 @@ static int dwc3_probe(struct platform_device *pdev)
 
 	platform_set_drvdata(pdev, dwc);
 	dwc3_cache_hwparams(dwc);
+	if (of_property_read_bool(dev->of_node, "purism,dwc3-init-wakeup"))
+		device_init_wakeup(&pdev->dev, true);
 
 	if (!dwc->sysdev_is_parent &&
 	    DWC3_GHWPARAMS0_AWIDTH(dwc->hwparams.hwparams0) == 64) {
