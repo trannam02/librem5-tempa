@@ -121,6 +121,7 @@
 			label = "hub_nreset";
 			gpios = <&gpio1 12 GPIO_ACTIVE_HIGH>;
 			default-state = "on";
+			retain-state-suspended;
 		};
 
 		sd-en {
