@@ -608,7 +608,6 @@ static int s5k3l6xx_power_off(struct s5k3l6xx *state)
 
 	v4l2_dbg(1, debug, &state->sd, "power_OFF\n");
 
-	state->streaming = 0;
 	state->apply_cfg = 0;
 	state->apply_crop = 0;
 
@@ -1245,8 +1244,17 @@ static int __maybe_unused s5k3l6xx_resume(struct device *dev)
 
 	ret = s5k3l6xx_set_power(sd, TRUE);
 
-	if (ret == 0 && state->streaming)
-		s5k3l6xx_hw_set_stream(state, 1);
+	if (ret == 0 && state->streaming) {
+		ret = s5k3l6xx_hw_set_config(state);
+		if (ret < 0) {
+			state->streaming = 0;
+			return ret;
+		}
+
+		ret = s5k3l6xx_hw_set_stream(state, 1);
+		if (ret)
+			state->streaming = 0;
+	}
 
 	return ret;
 }
