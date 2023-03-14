@@ -1785,8 +1785,6 @@ static int hi846_start_streaming(struct hi846 *hi846)
 		return ret;
 	}
 
-	hi846->streaming = 1;
-
 	dev_dbg(&client->dev, "%s: started streaming successfully\n", __func__);
 
 	return ret;
@@ -1798,8 +1796,6 @@ static void hi846_stop_streaming(struct hi846 *hi846)
 
 	if (hi846_write_reg(hi846, HI846_REG_MODE_SELECT, HI846_MODE_STANDBY))
 		dev_err(&client->dev, "failed to stop stream");
-
-	hi846->streaming = 0;
 }
 
 static int hi846_set_stream(struct v4l2_subdev *sd, int enable)
@@ -1821,10 +1817,12 @@ static int hi846_set_stream(struct v4l2_subdev *sd, int enable)
 		}
 
 		ret = hi846_start_streaming(hi846);
+		hi846->streaming = enable;
 	}
 
 	if (!enable || ret) {
 		hi846_stop_streaming(hi846);
+		hi846->streaming = 0;
 		pm_runtime_put(&client->dev);
 	}
 
@@ -1903,6 +1901,8 @@ static int __maybe_unused hi846_resume(struct device *dev)
 		if (ret) {
 			dev_err(dev, "%s: start streaming failed: %d\n",
 				__func__, ret);
+			hi846_stop_streaming(hi846);
+			hi846->streaming = 0;
 			goto error;
 		}
 	}
