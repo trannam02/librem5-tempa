@@ -1,3 +1,44 @@
+linux-librem5 (6.1.19pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [f06e39871] hack: Input: edt-ft5x06: wait for mantix panel to be ready during probe
+  * [549e23ea9] hack: arm64: dts: imx8mq-librem5: add purism,panel-touchscreen-workaround
+  * [290ac6012] Revert "dts: imx8mq-librem5.dtsi: use higher rates for bluetooth baud clock"
+  * [6efbc3a51] Revert "clk: clk-imx8mq: reparent the uart4 root clock"
+  * [b0eedf496] Merge tag 'v6.1.19' into stable/6.1.19
+
+  [ Jun Nie ]
+  * [3622a1b89] usb: typec: tipd: Support wakeup
+  * [238e0a23e] dt-bindings: usb: tps6598x: Add wakeup property
+
+  [ Sebastian Krzyszkowiak ]
+  * [559e7715e] dts: arm64: imx8mq-librem5: Mark tps65982 as wakeup source
+  * [f823277fa] arm64: dts: imx8mq-librem5: Reduce usdhc2's post-power-on-delay-ms to 20ms
+  * [9cceaf04a] hack: usb: core: hub: Add a quirk to disable selective suspend of a given port
+  * [28f3d47bf] usb: core: hub: Don't wait for TRSMRCY on resuming already active ports
+  * [b0dda0c2d] arm64: dts: imx8mq-librem5-r4: Bump up proximity sensor's near level
+  * [bd4a29737] devfreq: imx8m-ddrc: Add DEVFREQ_GOV_PASSIVE dependency
+  * [113f39118] devfreq: imx8m-ddrc: Toggle perf in suspend/resume callbacks
+
+  [ Horia Geanta ]
+  * [e378d47b8] drivers: crypto: caam: jr: Allow quiesce when quiesced
+
+  [ Gaurav Jain ]
+  * [9996a882b] drivers: crypto: caam: jr: add .shutdown hook
+
+  [ Angus Ainslie ]
+  * [5c498f2ad] clk: clk-imx8mq: reparent the uart4 root clock
+  * [46aec2bbe] dts: imx8mq-librem5.dtsi: use higher rates for bluetooth baud clock
+
+  [ Leonard Crestez ]
+  * [aca6e2b41] PM / devfreq: imx: Add passive parent support
+  * [d20ebc063] perf/core: Introduce perf_get_pmu_by_node API
+  * [0986942a5] dt-bindings: imx8m-ddrc: Add fsl,ddr-pmu property
+  * [33206521c] PM / devfreq: imx8m-ddrc: Measure bandwidth with perf
+  * [83b4adba0] arm64: dts: imx8m: Add fsl,ddr-pmu to ddrc nodes
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Wed, 15 Mar 2023 15:39:46 +0100
+
 linux-librem5 (6.1.13pureos1) byzantium; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
