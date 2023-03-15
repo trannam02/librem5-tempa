@@ -1646,9 +1646,6 @@
 	pinctrl-names = "default";
 	pinctrl-0 = <&pinctrl_uart4>;
 	uart-has-rtscts;
-	assigned-clocks = <&clk IMX8MQ_SYS2_PLL_200M>, <&clk IMX8MQ_CLK_UART4_ROOT>;
-	assigned-clock-parents = <0>, <&clk IMX8MQ_SYS2_PLL_200M>;
-	assigned-clock-rates = <200000000>, <100000000>;
 	status = "okay";
 };
 
