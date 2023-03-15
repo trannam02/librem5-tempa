@@ -601,8 +601,6 @@ static int imx8mq_clocks_probe(struct platform_device *pdev)
 		goto unregister_hws;
 	}
 
-	clk_hw_set_parent(hws[IMX8MQ_CLK_UART4], hws[IMX8MQ_SYS2_PLL_200M]);
-
 	imx_register_uart_clocks(4);
 
 	return 0;
