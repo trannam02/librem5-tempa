@@ -16,11 +16,10 @@
 #include <linux/debugfs.h>
 #include <linux/delay.h>
 #include <linux/firmware.h>
-#include <linux/gpio.h>
+#include <linux/gpio/consumer.h>
 #include <linux/i2c.h>
 #include <linux/media.h>
 #include <linux/module.h>
-#include <linux/of_gpio.h>
 #include <linux/of_graph.h>
 #include <linux/regulator/consumer.h>
 #include <linux/pm_runtime.h>
@@ -225,16 +224,6 @@ static const struct s5k3l6xx_reg frame_4208x3120px_8bit_xfps_2lane[] = {
 	{ 0x3403, 0x42 | S5K3L6XX_REG_AF_BIT_FILTER, 1 },
 };
 
-struct s5k3l6xx_gpio {
-	unsigned int gpio;
-	int level;
-};
-
-enum s5k3l6xx_gpio_id {
-	RST,
-	NUM_GPIOS,
-};
-
 #define PAD_CIS 0
 #define NUM_CIS_PADS 1
 #define NUM_ISP_PADS 1
@@ -290,7 +279,7 @@ struct regstable {
 };
 
 struct s5k3l6xx {
-	struct s5k3l6xx_gpio gpios[NUM_GPIOS];
+	struct gpio_desc *rst_gpio;
 	struct regulator_bulk_data supplies[S5K3L6XX_NUM_SUPPLIES];
 	enum v4l2_mbus_type bus_type;
 	u8 nlanes;
@@ -565,26 +554,6 @@ static int s5k3l6xx_hw_set_test_pattern(struct s5k3l6xx *state, int id)
 	return s5k3l6xx_write(state, S5K3L6XX_REG_TEST_PATTERN_MODE, (u8)id);
 }
 
-static void s5k3l6xx_gpio_assert(struct s5k3l6xx *state, int id)
-{
-	struct s5k3l6xx_gpio *gpio = &state->gpios[id];
-
-	if (gpio == 0)
-		return;
-
-	gpio_set_value_cansleep(gpio->gpio, gpio->level);
-}
-
-static void s5k3l6xx_gpio_deassert(struct s5k3l6xx *state, int id)
-{
-	struct s5k3l6xx_gpio *gpio = &state->gpios[id];
-
-	if (gpio == 0)
-		return;
-
-	gpio_set_value_cansleep(gpio->gpio, !gpio->level);
-}
-
 static int s5k3l6xx_power_on(struct s5k3l6xx *state)
 {
 	int ret;
@@ -607,7 +576,7 @@ static int s5k3l6xx_power_on(struct s5k3l6xx *state)
 		 clk_get_rate(state->clock));
 
 	usleep_range(500, 1000);
-	s5k3l6xx_gpio_deassert(state, RST);
+	gpiod_set_value_cansleep(state->rst_gpio, 0);
 	usleep_range(500, 1000);
 
 	return 0;
@@ -631,7 +600,7 @@ static int s5k3l6xx_power_off(struct s5k3l6xx *state)
 
 	usleep_range(500, 1000);
 
-	s5k3l6xx_gpio_assert(state, RST);
+	gpiod_set_value_cansleep(state->rst_gpio, 1);
 
 	if (!IS_ERR(state->clock))
 		clk_disable_unprepare(state->clock);
@@ -1268,48 +1237,6 @@ static int __maybe_unused s5k3l6xx_resume(struct device *dev)
 	return ret;
 }
 
-static int s5k3l6xx_configure_gpios(struct s5k3l6xx *state)
-{
-	static const char * const name[] = { "S5K3L6XX_RST" };
-	struct i2c_client *c = v4l2_get_subdevdata(&state->sd);
-	struct s5k3l6xx_gpio *g = state->gpios;
-	int ret, i;
-
-	for (i = 0; i < NUM_GPIOS; ++i) {
-		unsigned long flags = GPIOF_DIR_OUT;
-		if (g[i].level)
-			flags |= GPIOF_INIT_HIGH;
-		ret = devm_gpio_request_one(&c->dev, g[i].gpio, flags, name[i]);
-		if (ret < 0) {
-			v4l2_err(c, "failed to request gpio %s\n", name[i]);
-			return ret;
-		}
-	}
-	return 0;
-}
-
-static int s5k3l6xx_parse_gpios(struct s5k3l6xx_gpio *gpios, struct device *dev)
-{
-	static const char * const names[] = {
-		"rstn-gpios",
-	};
-	struct device_node *node = dev->of_node;
-	enum of_gpio_flags flags;
-	int ret, i;
-
-	for (i = 0; i < NUM_GPIOS; ++i) {
-		ret = of_get_named_gpio_flags(node, names[i], 0, &flags);
-		if (ret < 0) {
-			dev_err(dev, "no %s GPIO pin provided\n", names[i]);
-			return ret;
-		}
-		gpios[i].gpio = ret;
-		gpios[i].level = !(flags & OF_GPIO_ACTIVE_LOW);
-	}
-
-	return 0;
-}
-
 static int s5k3l6xx_parse_device_node(struct s5k3l6xx *state, struct device *dev)
 {
 	struct device_node *node = dev->of_node;
@@ -1330,10 +1257,10 @@ static int s5k3l6xx_parse_device_node(struct s5k3l6xx *state, struct device *dev
 			 state->mclk_frequency);
 	}
 
-	ret = s5k3l6xx_parse_gpios(state->gpios, dev);
-	if (ret < 0) {
-		dev_err(dev, "parse gpios failed\n");
-		return ret;
+	state->rst_gpio = devm_gpiod_get(dev, "rstn", GPIOD_OUT_LOW);
+	if (IS_ERR(state->rst_gpio)) {
+		dev_err(dev, "failed to get rstn gpio: %pe\n", state->rst_gpio);
+		return PTR_ERR(state->rst_gpio);
 	}
 
 	node_ep = of_graph_get_next_endpoint(node, NULL);
@@ -1462,12 +1389,6 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 	if (ret < 0) {
 		pr_err("s5k3l6xx_configure_subdevs: failed");
 		return ret;
-	}
-
-	ret = s5k3l6xx_configure_gpios(state);
-	if (ret < 0) {
-		pr_err("s5k3l6xx_configure_gpios: failed");
-		goto err_me;
 	}
 
 	for (i = 0; i < S5K3L6XX_NUM_SUPPLIES; i++)
