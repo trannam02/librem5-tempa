@@ -564,6 +564,8 @@ static int s5k3l6xx_power_on(struct s5k3l6xx *state)
 	if (ret < 0)
 		goto err;
 
+	usleep_range(10, 20);
+
 	ret = clk_set_rate(state->clock, state->mclk_frequency);
 	if (ret < 0)
 		goto err_reg_dis;
@@ -575,9 +577,21 @@ static int s5k3l6xx_power_on(struct s5k3l6xx *state)
 	v4l2_dbg(1, debug, &state->sd, "ON. clock frequency: %ld\n",
 		 clk_get_rate(state->clock));
 
-	usleep_range(500, 1000);
+	/* 1ms = 25000 cycles at 25MHz */
+	usleep_range(1000, 1500);
 	gpiod_set_value_cansleep(state->rst_gpio, 0);
-	usleep_range(500, 1000);
+
+	/*
+	 * this additional reset-active is not documented but makes power-on
+	 * more stable.
+	 */
+	usleep_range(400, 800);
+	gpiod_set_value_cansleep(state->rst_gpio, 1);
+	usleep_range(400, 800);
+	gpiod_set_value_cansleep(state->rst_gpio, 0);
+
+	/* t4+t5 delays (depending on coarse integration time) + safety margin */
+	msleep(10);
 
 	return 0;
 
@@ -598,7 +612,7 @@ static int s5k3l6xx_power_off(struct s5k3l6xx *state)
 	state->apply_cfg = 0;
 	state->apply_crop = 0;
 
-	usleep_range(500, 1000);
+	usleep_range(20, 40);
 
 	gpiod_set_value_cansleep(state->rst_gpio, 1);
 
