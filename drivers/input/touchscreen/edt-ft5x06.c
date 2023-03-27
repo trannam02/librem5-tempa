@@ -781,6 +781,29 @@ DEFINE_SIMPLE_ATTRIBUTE(debugfs_fw_version_fops,
 			edt_ft5x06_debugfs_fw_version_get,
 			NULL, "%llu\n");
 
+static int edt_ft5x06_debugfs_lic_version_get(void *data, u64 *version)
+{
+	struct edt_ft5x06_ts_data *tsdata = data;
+	struct i2c_client *client = tsdata->client;
+	struct regmap *regmap = tsdata->regmap;
+
+	mutex_lock(&tsdata->mutex);
+
+	*version = 0;
+
+	regmap_read(regmap, FTS_REG_LIC_VER, (unsigned int *)version);
+	if (*version == 0xff || *version == 0x00)
+		dev_warn(&client->dev, "failed to get LIC version\n");
+
+	mutex_unlock(&tsdata->mutex);
+
+	return 0;
+};
+
+DEFINE_SIMPLE_ATTRIBUTE(debugfs_lic_version_fops,
+			edt_ft5x06_debugfs_lic_version_get,
+			NULL, "%llu\n");
+
 static ssize_t edt_ft5x06_debugfs_raw_data_read(struct file *file,
 						char __user *buf, size_t count,
 						loff_t *off)
@@ -2676,6 +2699,9 @@ static void edt_ft5x06_ts_prepare_debugfs(struct edt_ft5x06_ts_data *tsdata,
 	debugfs_create_file("fw_version", S_IRUSR,
 			    tsdata->debug_dir, tsdata,
 			    &debugfs_fw_version_fops);
+	debugfs_create_file("lic_version", S_IRUSR,
+			    tsdata->debug_dir, tsdata,
+			    &debugfs_lic_version_fops);
 	debugfs_create_file("raw_data", S_IRUSR,
 			    tsdata->debug_dir, tsdata, &debugfs_raw_data_fops);
 	debugfs_create_file("upgrade_bin", S_IWUSR,
