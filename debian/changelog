@@ -1,3 +1,35 @@
+linux-librem5 (6.1.21pureos1) byzantium; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * Revert "XXX: max17042_battery: Move enable_por_init check into max17042_init_chip"
+  * Revert "power: supply: max17042_battery: Allow to set battery design capacity via device tree"
+  * Revert "power: supply: max17042_battery: Allow to set termination current via device tree"
+  * Revert "power: supply: max17042_battery: Move vchg-4V2 handling to POR initialization"
+  * Revert "power: supply: max17042_battery: Trigger model refresh when setting charge_full_design"
+  * Revert "power: supply: max17042_battery: Don't allow to set charge_full property"
+  * Revert "power: supply: max17042_battery: enable vchg configuration"
+  * Revert "power: supply: max17042_battery: Allow the battery capacity to be set"
+  * power: supply: max17042_battery: Put LSB units into defines
+  * power: supply: max17042_battery: use ModelCfg refresh on max17055
+  * power: supply: max17042_battery: read battery properties from device tree
+  * dts: arm64: imx8mq-librem5: describe the battery with simple-battery
+  * drm: bridge: cadence: Kconfig: Imply SND_SOC_HDMI_CODEC
+  * librem5_defconfig: Enable snd-soc-imx-hdmi and snd-soc-imx-spdif
+  * dts: imx8mq-librem5: Hook up imx-audio-hdmi and sai4 together
+  * drm: bridge: cadence: Register audio driver even with CDNS_EXTCON_ONLY
+  * drm: bridge: cadence: Implement hook_plugged_cb for audio codec
+  * HACK: cadence: Compare against old extcon state
+
+  [ Hector Martin ]
+  * brcmfmac: cfg80211: Add support for scan params v2
+
+  [ Martin Kepplinger ]
+  * s5k3l6xx: fix gpio handling
+  * s5k3l6xx: use power_on/off timings similar to s5k6a3
+  * Merge tag 'v6.1.21' into stable/6.1.21
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 28 Mar 2023 09:52:54 +0200
+
 linux-librem5 (6.1.19pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
