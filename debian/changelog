@@ -1,3 +1,11 @@
+linux-next-librem5 (6.2.8pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * all updates from linux-librem5
+  * Merge tag 'v6.2.8' into stable/6.2.8
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 28 Mar 2023 10:00:09 +0200
+
 linux-librem5 (6.1.21pureos1) byzantium; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
