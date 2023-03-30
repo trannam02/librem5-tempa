@@ -104,17 +104,16 @@ Update process
 --------------
 Since the goal is to have the needed changes in the mainline kernel tree,
 we need to update the downstream changes to the latest upstream tree
-regularly. stable tags from upstream
+regularly. stable tags from upstream (vX.Y.Z where only Z changed)
 https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/
 can be merged through a Merge Request as usual. For updating to a
-new major version tagged at
-https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git
+new major version tagged as vX.Y, when X or Y changed,
 things are currently a bit more complicated:
 
 In an ideal world, an update from one Linux major version to the next
 would similarly be a merge and some semi-automated testing of all needed
 functionality. The world is not ideal yet though, so when a new
-major kernel version is tagged upstream (usually an "rc" tag)
+major kernel version is tagged upstream (possibly already an "rc" tag)
 we rebase our changes onto it, test as much as we reasonably can
 (see below) and tag a release of the 'linux-next-librem5' Debian package
 for wider testing. That new tree is being prepared (and rebased) on the
@@ -133,6 +132,7 @@ tree onto. We'll create the following trees:
      6.0-rc2/librem5_cam
      6.0-rc2/librem5_cpuidle
      6.0-rc2/librem5_deb
+     6.0-rc2/librem5_devfreq
      6.0-rc2/librem5_hdmi_dp
      6.0-rc2/librem5_misc_bc12
      6.0-rc2/librem5_redpine
@@ -140,7 +140,7 @@ tree onto. We'll create the following trees:
      6.0-rc2/librem5__integration
 
 The last one is branched from '6.0-rc2/librem5' again:
-'git merge 6.0-rc2/librem5_cam 6.0-rc2/librem5_cpuidle 6.0-rc2/librem5_deb 6.0-rc2/librem5_hdmi_dp 6.0-rc2/librem5_misc_bc12 6.0-rc2/librem5_redpine'
+'git merge 6.0-rc2/librem5_cam 6.0-rc2/librem5_cpuidle 6.0-rc2/librem5_deb 6.0-rc2/librem5_devfreq 6.0-rc2/librem5_hdmi_dp 6.0-rc2/librem5_misc_bc12 6.0-rc2/librem5_redpine'
 
 Now the real work is to create these feature branches and decide which
 patch should go into the "base" librem5 branch. That one should stay
@@ -159,13 +159,12 @@ examples.
 
 Take care: Always verify that a tree is indeed tagged in the repository
 https://source.puri.sm/Librem5/linux if you use it to create a new
-"production" tree. Also, only force-push to 'next/byzantium'. Not to
+"production" tree. Also, only force-push to 'next/byzantium'; not to
 'pureos/byzantium' (or only after long coordination and testing phases).
 
 How to actually rebase, i.e. get commits from an older branch to a new
-one? Use `git cherry-pick` or `git rebase --onto`. The former is easier
-to use but doesn't scale for lots of commits. Avoid `git format-patch`
-and `git am` though, as git can't be very intelligent in that case.
+one? Use `git rebase --onto "new base" "old base" "actual tree to rebase"`.
+Avoid `git format-patch` and `git am`. Use `git cherry-pick` as a last resort.
 An example to rebase an existing "base" branch (called 6.0-rc5/librem5)
 onto the new mainline tag v6.0-rc6 would be:
 
@@ -184,7 +183,7 @@ interaction, please add a test to that repository.
 TODO properly collect some interactive tests:
 * phone calls
 * sms
-* usb-dp
+* usb-dp + audio
 * charging
 * wifi
 * bt
