@@ -119,7 +119,12 @@ we rebase our changes onto it, test as much as we reasonably can
 for wider testing. That new tree is being prepared (and rebased) on the
 'next/byzantium' branch. It should have the same functionality
 as the default 'pureos/byzantium' branch, only rebased
-(and cleaned up) onto a newer mainline release.
+(and cleaned up) onto a newer mainline tag.
+
+As a rule of thumb, release versions that are based on upstream versions
+starting with vX.Y-rc1 until "early" stable tags vX.Y.Z as linux-next-librem5.
+When Z is almost or already the last stable version upstream and thus vX.Y.Z
+becomes end-of-life, release it as linux-librem5.
 
 Rebasing details (as an example)
 --------------------------------
@@ -201,3 +206,8 @@ top, in order to support the older userspace environment.
 Other than that, the kernels are the same but the respective branches
 are of course used to release to the distributions.
 For example, for amber-phone, append "~amber1" to the version number.
+
+Kernel releases for older PureOS verisons like `PureOS Amber` are based on
+LTS kernels and don't receive new features by default to keep the support
+effort under control but still get security updates (of vX.Y.Z, only Z ever
+updates).
