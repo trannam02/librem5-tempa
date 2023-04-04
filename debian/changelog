@@ -1,3 +1,15 @@
+linux-librem5 (6.1.22pureos1) byzantium; urgency=medium
+
+  [ Angus Ainslie ]
+  * input: edt-ft5x06: print out the LIC version
+
+  [ Martin Kepplinger ]
+  * d/README.source: minor updates
+  * d/README.source: describe when linux-librem5 bumps up
+  * Merge tag 'v6.1.22' into stable/6.1.22
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 04 Apr 2023 15:17:20 +0200
+
 linux-librem5 (6.1.21pureos1) byzantium; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
