@@ -1,3 +1,21 @@
+linux-librem5 (6.1.23pureos1) byzantium; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * hack: usb: dwc3: core: Add DT property to initialize wakeup
+  * dts: imx8mq-librem5: Add quirk to initialize wakeup for internal USB
+  * dts: arm64: imx8mq-librem5: Retain hub-nreset's state in suspend
+
+  [ Martin Kepplinger ]
+  * Merge tag 'v6.1.23' into stable/6.1.23
+  * media: imx: imx8mq-mipi-csi2: Use V4L2 subdev active state
+  * media: imx: imx8mq-mipi-csi2: Remove unneeded state variable and function
+  * media: hi846: fix usage of pm_runtime_get_if_in_use()
+  * media: hi846: preserve the streaming state during system suspend
+  * media: s5k3l6xx: fix streaming state during system suspend
+  * media: imx: imx8mq-mipi-csi2: replace state enum with only streaming state
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 11 Apr 2023 14:12:46 +0200
+
 linux-librem5 (6.1.22pureos1) byzantium; urgency=medium
 
   [ Angus Ainslie ]
