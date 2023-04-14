@@ -17,6 +17,22 @@
 	compatible = "purism,librem5", "fsl,imx8mq";
 	chassis-type = "handset";
 
+	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		m4_reserved: m7@40000000 {
+			no-map;
+			reg = <0 0x40000000 0 0x1000000>;
+		};
+
+		m4_reserved_sysmem3: rproc@80000000 {
+			reg = <0 0x80000000 0 0x800000>;
+			no-map;
+		};
+	};
+
 	backlight_dsi: backlight-dsi {
 		compatible = "led-backlight";
 		leds = <&led_backlight>;
@@ -379,6 +395,10 @@
 		pwm-names = "enable";
 		vcc-supply = <&reg_vdd_3v3>;
 	};
+};
+
+&remoteproc_cm4 {
+	memory-region = <&m4_reserved>, <&m4_reserved_sysmem3>;
 };
 
 &A53_0 {
