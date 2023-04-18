@@ -1,3 +1,10 @@
+linux-librem5 (6.2.10pureos2) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * do nothing except tagging 6.2.10pureos1 as linux-librem5
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 18 Apr 2023 11:07:20 +0200
+
 linux-next-librem5 (6.2.10pureos1) byzantium; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
