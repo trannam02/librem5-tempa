@@ -225,7 +225,7 @@ Description: Linux kernel, version $version
  files, version: $version.
 EOF
 
-if [ "${SRCARCH}" != um ]; then
+if [ "${SRCARCH}" != um ] && [ -n "${BUILD_LIBC_PKG}" ]; then
 cat <<EOF >> debian/control
 
 Package: linux-libc-dev
