@@ -23,9 +23,10 @@ debian/control: debian/control.in
 .config: arch/arm64/configs/librem5_defconfig
 	$(BUILD) librem5_defconfig
 
-build: .config
+build-arch: .config
 	$(BUILD) -f $(srctree)/Makefile
 
+build-indep:
 binary-indep:
 
 binary-arch: debian/control
@@ -48,3 +49,4 @@ endif
 	$(MAKE) clean
 
 binary: binary-arch
+build: build-arch
