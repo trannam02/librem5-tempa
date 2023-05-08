@@ -31,20 +31,8 @@ binary-indep:
 
 binary-arch: debian/control
 	$(BUILD) -f $(srctree)/Makefile intdeb-pkg
-ifeq ($(DEB_SOURCE), linux-librem5)
-	dh_installdeb -plinux-image-librem5
-	dh_gencontrol -plinux-image-librem5
-	dh_install -plinux-image-librem5
-	dh_installdocs -plinux-image-librem5
-	dh_installchangelogs -plinux-image-librem5
-	dh_compress -plinux-image-librem5
-	dh_builddeb -plinux-image-librem5
-endif
 
 clean: debian/control
-ifeq ($(DEB_SOURCE), linux-librem5)
-	dh_clean -plinux-image-librem5
-endif
 	rm -rf debian/*tmp debian/files
 	$(MAKE) clean
 
