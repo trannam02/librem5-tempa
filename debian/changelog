@@ -1,3 +1,19 @@
+linux-librem5 (6.2.13pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * d/control: switch to linux-librem5
+  * Document changes and release 6.2.10pureos2 into byzantium
+  * Merge tag 'v6.2.12' into stable/6.2.12
+  * Merge tag 'v6.2.13' into stable/6.2.13
+  * librem5_defconfig: enable remoteproc for loading firmware to m4 core
+  * arm64: dts: i.MX8MQ: Add Cortex-M4 Coprocessor node
+  * arm64: dts: imx8mq-librem5: add cortex M4 memory regions
+
+  [ Evangelos Ribeiro Tzaras ]
+  * d/rules: Add required build targets
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 09 May 2023 16:51:43 +0200
+
 linux-librem5 (6.2.10pureos2) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
