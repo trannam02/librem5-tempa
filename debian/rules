@@ -13,11 +13,20 @@ ifneq (,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
 	BUILD += -j$(NUMJOBS)
 endif
 
-debian/control: debian/control.in
+debian/control: debian/control.next.in debian/control.stable.in
+ifeq ($(DEB_SOURCE), linux-librem5)
+	cat debian/control.next.in > debian/control.in
+	cat debian/control.stable.in >> debian/control.in
 	sed -e 's/\%KREL\%/$(KREL)/g' \
 	    -e 's/\%DEB_SOURCE\%/$(DEB_SOURCE)/g' \
 	    -e 's/\%KREL_MAJOR\%/$(KREL_MAJOR)/g' \
 		debian/control.in > debian/control.tmp
+else
+	sed -e 's/\%KREL\%/$(KREL)/g' \
+	    -e 's/\%DEB_SOURCE\%/$(DEB_SOURCE)/g' \
+	    -e 's/\%KREL_MAJOR\%/$(KREL_MAJOR)/g' \
+		debian/control.next.in > debian/control.tmp
+endif
 	mv debian/control.tmp debian/control
 
 .config: arch/arm64/configs/librem5_defconfig
@@ -42,7 +51,7 @@ ifeq ($(DEB_SOURCE), linux-librem5)
 endif
 
 clean: debian/control
-	rm -rf debian/*tmp debian/files
+	rm -rf debian/*tmp debian/files debian/control.in
 ifeq ($(DEB_SOURCE), linux-librem5)
 	dh_clean -plinux-image-librem5
 endif
