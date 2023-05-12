@@ -13,6 +13,9 @@
 #include <linux/clk-provider.h>
 #include <linux/arm-smccc.h>
 
+#include <asm/perf_event.h>
+#include <linux/perf_event.h>
+
 #define IMX_SIP_DDR_DVFS			0xc2000004
 
 /* Query available frequencies. */
@@ -33,6 +36,9 @@ struct imx8m_ddrc_freq {
 
 /* Hardware limitation */
 #define IMX8M_DDRC_MAX_FREQ_COUNT 4
+
+/* Percentage ratio between PMU events and DDRC frequency */
+#define IMX8M_DDRC_SATURATION_RATIO 20
 
 /*
  * i.MX8M DRAM Controller clocks have the following structure (abridged):
@@ -71,9 +77,29 @@ struct imx8m_ddrc {
 	struct clk *dram_pll;
 	struct clk *dram_alt;
 	struct clk *dram_apb;
+	struct clk *main_axi;
+	struct clk *ahb;
+	struct clk *sys2_pll_333m;
+	struct clk *osc_25m;
+
+	unsigned long suspend_rate;
+	unsigned long resume_rate;
+
+	unsigned long ahb_initial_freq;
 
 	int freq_count;
 	struct imx8m_ddrc_freq freq_table[IMX8M_DDRC_MAX_FREQ_COUNT];
+
+	/* For measuring load with perf events: */
+	struct pmu *pmu;
+
+	struct perf_event_attr rd_event_attr;
+	struct perf_event_attr wr_event_attr;
+	struct perf_event *rd_event;
+	struct perf_event *wr_event;
+
+	u64 last_rd_val, last_rd_ena, last_rd_run;
+	u64 last_wr_val, last_wr_ena, last_wr_run;
 };
 
 static struct imx8m_ddrc_freq *imx8m_ddrc_find_freq(struct imx8m_ddrc *priv,
@@ -268,7 +294,43 @@ static int imx8m_ddrc_target(struct device *dev, unsigned long *freq, u32 flags)
 		dev_dbg(dev, "ddrc freq set to %lu (was %lu)\n",
 			*freq, old_freq);
 
+	/* XXX hack inspired by drivers/soc/imx/busfreq-imx8mq.c in linux-imx */
+	if (DIV_ROUND_CLOSEST(new_freq, 250000) == 100) {
+		if (priv->ahb)
+			clk_set_rate(priv->ahb, priv->ahb_initial_freq / 6);
+		if (priv->main_axi && priv->osc_25m && priv->sys2_pll_333m)
+			clk_set_parent(priv->main_axi, priv->osc_25m);
+	} else {
+		if (priv->ahb)
+			clk_set_rate(priv->ahb, priv->ahb_initial_freq);
+		if (priv->main_axi && priv->osc_25m && priv->sys2_pll_333m)
+			clk_set_parent(priv->main_axi, priv->sys2_pll_333m);
+	}
+
 	return ret;
+}
+
+static int imx8m_ddrc_perf_enable(struct imx8m_ddrc *priv);
+static int imx8m_ddrc_perf_disable(struct imx8m_ddrc *priv);
+
+static int imx8m_ddrc_suspend(struct device *dev)
+{
+	struct imx8m_ddrc *priv = dev_get_drvdata(dev);
+
+	imx8m_ddrc_perf_disable(priv);
+
+	priv->resume_rate = clk_get_rate(priv->dram_core);
+
+	return imx8m_ddrc_target(dev, &priv->suspend_rate, 0);
+}
+
+static int imx8m_ddrc_resume(struct device *dev)
+{
+	struct imx8m_ddrc *priv = dev_get_drvdata(dev);
+
+	imx8m_ddrc_perf_enable(priv);
+
+	return imx8m_ddrc_target(dev, &priv->resume_rate, 0);
 }
 
 static int imx8m_ddrc_get_cur_freq(struct device *dev, unsigned long *freq)
@@ -278,6 +340,111 @@ static int imx8m_ddrc_get_cur_freq(struct device *dev, unsigned long *freq)
 	*freq = clk_get_rate(priv->dram_core);
 
 	return 0;
+}
+
+static int imx8m_ddrc_get_dev_status(struct device *dev,
+				     struct devfreq_dev_status *stat)
+{
+	struct imx8m_ddrc *priv = dev_get_drvdata(dev);
+
+	stat->current_frequency = clk_get_rate(priv->dram_core);
+
+	if (priv->rd_event && priv->wr_event) {
+		u64 rd_delta, rd_val, rd_ena, rd_run;
+		u64 wr_delta, wr_val, wr_ena, wr_run;
+
+		rd_val = perf_event_read_value(priv->rd_event,
+					       &rd_ena, &rd_run);
+		wr_val = perf_event_read_value(priv->wr_event,
+					       &wr_ena, &wr_run);
+
+		rd_delta = (rd_val - priv->last_rd_val) *
+			   (rd_ena - priv->last_rd_ena);
+		do_div(rd_delta, rd_run - priv->last_rd_run);
+		priv->last_rd_val = rd_val;
+		priv->last_rd_ena = rd_ena;
+		priv->last_rd_run = rd_run;
+
+		wr_delta = (wr_val - priv->last_wr_val) *
+			   (wr_ena - priv->last_wr_ena);
+		do_div(wr_delta, wr_run - priv->last_wr_run);
+		priv->last_wr_val = wr_val;
+		priv->last_wr_ena = wr_ena;
+		priv->last_wr_run = wr_run;
+
+		stat->busy_time = 100 * (rd_delta + wr_delta) /
+				IMX8M_DDRC_SATURATION_RATIO;
+		stat->total_time = stat->current_frequency;
+	} else {
+		stat->busy_time = 0;
+		stat->total_time = 0;
+	}
+
+	return 0;
+}
+
+static int imx8m_ddrc_perf_disable(struct imx8m_ddrc *priv)
+{
+	/* release and set to NULL */
+	if (!IS_ERR_OR_NULL(priv->rd_event))
+		perf_event_release_kernel(priv->rd_event);
+	if (!IS_ERR_OR_NULL(priv->wr_event))
+		perf_event_release_kernel(priv->wr_event);
+	priv->rd_event = NULL;
+	priv->wr_event = NULL;
+
+	return 0;
+}
+
+static int imx8m_ddrc_perf_enable(struct imx8m_ddrc *priv)
+{
+	int ret;
+
+	priv->rd_event_attr.size = sizeof(priv->rd_event_attr);
+	priv->rd_event_attr.type = priv->pmu->type;
+	// perf_dfi_rd_data_cycles in reference manual
+	priv->rd_event_attr.config = 0x2a;
+
+	priv->rd_event = perf_event_create_kernel_counter(
+			&priv->rd_event_attr, 0, NULL, NULL, NULL);
+	if (IS_ERR(priv->rd_event)) {
+		ret = PTR_ERR(priv->rd_event);
+		goto err;
+	}
+
+	priv->wr_event_attr.size = sizeof(priv->wr_event_attr);
+	priv->wr_event_attr.type = priv->pmu->type;
+	// perf_dfi_wr_data_cycles in reference manual
+	priv->wr_event_attr.config = 0x2b;
+
+	priv->wr_event = perf_event_create_kernel_counter(
+			&priv->wr_event_attr, 0, NULL, NULL, NULL);
+	if (IS_ERR(priv->wr_event)) {
+		ret = PTR_ERR(priv->wr_event);
+		goto err;
+	}
+
+	return 0;
+
+err:
+	imx8m_ddrc_perf_disable(priv);
+	return ret;
+}
+
+static int imx8m_ddrc_init_events(struct device *dev,
+				  struct device_node *events_node)
+{
+	struct imx8m_ddrc *priv = dev_get_drvdata(dev);
+
+	priv->pmu = perf_get_pmu_by_node(events_node);
+	if (!priv->pmu) {
+		dev_dbg(dev, "missing pmu for %pOF, defer!\n", events_node);
+		return -EPROBE_DEFER;
+	}
+
+	dev_info(dev, "measure bandwidth with pmu %s\n", priv->pmu->name);
+
+	return imx8m_ddrc_perf_enable(priv);
 }
 
 static int imx8m_ddrc_init_freq_info(struct device *dev)
@@ -321,6 +488,8 @@ static int imx8m_ddrc_init_freq_info(struct device *dev)
 		if (freq->dram_core_parent_index == 2 &&
 				freq->dram_alt_parent_index == 0)
 			return -ENODEV;
+		if (index == 0)
+			priv->suspend_rate = freq->rate * 250000;
 	}
 
 	return 0;
@@ -360,6 +529,13 @@ static int imx8m_ddrc_check_opps(struct device *dev)
 
 static void imx8m_ddrc_exit(struct device *dev)
 {
+	struct imx8m_ddrc *priv = dev_get_drvdata(dev);
+
+	imx8m_ddrc_perf_disable(priv);
+	if (priv->pmu)
+		put_device(priv->pmu->dev);
+	priv->pmu = NULL;
+
 	dev_pm_opp_of_remove_table(dev);
 }
 
@@ -367,6 +543,7 @@ static int imx8m_ddrc_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
 	struct imx8m_ddrc *priv;
+	struct device_node *events_node;
 	const char *gov = DEVFREQ_GOV_USERSPACE;
 	int ret;
 
@@ -380,6 +557,15 @@ static int imx8m_ddrc_probe(struct platform_device *pdev)
 	if (ret) {
 		dev_err(dev, "failed to init firmware freq info: %d\n", ret);
 		return ret;
+	}
+
+	events_node = of_parse_phandle(dev->of_node, "fsl,ddr-pmu", 0);
+	if (events_node && of_device_is_available(events_node)) {
+		ret = imx8m_ddrc_init_events(dev, events_node);
+		of_node_put(events_node);
+		if (ret)
+			goto err;
+		gov = DEVFREQ_GOV_SIMPLE_ONDEMAND;
 	}
 
 	priv->dram_core = devm_clk_get(dev, "core");
@@ -406,6 +592,30 @@ static int imx8m_ddrc_probe(struct platform_device *pdev)
 		dev_err(dev, "failed to fetch apb clock: %d\n", ret);
 		return ret;
 	}
+	priv->main_axi = devm_clk_get(dev, "main_axi");
+	if (IS_ERR(priv->main_axi)) {
+		ret = PTR_ERR(priv->main_axi);
+		dev_err(dev, "failed to fetch main_axi clock: %d\n", ret);
+		priv->main_axi = NULL;
+	}
+	priv->ahb = devm_clk_get(dev, "ahb");
+	if (IS_ERR(priv->ahb)) {
+		ret = PTR_ERR(priv->ahb);
+		dev_err(dev, "failed to fetch ahb clock: %d\n", ret);
+		priv->ahb = NULL;
+	}
+	priv->osc_25m = devm_clk_get(dev, "osc_25m");
+	if (IS_ERR(priv->osc_25m)) {
+		ret = PTR_ERR(priv->osc_25m);
+		dev_err(dev, "failed to fetch osc_25m clock: %d\n", ret);
+		priv->osc_25m = NULL;
+	}
+	priv->sys2_pll_333m = devm_clk_get(dev, "sys2_pll_333m");
+	if (IS_ERR(priv->sys2_pll_333m)) {
+		ret = PTR_ERR(priv->sys2_pll_333m);
+		dev_err(dev, "failed to fetch sys2_pll_333m clock: %d\n", ret);
+		priv->sys2_pll_333m = NULL;
+	}
 
 	ret = dev_pm_opp_of_add_table(dev);
 	if (ret < 0) {
@@ -417,10 +627,18 @@ static int imx8m_ddrc_probe(struct platform_device *pdev)
 	if (ret < 0)
 		goto err;
 
+	priv->profile.polling_ms = 1000;
 	priv->profile.target = imx8m_ddrc_target;
+	priv->profile.get_dev_status = imx8m_ddrc_get_dev_status;
 	priv->profile.exit = imx8m_ddrc_exit;
 	priv->profile.get_cur_freq = imx8m_ddrc_get_cur_freq;
 	priv->profile.initial_freq = clk_get_rate(priv->dram_core);
+
+	priv->ahb_initial_freq = clk_get_rate(priv->ahb);
+	if (priv->ahb_initial_freq == 0) {
+		dev_err(dev, "could not read ahb clock rate\n");
+		priv->ahb_initial_freq = 133333333;
+	}
 
 	priv->devfreq = devm_devfreq_add_device(dev, &priv->profile,
 						gov, NULL);
@@ -433,6 +651,9 @@ static int imx8m_ddrc_probe(struct platform_device *pdev)
 	return 0;
 
 err:
+	imx8m_ddrc_perf_disable(priv);
+	if (priv->pmu)
+		put_device(priv->pmu->dev);
 	dev_pm_opp_of_remove_table(dev);
 	return ret;
 }
@@ -443,10 +664,15 @@ static const struct of_device_id imx8m_ddrc_of_match[] = {
 };
 MODULE_DEVICE_TABLE(of, imx8m_ddrc_of_match);
 
+static const struct dev_pm_ops imx8m_ddrc_pm_ops = {
+	SET_LATE_SYSTEM_SLEEP_PM_OPS(imx8m_ddrc_suspend, imx8m_ddrc_resume)
+};
+
 static struct platform_driver imx8m_ddrc_platdrv = {
 	.probe		= imx8m_ddrc_probe,
 	.driver = {
 		.name	= "imx8m-ddrc-devfreq",
+		.pm = &imx8m_ddrc_pm_ops,
 		.of_match_table = imx8m_ddrc_of_match,
 	},
 };
