@@ -1,3 +1,14 @@
+linux-next-librem5 (6.3.4pureos1) byzantium; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * net: usb: qmi_wwan: Set DTR quirk for BroadMobi BM818
+
+  [ Martin Kepplinger ]
+  * gitlab-ci: install tracing libraries for building perf
+  * Merge tag 'v6.3.4' into stable/6.3.4
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 30 May 2023 14:50:04 +0200
+
 linux-next-librem5 (6.3.3pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
