@@ -1,3 +1,9 @@
+linux-librem5 (6.2.13pureos3) byzantium; urgency=medium
+
+  * net: usb: qmi_wwan: Set DTR quirk for BroadMobi BM818
+
+ -- Sebastian Krzyszkowiak <sebastian.krzyszkowiak@puri.sm>  Mon, 12 Jun 2023 22:10:44 +0200
+
 linux-librem5 (6.2.13pureos2) byzantium; urgency=medium
 
   * No-change reupload.
