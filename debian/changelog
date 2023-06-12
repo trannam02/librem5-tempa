@@ -1,3 +1,10 @@
+linux-next-librem5 (6.3.7pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * Merge tag 'v6.3.7' into stable/6.3.7
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 12 Jun 2023 15:09:59 +0200
+
 linux-next-librem5 (6.3.4pureos1) byzantium; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
