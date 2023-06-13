@@ -333,6 +333,7 @@
 		gpio = <&gpio3 10 GPIO_ACTIVE_HIGH>;
 		enable-active-high;
 		vin-supply = <&reg_vdd_3v3>;
+		regulator-always-on;
 	};
 
 	rfkill-hks {
@@ -1807,7 +1808,7 @@
 	mmc-pwrseq = <&usdhc2_pwrseq>;
 	post-power-on-delay-ms = <20>;
 	max-frequency = <50000000>;
-	broken-cd;
+	cd-gpios = <&gpio2 12 GPIO_ACTIVE_LOW>;
 	disable-wp;
 	cap-sdio-irq;
 	keep-power-in-suspend;
