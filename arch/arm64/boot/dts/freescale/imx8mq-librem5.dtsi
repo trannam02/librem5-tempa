@@ -64,6 +64,7 @@
 		compatible = "gpio-keys";
 		pinctrl-names = "default";
 		pinctrl-0 = <&pinctrl_keys>;
+		autorepeat;
 
 		wwan_wake {
 			label = "WWAN_WAKE";
