@@ -1,3 +1,10 @@
+linux-librem5 (6.3.7pureos2) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * d/control: bump needed librem5-base-defaults version
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 19 Jun 2023 15:58:13 +0200
+
 linux-next-librem5 (6.3.7pureos1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
