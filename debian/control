@@ -31,7 +31,7 @@ Depends:
 Breaks:
  gstreamer1.0-plugins-bad (<< 1.18.4-3pureos1),
  librem5-devkit-base (<< 0.0.10),
- librem5-base-defaults (<< 48pureos1~),
+ librem5-base-defaults (<< 62pureos1~),
  megapixels (<< 0.17.0),
  millipixels (<< 0.19.0-1pureos1),
  phosh (<< 0.12.0),
