@@ -1,3 +1,10 @@
+linux-next-librem5 (6.4.0~rc7pureos1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * rebase the Librem 5 kernel tree onto v6.4-rc7
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 20 Jun 2023 11:37:21 +0200
+
 linux-librem5 (6.3.7pureos2) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
