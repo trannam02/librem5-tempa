@@ -1,3 +1,11 @@
+linux-librem5 (6.3.7pureos3) crimson; urgency=medium
+
+  * Switch to debian/latest
+  * Build against landing for that
+  * redpine: fix build error by removing always-true evaluation
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 27 Jun 2023 12:13:42 +0200
+
 linux-librem5 (6.3.7pureos2) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
