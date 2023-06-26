@@ -1585,7 +1585,7 @@ static int rsi_hal_key_config(struct ieee80211_hw *hw,
 			      key->cipher,
 			      sta_id);
 
-	if ((vif->type == NL80211_IFTYPE_STATION) && (key->key) &&
+	if ((vif->type == NL80211_IFTYPE_STATION) &&
 	    ((key->cipher == WLAN_CIPHER_SUITE_WEP104) ||
 	    (key->cipher == WLAN_CIPHER_SUITE_WEP40))) {
 		adapter->priv->start_bgscan = 1;
