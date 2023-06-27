@@ -231,7 +231,7 @@ install_libc_headers () {
 
 rm -f debian/files
 
-packages_enabled=$(dh_listpackages)
+packages_enabled=$(dh_listpackages | grep -v linux-image-librem5)
 
 for package in ${packages_enabled}
 do
