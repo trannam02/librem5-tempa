@@ -1,8 +1,19 @@
 linux-librem5 (6.3.7pureos3) crimson; urgency=medium
 
+  [ Martin Kepplinger ]
   * Switch to debian/latest
   * Build against landing for that
   * redpine: fix build error by removing always-true evaluation
+
+  [ Guido Günther ]
+  * builddeb: Filter out our meta package.
+    We don't want it to be handled by the kernel build system
+  * Revert "d/rules: cleanup of dead code"
+    This reverts commit 04657df71bed4689993fe773008b6002ac3798c9.
+    We want linux-image-librem5 to be built
+  * debian: Add gitignore.
+    Makes "git status" more useful. We don't use the topelevel .gitignore
+    to avoid conflicts with the pulled in upstream sources.
 
  -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 27 Jun 2023 12:13:42 +0200
 
