@@ -1,0 +1,6 @@
+linux-headers/
+linux-image-dbg/
+linux-image-librem5.substvars
+linux-image-librem5/
+linux-image/
+linux-libc-dev/
