@@ -1,3 +1,11 @@
+linux-librem5 (6.3.7pureos3~byz1) byzantium; urgency=medium
+
+  * Backport to byzantium
+  * Adjust d/gbp.conf for Byzantium
+  * Use Byzantium CI
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 29 Jun 2023 09:39:10 +0200
+
 linux-librem5 (6.3.7pureos3) crimson; urgency=medium
 
   [ Martin Kepplinger ]
