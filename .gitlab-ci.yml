@@ -1,5 +1,4 @@
 variables:
-  L5_DOCKER_IMAGE: pureos/pureos:landing
   GIT_DEPTH: 10
   DEPS: >
     build-essential gcc-aarch64-linux-gnu gcc-arm-linux-gnueabihf make device-tree-compiler
@@ -21,7 +20,7 @@ before_script:
 
 build:aarch64:
   <<: *tags
-  image: $L5_DOCKER_IMAGE
+  image: pureos/byzantium
   stage: build
   allow_failure: true
   variables:
@@ -38,7 +37,7 @@ build:aarch64:
     expire_in: 1 week
 
 build:deb:
-  image: $L5_DOCKER_IMAGE
+  image: pureos/byzantium
   tags:
     - librem5:arm64
   stage: build
@@ -57,7 +56,7 @@ build:deb:
     expire_in: 1 week
 
 build:tools:
-  image: $L5_DOCKER_IMAGE
+  image: pureos/byzantium
   stage: build
   tags:
     - librem5:arm64
