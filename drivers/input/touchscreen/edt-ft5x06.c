@@ -787,6 +787,8 @@ static int edt_ft5x06_debugfs_lic_version_get(void *data, u64 *version)
 
 	mutex_lock(&tsdata->mutex);
 
+	*version = 0;
+
 	regmap_read(regmap, FTS_REG_LIC_VER, (unsigned int *)version);
 	if (*version == 0xff || *version == 0x00)
 		dev_warn(&client->dev, "failed to get LIC version\n");
