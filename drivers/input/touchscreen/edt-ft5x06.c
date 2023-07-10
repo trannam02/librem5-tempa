@@ -201,7 +201,6 @@ static int edt_M06_i2c_read(void *context, const void *reg_buf, size_t reg_size,
 	u8 wlen;
 	u8 wbuf[4], rbuf[3];
 	int ret;
-	int i;
 
 	addr = *((u8 *)reg_buf);
 	wbuf[0] = addr;
