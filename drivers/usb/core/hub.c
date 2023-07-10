@@ -117,6 +117,14 @@ EXPORT_SYMBOL_GPL(ehci_cf_port_reset_rwsem);
 #define HUB_DEBOUNCE_STEP	  25
 #define HUB_DEBOUNCE_STABLE	 100
 
+/*
+ * TRSMRCY is defined by the USB 2.0 specification to be 10 msec,
+ * but some Intel xHCI hosts take longer to link train.
+ * On Intel Lynx Point LP, U0 transition can take as long as
+ * 12757 microseconds, so wait 20 msec to be on the safe side.
+ */
+#define TRSMRCY			  20
+
 static void hub_release(struct kref *kref);
 static int usb_reset_and_verify_device(struct usb_device *udev);
 static int hub_port_disable(struct usb_hub *hub, int port1, int set_state);
@@ -3445,7 +3453,8 @@ int usb_port_suspend(struct usb_device *udev, pm_message_t msg)
 	 * Therefore we will turn on the suspend feature if udev or any of its
 	 * descendants is enabled for remote wakeup.
 	 */
-	else if (PMSG_IS_AUTO(msg) || usb_wakeup_enabled_descendants(udev) > 0)
+	else if ((PMSG_IS_AUTO(msg) || usb_wakeup_enabled_descendants(udev) > 0)
+		&& (!(port_dev->quirks & USB_PORT_QUIRK_NO_SUSPEND)))
 		status = set_port_feature(hub->hdev, port1,
 				USB_PORT_FEAT_SUSPEND);
 	else {
@@ -3508,7 +3517,18 @@ int usb_port_suspend(struct usb_device *udev, pm_message_t msg)
 
 	usb_mark_last_busy(hub->hdev);
 
+	if ((status == 0) && (!(port_dev->quirks & USB_PORT_QUIRK_NO_SUSPEND))) {
+		for (int i = 0; i < hub->hdev->maxchild; i++) {
+			if (hub->ports[i]->quirks & USB_PORT_QUIRK_NO_SUSPEND) {
+				if (hub->ports[i]->child) {
+					pm_runtime_put_autosuspend(&hub->ports[i]->child->dev);
+				}
+			}
+		}
+	}
+
 	usb_unlock_port(port_dev);
+
 	return status;
 }
 
@@ -3735,7 +3755,6 @@ int usb_port_resume(struct usb_device *udev, pm_message_t msg)
 
  SuspendCleared:
 	if (status == 0) {
-		udev->port_is_suspended = 0;
 		if (hub_is_superspeed(hub->hdev)) {
 			if (portchange & USB_PORT_STAT_C_LINK_STATE)
 				usb_clear_port_feature(hub->hdev, port1,
@@ -3746,8 +3765,10 @@ int usb_port_resume(struct usb_device *udev, pm_message_t msg)
 						USB_PORT_FEAT_C_SUSPEND);
 		}
 
-		/* TRSMRCY = 10 msec */
-		msleep(10);
+		if (udev->port_is_suspended)
+			msleep(TRSMRCY);
+
+		udev->port_is_suspended = 0;
 	}
 
 	if (udev->persist_enabled)
@@ -3767,6 +3788,16 @@ int usb_port_resume(struct usb_device *udev, pm_message_t msg)
 
 		/* Try to enable USB3 LTM */
 		usb_enable_ltm(udev);
+	}
+
+	if ((status == 0) && (!(port_dev->quirks & USB_PORT_QUIRK_NO_SUSPEND))) {
+		for (int i = 0; i < hub->hdev->maxchild; i++) {
+			if (hub->ports[i]->quirks & USB_PORT_QUIRK_NO_SUSPEND) {
+				if (hub->ports[i]->child) {
+					pm_runtime_get(&hub->ports[i]->child->dev);
+				}
+			}
+		}
 	}
 
 	usb_unlock_port(port_dev);
@@ -3806,7 +3837,7 @@ static int hub_handle_remote_wakeup(struct usb_hub *hub, unsigned int port,
 	hdev = hub->hdev;
 	udev = port_dev->child;
 	if (!hub_is_superspeed(hdev)) {
-		if (!(portchange & USB_PORT_STAT_C_SUSPEND))
+		if ((!(portchange & USB_PORT_STAT_C_SUSPEND)) && (!(port_dev->quirks & USB_PORT_QUIRK_NO_SUSPEND)))
 			return 0;
 		usb_clear_port_feature(hdev, port, USB_PORT_FEAT_C_SUSPEND);
 	} else {
@@ -3819,8 +3850,7 @@ static int hub_handle_remote_wakeup(struct usb_hub *hub, unsigned int port,
 	}
 
 	if (udev) {
-		/* TRSMRCY = 10 msec */
-		msleep(10);
+		msleep(TRSMRCY);
 
 		usb_unlock_port(port_dev);
 		ret = usb_remote_wakeup(udev);
@@ -5421,6 +5451,16 @@ static void hub_port_connect(struct usb_hub *hub, int port1, u16 portstatus,
 		if (status)
 			goto loop_disable;
 
+		if (port_dev->quirks & USB_PORT_QUIRK_NO_SUSPEND) {
+			for (int i = 0; i < hub->hdev->maxchild; i++) {
+				if (!(hub->ports[i]->quirks & USB_PORT_QUIRK_NO_SUSPEND)) {
+					if (hub->ports[i]->child && !(hub->ports[i]->child->port_is_suspended)) {
+						pm_runtime_get(&udev->dev);
+					}
+				}
+			}
+		}
+
 		status = hub_power_remaining(hub);
 		if (status)
 			dev_dbg(hub->intfdev, "%dmA power budget left\n", status);
@@ -5775,7 +5815,8 @@ static void hub_event(struct work_struct *work)
 	for (i = 1; i <= hdev->maxchild; i++) {
 		struct usb_port *port_dev = hub->ports[i - 1];
 
-		if (test_bit(i, hub->event_bits)
+		if ((port_dev->quirks & USB_PORT_QUIRK_NO_SUSPEND)
+				|| test_bit(i, hub->event_bits)
 				|| test_bit(i, hub->change_bits)
 				|| test_bit(i, hub->wakeup_bits)) {
 			/*
