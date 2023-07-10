@@ -1,3 +1,10 @@
+linux-next-librem5 (6.4.2pureos1~byz1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * 6.4.2pureos1 plus byzantium patches
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 10 Jul 2023 14:07:45 +0200
+
 linux-next-librem5 (6.4.2pureos1) crimson; urgency=medium
 
   [ Martin Kepplinger ]
