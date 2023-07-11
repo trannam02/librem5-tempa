@@ -48,7 +48,8 @@ struct mxsfb_drm_private {
 
 	bool				crc_active;
 
-	struct icc_path 		*icc_path;
+	struct icc_path 		*icc_mem;
+	u32				total_peak_mem_bandwidth;
 };
 
 static inline struct mxsfb_drm_private *

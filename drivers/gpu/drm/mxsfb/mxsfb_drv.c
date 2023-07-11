@@ -352,18 +352,16 @@ static int mxsfb_init_icc(struct platform_device *pdev)
 	int ret;
 
 	/* Optional interconnect request */
-	mxsfb->icc_path = devm_of_icc_get(&pdev->dev, "dram");
-	if (IS_ERR(mxsfb->icc_path)) {
-		ret = PTR_ERR(mxsfb->icc_path);
-		if (ret == -EPROBE_DEFER)
-			return ret;
-
-		mxsfb->icc_path = NULL;
-		dev_dbg(drm->dev,
-			"No interconnect may cause display underflows!\n");
+	mxsfb->icc_mem = devm_of_icc_get(&pdev->dev, "dram");
+	ret = PTR_ERR_OR_ZERO(mxsfb->icc_mem);
+	if (ret) {
+		dev_err_probe(drm->dev, ret, "failed to get interconnect\n");
+		mxsfb->icc_mem= NULL;
+		return ret;
 	}
 
-	ret = icc_set_bw(mxsfb->icc_path, 0, MBps_to_icc(679));
+	mxsfb->total_peak_mem_bandwidth = 679;
+	ret = icc_set_bw(mxsfb->icc_mem, 0, MBps_to_icc(mxsfb->total_peak_mem_bandwidth));
 	if (ret) {
 		dev_err(drm->dev, "%s: icc_set_bw failed: %d\n", __func__, ret);
 		return ret;

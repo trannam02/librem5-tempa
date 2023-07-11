@@ -356,10 +356,9 @@ static void mxsfb_crtc_atomic_enable(struct drm_crtc *crtc,
 	dma_addr_t dma_addr;
 	int ret;
 
-	ret = icc_enable(mxsfb->icc_path);
+	ret = icc_set_bw(mxsfb->icc_mem, 0, MBps_to_icc(mxsfb->total_peak_mem_bandwidth));
 	if (ret)
-		dev_err_ratelimited(drm->dev, "%s: icc_enable failed: %d\n",
-				    __func__, ret);
+		dev_err(drm->dev, "%s: icc_enable failed: %d\n", __func__, ret);
 
 	pm_runtime_get_sync(drm->dev);
 	mxsfb_enable_axi_clk(mxsfb);
@@ -410,7 +409,6 @@ static void mxsfb_crtc_atomic_disable(struct drm_crtc *crtc,
 	struct mxsfb_drm_private *mxsfb = to_mxsfb_drm_private(crtc->dev);
 	struct drm_device *drm = mxsfb->drm;
 	struct drm_pending_vblank_event *event;
-	int ret;
 
 	mxsfb_disable_controller(mxsfb);
 
@@ -427,10 +425,8 @@ static void mxsfb_crtc_atomic_disable(struct drm_crtc *crtc,
 	mxsfb_disable_axi_clk(mxsfb);
 	pm_runtime_put_sync(drm->dev);
 
-	ret = icc_disable(mxsfb->icc_path);
-	if (ret)
-		dev_err_ratelimited(drm->dev, "%s: icc_disable failed: %d\n",
-				    __func__, ret);
+	if (icc_set_bw(mxsfb->icc_mem, 0, 0))
+		dev_err(drm->dev, "%s: icc_disable failed: %d\n", __func__, ret);
 }
 
 static int mxsfb_crtc_enable_vblank(struct drm_crtc *crtc)
