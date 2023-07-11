@@ -350,6 +350,7 @@ static int mxsfb_init_icc(struct platform_device *pdev)
 	struct drm_device *drm = platform_get_drvdata(pdev);
 	struct mxsfb_drm_private *mxsfb = drm->dev_private;
 	int ret;
+	struct dentry *dir;
 
 	/* Optional interconnect request */
 	mxsfb->icc_mem = devm_of_icc_get(&pdev->dev, "dram");
@@ -366,6 +367,10 @@ static int mxsfb_init_icc(struct platform_device *pdev)
 		dev_err(drm->dev, "%s: icc_set_bw failed: %d\n", __func__, ret);
 		return ret;
 	}
+
+	dir = debugfs_create_dir("mxsfb_debug", NULL);
+	debugfs_create_u32("total_peak_bw", S_IRUGO|S_IWUSR, dir,
+			   &mxsfb->total_peak_mem_bandwidth);
 
 	return 0;
 }

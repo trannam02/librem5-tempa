@@ -316,10 +316,18 @@ static int mxsfb_crtc_atomic_check(struct drm_crtc *crtc,
 									  crtc);
 	bool has_primary = crtc_state->plane_mask &
 			   drm_plane_mask(crtc->primary);
+	struct mxsfb_drm_private *mxsfb = to_mxsfb_drm_private(crtc->dev);
+	int ret;
+	struct drm_device *drm = mxsfb->crtc.dev;
 
 	/* The primary plane has to be enabled when the CRTC is active. */
 	if (crtc_state->active && !has_primary)
 		return -EINVAL;
+
+	ret = icc_set_bw(mxsfb->icc_mem, 0, MBps_to_icc(mxsfb->total_peak_mem_bandwidth));
+	if (ret)
+		dev_err(drm->dev, "setting bw to %u failed\n",
+			mxsfb->total_peak_mem_bandwidth);
 
 	/* TODO: Is this needed ? */
 	return drm_atomic_add_affected_planes(state, crtc);
@@ -409,6 +417,7 @@ static void mxsfb_crtc_atomic_disable(struct drm_crtc *crtc,
 	struct mxsfb_drm_private *mxsfb = to_mxsfb_drm_private(crtc->dev);
 	struct drm_device *drm = mxsfb->drm;
 	struct drm_pending_vblank_event *event;
+	int ret;
 
 	mxsfb_disable_controller(mxsfb);
 
@@ -425,7 +434,8 @@ static void mxsfb_crtc_atomic_disable(struct drm_crtc *crtc,
 	mxsfb_disable_axi_clk(mxsfb);
 	pm_runtime_put_sync(drm->dev);
 
-	if (icc_set_bw(mxsfb->icc_mem, 0, 0))
+	ret = icc_set_bw(mxsfb->icc_mem, 0, 0);
+	if (ret)
 		dev_err(drm->dev, "%s: icc_disable failed: %d\n", __func__, ret);
 }
 
