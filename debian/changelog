@@ -1,3 +1,11 @@
+linux-librem5 (6.3.13pureos1) crimson; urgency=medium
+
+  [ Martin Kepplinger ]
+  * Revert "thermal: qoriq: Only enable sites that actually exist"
+  * Merge tag 'v6.3.13' into stable/6.3.13
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 20 Jul 2023 14:53:18 +0200
+
 linux-librem5 (6.3.7pureos3) crimson; urgency=medium
 
   [ Martin Kepplinger ]
