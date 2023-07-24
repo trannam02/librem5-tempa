@@ -10,6 +10,7 @@
 #include <dt-bindings/leds/common.h>
 #include "dt-bindings/pwm/pwm.h"
 #include "dt-bindings/usb/pd.h"
+#include "dt-bindings/rfkill/rfkill.h"
 #include "imx8mq.dtsi"
 
 / {
@@ -38,6 +39,14 @@
 		leds = <&led_backlight>;
 		brightness-levels = <255>;
 		default-brightness-level = <190>;
+	};
+
+	bat: battery {
+		compatible = "simple-battery";
+		voltage-min-design-microvolt = <3300000>;
+		voltage-max-design-microvolt = <4200000>;
+		charge-full-design-microamp-hours = <4200000>;
+		charge-term-current-microamp = <160000>;
 	};
 
 	pmic_osc: clock-pmic {
@@ -129,6 +138,7 @@
 			label = "hub_nreset";
 			gpios = <&gpio1 12 GPIO_ACTIVE_HIGH>;
 			default-state = "on";
+			retain-state-suspended;
 		};
 
 		sd-en {
@@ -318,6 +328,36 @@
 		gpio = <&gpio3 10 GPIO_ACTIVE_HIGH>;
 		enable-active-high;
 		vin-supply = <&reg_vdd_3v3>;
+	};
+
+	rfkill-hks {
+		compatible = "rfkill-hks";
+		pinctrl-names = "default";
+		pinctrl-0 = <&pinctrl_hsw>;
+
+		mic-hks {
+			gpios = <&gpio4 1 GPIO_ACTIVE_LOW>;
+			name = "mic-hks";
+			type = <RFKILL_MIC>;
+		};
+
+		camera-hks {
+			gpios = <&gpio4 1 GPIO_ACTIVE_LOW>;
+			name = "camera-hks";
+			type = <RFKILL_CAMERA>;
+		};
+
+		wlan-hks {
+			gpios = <&gpio4 10 GPIO_ACTIVE_LOW>;
+			name = "wlan-hks";
+			type = <RFKILL_WLAN>;
+		};
+
+		wwan-hks {
+			gpios = <&gpio4 0 GPIO_ACTIVE_LOW>;
+			name = "wwan-hks";
+			type = <RFKILL_WWAN>;
+		};
 	};
 
 	sound {
@@ -604,6 +644,15 @@
 		>;
 	};
 
+	pinctrl_flash: flashgrp {
+		fsl,pins = <
+			/* FLASH_STROBE */
+			MX8MQ_IOMUXC_ENET_TD0_GPIO1_IO21	0x83
+			/* FLASH_EN */
+			MX8MQ_IOMUXC_ENET_TXC_GPIO1_IO23	0x83
+		>;
+	};
+
 	pinctrl_gauge: gaugegrp {
 		fsl,pins = <
 			/* BAT_LOW */
@@ -643,6 +692,17 @@
 		fsl,pins = <
 			/* HEADPHONE_DET_1V8 */
 			MX8MQ_IOMUXC_NAND_DATA03_GPIO3_IO9	0x180
+		>;
+	};
+
+	pinctrl_hsw: hswgrp {
+		fsl,pins = <
+			/* HSW_WIFI_STATE */
+			MX8MQ_IOMUXC_SAI1_TXFS_GPIO4_IO10	0x180
+			/* HSW_CA_STATE */
+			MX8MQ_IOMUXC_SAI1_RXC_GPIO4_IO1		0x180
+			/* HSW_4G_STATE */
+			MX8MQ_IOMUXC_SAI1_RXFS_GPIO4_IO0	0x180
 		>;
 	};
 
@@ -1239,25 +1299,24 @@
 	};
 
 	flash@53 {
-		compatible = "lm3560";
-		reg = <0x53>; /* A6 ?? */
+		compatible = "ti,lm3560";
+		pinctrl-0 = <&pinctrl_flash>;
+		pinctrl-names = "default";
 		#address-cells = <1>;
 		#size-cells = <0>;
-
-		flash@0 {
-			reg = <0x0>;
-			flash-timeout-us = <150000>;
-			flash-max-microamp = <320000>;
-			led-max-microamp = <60000>;
-			label = "lm3560:flash";
+		reg = <0x53>;
+		enable-gpios = <&gpio1 23 GPIO_ACTIVE_HIGH>;
+		/* TODO */
+		//strobe-gpios = <&gpio1 2 GPIO_ACTIVE_HIGH>;
+		vin-supply = <&reg_vsys_3v4>;
+		torch: led@0 {
+			reg = <1>;
+			function = LED_FUNCTION_TORCH;
+			color = <LED_COLOR_ID_WHITE>;
+			led-max-microamp = <125000>;
+			flash-max-microamp = <875000>;
+			flash-max-timeout-us = <384000>;
 		};
-
-		torch@1 {
-			reg = <0x1>;
-			led-max-microamp = <10000>;
-			label = "lm3560:torch";
-		};
-
 	};
 
 	proximity: prox@60 {
@@ -1291,7 +1350,6 @@
 		assigned-clock-parents = <&clk IMX8MQ_AUDIO_PLL1_OUT>;
 		assigned-clock-rates = <24576000>;
 		#sound-dai-cells = <0>;
-		mic-cfg = <0x200>;
 		DCVDD-supply = <&reg_aud_1v8>;
 		DBVDD-supply = <&reg_aud_1v8>;
 		AVDD-supply = <&reg_aud_1v8>;
@@ -1411,7 +1469,7 @@
 		};
 	};
 
-	bat: fuel-gauge@36 {
+	max17055: fuel-gauge@36 {
 		compatible = "maxim,max17055";
 		reg = <0x36>;
 		interrupt-parent = <&gpio3>;
@@ -1422,8 +1480,7 @@
 		maxim,over-heat-temp = <700>;
 		maxim,over-volt = <4500>;
 		maxim,rsns-microohm = <5000>;
-		maxim,termination-current = <160000>;
-		maxim,vchg-4V2;
+		monitored-battery = <&bat>;
 	};
 
 	bq25895: charger@6a {
@@ -1435,6 +1492,7 @@
 		interrupts = <3 IRQ_TYPE_EDGE_FALLING>;
 		phys = <&usb3_phy0>;
 		ti,battery-regulation-voltage = <4208000>; /* uV */
+		ti,charge-current = <1500000>; /* uA */
 		ti,termination-current = <128000>;  /* uA */
 		ti,precharge-current = <128000>; /* uA */
 		ti,minimum-sys-voltage = <3700000>; /* uV */
@@ -1442,7 +1500,8 @@
 		ti,boost-max-current = <1500000>; /* uA */
 		ti,use-vinmin-threshold = <1>; /* enable VINDPM */
 		ti,vinmin-threshold = <3900000>; /* uV */
-		monitored-battery = <&bat>;
+		ti,thermal-regulation-threshold = <60>; /* °C */
+		ti,auto_dpdm_disable;
 		power-supplies = <&typec_pd>;
 		otg-gpios = <&gpio3 4 GPIO_ACTIVE_HIGH>;
 	};
@@ -1663,6 +1722,8 @@
 	status = "okay";
 	#address-cells = <1>;
 	#size-cells = <0>;
+	snps,parkmode-disable-ss-quirk;
+	purism,dwc3-init-wakeup;
 
 	/* Microchip USB2642 */
 	hub@1 {
