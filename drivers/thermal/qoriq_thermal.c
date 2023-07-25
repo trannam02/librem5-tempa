@@ -104,6 +104,11 @@ static int tmu_get_temp(struct thermal_zone_device *tz, int *temp)
 	 * within sensor range. TEMP is an 9 bit value representing
 	 * temperature in KelVin.
 	 */
+
+	regmap_read(qdata->regmap, REGS_TMR, &val);
+	if (!(val & TMR_ME))
+		return -EAGAIN;
+
 	if (regmap_read_poll_timeout(qdata->regmap,
 				     REGS_TRITSR(qsensor->id),
 				     val,
@@ -127,66 +132,46 @@ static const struct thermal_zone_device_ops tmu_tz_ops = {
 static int qoriq_tmu_register_tmu_zone(struct device *dev,
 				       struct qoriq_tmu_data *qdata)
 {
-	int ret = 0;
-	struct device_node *np, *child, *sensor_np;
+	int id, sites = 0;
 
-	np = of_find_node_by_name(NULL, "thermal-zones");
-	if (!np)
-		return -ENODEV;
-
-	sensor_np = of_node_get(dev->of_node);
-
-	for_each_available_child_of_node(np, child) {
+	for (id = 0; id < SITES_MAX; id++) {
 		struct thermal_zone_device *tzd;
-		struct qoriq_sensor *sensor;
-		int id, site;
+		struct qoriq_sensor *sensor = &qdata->sensor[id];
+		int ret;
 
-		ret = thermal_zone_of_get_sensor_id(child, sensor_np, &id);
-
-		if (ret < 0) {
-			dev_err(dev, "failed to get valid sensor id: %d\n", ret);
-			of_node_put(child);
-			break;
-		}
-
-		sensor = &qdata->sensor[id];
 		sensor->id = id;
-
-		/* Enable monitoring */
-		if (qdata->ver == TMU_VER1) {
-			site = 0x1 << (15 - id);
-			regmap_update_bits(qdata->regmap, REGS_TMR,
-					   site | TMR_ME | TMR_ALPF,
-					   site | TMR_ME | TMR_ALPF);
-		} else {
-			site = 0x1 << id;
-			regmap_update_bits(qdata->regmap, REGS_V2_TMSR, site, site);
-			regmap_write(qdata->regmap, REGS_TMR, TMR_ME | TMR_ALPF_V2);
-		}
 
 		tzd = devm_thermal_of_zone_register(dev, id,
 						    sensor,
 						    &tmu_tz_ops);
-		if (IS_ERR(tzd)) {
-			ret = PTR_ERR(tzd);
-			dev_err(dev, "failed to register thermal zone: %d\n", ret);
-			of_node_put(child);
-			break;
+		ret = PTR_ERR_OR_ZERO(tzd);
+		if (ret) {
+			if (ret == -ENODEV)
+				continue;
+
+			return ret;
 		}
 
-		if (devm_thermal_add_hwmon_sysfs(tzd))
+		if (qdata->ver == TMU_VER1)
+			sites |= 0x1 << (15 - id);
+		else
+			sites |= 0x1 << id;
+
+		if (devm_thermal_add_hwmon_sysfs(dev, tzd))
 			dev_warn(dev,
 				 "Failed to add hwmon sysfs attributes\n");
-
 	}
 
-	of_node_put(sensor_np);
-	of_node_put(np);
+	if (sites) {
+		if (qdata->ver == TMU_VER1) {
+			regmap_write(qdata->regmap, REGS_TMR, TMR_ME | TMR_ALPF | sites);
+		} else {
+			regmap_write(qdata->regmap, REGS_V2_TMSR, sites);
+			regmap_write(qdata->regmap, REGS_TMR, TMR_ME | TMR_ALPF_V2);
+		}
+	}
 
-	if (ret)
-		regmap_write(qdata->regmap, REGS_TMR, TMR_DISABLE);
-
-	return ret;
+	return 0;
 }
 
 static int qoriq_tmu_calibration(struct device *dev,
