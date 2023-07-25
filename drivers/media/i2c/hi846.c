@@ -1544,8 +1544,7 @@ static int hi846_set_ctrl(struct v4l2_ctrl *ctrl)
 					 exposure_max);
 	}
 
-	ret = pm_runtime_get_if_in_use(&client->dev);
-	if (!ret || ret == -EAGAIN)
+	if (pm_runtime_get_if_in_use(&client->dev) <= 0)
 		return 0;
 
 	switch (ctrl->id) {
