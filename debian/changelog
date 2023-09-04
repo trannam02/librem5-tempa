@@ -1,3 +1,13 @@
+linux-next-librem5 (6.4.14pureos1) crimson; urgency=medium
+
+  [ Martin Kepplinger ]
+  * Merge tag 'v6.4.14' into stable/6.4.14
+
+  [ Sebastian Krzyszkowiak ]
+  * Revert "arm64: dts: imx8mq-librem5: Set the DVS voltages lower"
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 04 Sep 2023 11:25:54 +0200
+
 linux-next-librem5 (6.4.5pureos1) crimson; urgency=medium
 
   [ Martin Kepplinger ]
