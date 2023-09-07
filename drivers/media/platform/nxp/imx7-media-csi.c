@@ -1140,7 +1140,7 @@ __imx7_csi_video_try_fmt(struct v4l2_pix_format *pixfmt,
 	 *
 	 * TODO: Implement configurable stride support.
 	 */
-	walign = 8 * 8 / cc->bpp;
+	walign = 4 * 8 / cc->bpp;
 	pixfmt->width = clamp(round_up(pixfmt->width, walign), walign,
 			      round_down(65535U, walign));
 	pixfmt->height = clamp(pixfmt->height, 1U, 65535U);
