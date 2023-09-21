@@ -3,7 +3,7 @@ linux-librem5 (6.4.14pureos3) crimson; urgency=medium
   [ Martin Kepplinger ]
   * same as 6.4.14pureos2 only tagged with the purism email address
 
- -- Martin Kepplinger <martin.kepplinger@puri.sm>  Wed, 21 Sep 2023 11:25:00 +0200
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 21 Sep 2023 11:25:00 +0200
 
 linux-librem5 (6.4.14pureos2) crimson; urgency=medium
 
