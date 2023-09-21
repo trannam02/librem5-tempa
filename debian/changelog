@@ -1,3 +1,10 @@
+linux-librem5 (6.4.14pureos4) crimson; urgency=medium
+
+  [ Martin Kepplinger ]
+  * d/changelog: fix day of week
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 21 Sep 2023 13:00:37 +0200
+
 linux-librem5 (6.4.14pureos3) crimson; urgency=medium
 
   [ Martin Kepplinger ]
