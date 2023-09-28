@@ -1561,7 +1561,7 @@ static struct i2c_driver s5k3l6xx_i2c_driver = {
 		.of_match_table = s5k3l6xx_of_match,
 		.name = S5K3L6XX_DRIVER_NAME
 	},
-	.probe_new	= s5k3l6xx_probe,
+	.probe		= s5k3l6xx_probe,
 	.remove		= s5k3l6xx_remove,
 	.id_table	= s5k3l6xx_id,
 };
