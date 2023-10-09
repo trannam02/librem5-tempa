@@ -5,12 +5,13 @@ linux-next-librem5 (6.5.5pureos1~byz1) byzantium; urgency=medium
 
  -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 05 Oct 2023 11:00:51 +0200
 
-linux-next-librem5 (6.5.5pureos1) crimson; urgency=medium
+linux-next-librem5 (6.5.6pureos1) crimson; urgency=medium
 
   [ Martin Kepplinger ]
   * rebase the Librem 5 kernel tree onto v6.5.5
+  * Merge tag 'v6.5.6' into next/latest
 
- -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 05 Oct 2023 10:56:04 +0200
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 09 Oct 2023 07:51:11 +0200
 
 linux-librem5 (6.4.16pureos1) crimson; urgency=medium
 
