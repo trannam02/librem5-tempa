@@ -1,3 +1,10 @@
+linux-next-librem5 (6.6.1pureos1) crimson; urgency=medium
+
+  [ Martin Kepplinger ]
+  * rebase the Librem 5 kernel tree onto v6.6.1
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 09 Nov 2023 09:01:00 +0100
+
 linux-next-librem5 (6.5.9pureos1) crimson; urgency=medium
 
   [ Martin Kepplinger ]
