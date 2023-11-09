@@ -1,0 +1,10 @@
+
+Package: linux-image-librem5
+Architecture: arm64
+Section: kernel
+Provides: wireguard-modules (= 1.0.0)
+Depends:
+ linux-image-%KREL% (>= ${binary:Version}),
+Description: Linux kernel for the Librem 5 and its devkit
+ This packages sole purpose is to depend on the latest Linux kernel and modules
+ for use on the Librem5 and the Librem5 devkit.

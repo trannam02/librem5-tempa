@@ -90,7 +90,7 @@ install_linux_image () {
 	*)
 		installed_image_path="boot/vmlinuz-${KERNELRELEASE}";;
 	esac
-	cp "$(${MAKE} -s -f ${srctree}/Makefile image_name)" "${pdir}/${installed_image_path}"
+	gunzip -c "$(${MAKE} -s -f ${srctree}/Makefile image_name)" > "${pdir}/${installed_image_path}"
 
 	# Install the maintainer scripts
 	# Note: hook scripts under /etc/kernel are also executed by official Debian
@@ -98,26 +98,73 @@ install_linux_image () {
 	# make-kpkg sets $INITRD to indicate whether an initramfs is wanted, and
 	# so do we; recent versions of dracut and initramfs-tools will obey this.
 	debhookdir=${KDEB_HOOKDIR:-/etc/kernel}
-	for script in postinst postrm preinst prerm; do
+	for script in postrm prerm; do
 		mkdir -p "${pdir}${debhookdir}/${script}.d"
 
 		mkdir -p "${pdir}/DEBIAN"
 		cat <<-EOF > "${pdir}/DEBIAN/${script}"
 
-		#!/bin/sh
+#!/bin/sh
 
-		set -e
+set -e
 
-		# Pass maintainer script parameters to hook scripts
-		export DEB_MAINT_PARAMS="\$*"
+# Pass maintainer script parameters to hook scripts
+export DEB_MAINT_PARAMS="\$*"
 
-		# Tell initramfs builder whether it's wanted
-		export INITRD=$(if_enabled_echo CONFIG_BLK_DEV_INITRD Yes No)
+# Tell initramfs builder whether it's wanted
+export INITRD=$(if_enabled_echo CONFIG_BLK_DEV_INITRD Yes No)
 
-		test -d ${debhookdir}/${script}.d && run-parts --arg="${KERNELRELEASE}" --arg="/${installed_image_path}" ${debhookdir}/${script}.d
-		exit 0
-		EOF
+test -d ${debhookdir}/${script}.d && run-parts --arg="${KERNELRELEASE}" --arg="/${installed_image_path}" ${debhookdir}/${script}.d
+exit 0
+EOF
 		chmod 755 "${pdir}/DEBIAN/${script}"
+	done
+
+	for script in preinst; do
+		mkdir -p "${pdir}$debhookdir/$script.d"
+		cat <<EOF > "${pdir}/DEBIAN/$script"
+#!/bin/sh
+
+set -e
+
+# Remove backup files so we have enough space
+rm -f /boot/vmlinuz.bak /boot/initrd.img.bak
+
+# Pass maintainer script parameters to hook scripts
+export DEB_MAINT_PARAMS="\$*"
+
+# Tell initramfs builder whether it's wanted
+export INITRD=$(if_enabled_echo CONFIG_BLK_DEV_INITRD Yes No)
+
+test -d ${debhookdir}/${script}.d && run-parts --arg="${KERNELRELEASE}" --arg="/${installed_image_path}" ${debhookdir}/${script}.d
+exit 0
+EOF
+		chmod 755 "${pdir}/DEBIAN/$script"
+	done
+
+	for script in postinst; do
+		mkdir -p "${pdir}$debhookdir/$script.d"
+		cat <<EOF > "${pdir}/DEBIAN/$script"
+#!/bin/sh
+
+set -e
+
+if [ "\$1" = "configure" ]; then
+	# We now have a working (uncompressed) kernel and initrd so
+	# no need to keep the uncompressed pair:
+	rm -f /boot/vmlinuz /boot/initrd.img
+fi
+
+# Pass maintainer script parameters to hook scripts
+export DEB_MAINT_PARAMS="\$*"
+
+# Tell initramfs builder whether it's wanted
+export INITRD=$(if_enabled_echo CONFIG_BLK_DEV_INITRD Yes No)
+
+test -d ${debhookdir}/${script}.d && run-parts --arg="${KERNELRELEASE}" --arg="/${installed_image_path}" ${debhookdir}/${script}.d
+exit 0
+EOF
+		chmod 755 "${pdir}/DEBIAN/$script"
 	done
 }
 
@@ -184,7 +231,7 @@ install_libc_headers () {
 
 rm -f debian/files
 
-packages_enabled=$(dh_listpackages)
+packages_enabled=$(dh_listpackages | grep -v linux-image-librem5)
 
 for package in ${packages_enabled}
 do

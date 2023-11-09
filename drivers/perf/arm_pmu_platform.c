@@ -197,6 +197,7 @@ int arm_pmu_device_probe(struct platform_device *pdev,
 		return -ENOMEM;
 
 	pmu->plat_device = pdev;
+	pmu->pmu.parent = &pdev->dev;
 
 	ret = pmu_parse_irqs(pmu);
 	if (ret)
