@@ -517,6 +517,9 @@ enum usb_port_connect_type {
 /* Decrease TRSTRCY to 10ms during device enumeration. */
 #define USB_PORT_QUIRK_FAST_ENUM	BIT(1)
 
+/* Don't use selective suspend on the given port. */
+#define USB_PORT_QUIRK_NO_SUSPEND	BIT(28)
+
 /*
  * USB 2.0 Link Power Management (LPM) parameters.
  */

@@ -191,10 +191,31 @@ static ssize_t quirks_store(struct device *dev, struct device_attribute *attr,
 			    const char *buf, size_t count)
 {
 	struct usb_port *port_dev = to_usb_port(dev);
+	struct usb_device *hdev = to_usb_device(dev->parent->parent);
+	struct usb_hub *hub = usb_hub_to_struct_hub(hdev);
 	u32 value;
 
 	if (kstrtou32(buf, 16, &value))
 		return -EINVAL;
+
+	if ((port_dev->child) && ((port_dev->quirks ^ value) & USB_PORT_QUIRK_NO_SUSPEND)) {
+		for (int i = 0; i < hub->hdev->maxchild; i++) {
+			if (port_dev->portnum == i + 1)
+				continue;
+			if (hub->ports[i]->quirks & USB_PORT_QUIRK_NO_SUSPEND)
+				continue;
+			if (!hub->ports[i]->child)
+				continue;
+			if (hub->ports[i]->child->port_is_suspended)
+				continue;
+
+			if (value & USB_PORT_QUIRK_NO_SUSPEND) {
+				pm_runtime_get(&port_dev->child->dev);
+			} else {
+				pm_runtime_put_autosuspend(&port_dev->child->dev);
+			}
+		}
+	}
 
 	port_dev->quirks = value;
 	return count;
