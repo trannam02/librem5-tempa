@@ -1,3 +1,10 @@
+linux-librem5 (6.5.9pureos2) crimson; urgency=medium
+
+  [ Martin Kepplinger ]
+  * release 6.5.9pureos1 as linux-librem5
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Sat, 25 Nov 2023 09:18:19 +0100
+
 linux-next-librem5 (6.5.9pureos1~byz1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
