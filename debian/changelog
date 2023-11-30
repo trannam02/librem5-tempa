@@ -1,3 +1,11 @@
+linux-next-librem5 (6.6.3pureos1) crimson; urgency=medium
+
+  [ Martin Kepplinger ]
+  * d/rules: convert the intdeb-pkg target
+  * Merge tag 'v6.6.3' into stable/6.6.3
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 30 Nov 2023 12:19:44 +0100
+
 linux-next-librem5 (6.6.1pureos1) crimson; urgency=medium
 
   [ Martin Kepplinger ]
