@@ -1,3 +1,10 @@
+linux-next-librem5 (6.6.3pureos1~byz1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * Merge branch 'next/latest' into next/byzantium
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 30 Nov 2023 12:23:51 +0100
+
 linux-next-librem5 (6.6.3pureos1) crimson; urgency=medium
 
   [ Martin Kepplinger ]
