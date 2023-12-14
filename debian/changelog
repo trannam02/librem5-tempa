@@ -1,3 +1,10 @@
+linux-next-librem5 (6.6.6pureos1) crimson; urgency=medium
+
+  [ Martin Kepplinger ]
+  * Merge tag 'v6.6.6' into stable/6.6.6
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 14 Dec 2023 09:02:07 +0100
+
 linux-next-librem5 (6.6.3pureos1) crimson; urgency=medium
 
   [ Martin Kepplinger ]
