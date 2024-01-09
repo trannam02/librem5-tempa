@@ -1,3 +1,14 @@
+linux-librem5 (6.6.6pureos2) crimson; urgency=medium
+
+  [ Guido Günther ]
+  * librem5-defconfig: Enable kprobes
+
+  [ Martin Kepplinger ]
+  * librem5_defconfig cycle
+  * d/control: switch to linux-librem5
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Fri, 15 Dec 2023 12:13:43 +0100
+
 linux-next-librem5 (6.6.6pureos1~byz1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
