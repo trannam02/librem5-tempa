@@ -1,3 +1,13 @@
+linux-librem5 (6.6.13pureos1) crimson; urgency=medium
+
+  [ Filip Moc ]
+  * redpine: allow network namespaces
+
+  [ Martin Kepplinger ]
+  * Merge tag 'v6.6.13' into stable/6.6.13
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 22 Jan 2024 11:21:12 +0100
+
 linux-librem5 (6.6.6pureos2~byz1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
