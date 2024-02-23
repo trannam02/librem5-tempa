@@ -1,3 +1,10 @@
+linux-librem5 (6.6.18pureos1) crimson; urgency=medium
+
+  [ Martin Kepplinger ]
+  * Merge tag 'v6.6.18' into stable/6.6.18
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Fri, 23 Feb 2024 20:26:32 +0100
+
 linux-librem5 (6.6.13pureos1) crimson; urgency=medium
 
   [ Filip Moc ]
