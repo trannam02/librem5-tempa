@@ -36,7 +36,7 @@
 #include "wm8962.h"
 
 static int defers;
-#define MAX_DEFERS 1
+#define MAX_DEFERS 3
 
 #define WM8962_NUM_SUPPLIES 8
 static const char *wm8962_supply_names[WM8962_NUM_SUPPLIES] = {
