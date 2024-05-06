@@ -1,3 +1,11 @@
+linux-librem5 (6.6.29pureos1) crimson; urgency=medium
+
+  [ Martin Kepplinger ]
+  * Merge tag 'v6.6.29' into stable/6.6.29
+  * wm8962: increase MAX_DEFERS
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 06 May 2024 07:29:08 +0200
+
 linux-librem5 (6.6.22pureos1) crimson; urgency=medium
 
   [ Martin Kepplinger ]
