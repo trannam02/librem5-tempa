@@ -1,3 +1,10 @@
+linux-librem5 (6.6.29pureos1~byz1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * Merge branch 'pureos/latest' into release6629_1_byz
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 06 May 2024 08:28:18 +0200
+
 linux-librem5 (6.6.29pureos1) crimson; urgency=medium
 
   [ Martin Kepplinger ]
