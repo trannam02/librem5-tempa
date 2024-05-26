@@ -3883,8 +3883,9 @@ static int hub_handle_remote_wakeup(struct usb_hub *hub, unsigned int port,
 	}
 
 	if (udev) {
-		/* TRSMRCY = 10 msec */
-		msleep(10);
+		if (udev->port_is_suspended)
+			/* TRSMRCY = 10 msec */
+			msleep(10);
 
 		usb_unlock_port(port_dev);
 		ret = usb_remote_wakeup(udev);
