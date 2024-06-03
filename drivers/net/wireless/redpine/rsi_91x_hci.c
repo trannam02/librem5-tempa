@@ -379,11 +379,6 @@ int rsi_hci_attach(struct rsi_common *common)
 		hdev->bus = HCI_USB;
 
 	hci_set_drvdata(hdev, h_adapter);
-#if LINUX_VERSION_CODE >= KERNEL_VERSION (4, 8, 0)
-	hdev->dev_type = HCI_PRIMARY;
-#else
-	hdev->dev_type = HCI_BREDR;
-#endif
 
 	hdev->open = rsi_hci_open;
 	hdev->close = rsi_hci_close;
