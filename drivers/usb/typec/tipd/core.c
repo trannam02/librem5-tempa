@@ -790,14 +790,14 @@ static irqreturn_t tps6598x_interrupt(int irq, void *data)
 		psy_changed = true;
 	}
 
-	if ((event1[0] | event2[0]) & TPS_REG_INT_DATA_STATUS_UPDATE)
+	if ((event1[0] | event2[0]) & TPS_REG_INT_DATA_STATUS_UPDATE) {
 		if (!tps6598x_read_data_status(tps))
 			goto err_clear_ints;
 
 		tps6598x_update_data_status(tps, status);
 	}
 
-	if ((event1 | event2) & TPS_REG_INT_NEW_CONTRACT_AS_CONSUMER) {
+	if ((event1[0] | event2[0]) & TPS_REG_INT_NEW_CONTRACT_AS_CONSUMER) {
 		if (tps6598x_get_active_pd_contract(tps) < 0) {
 			dev_err(tps->dev, "failed to read pd contract: %d\n", ret);
 			goto err_clear_ints;
@@ -809,12 +809,12 @@ static irqreturn_t tps6598x_interrupt(int irq, void *data)
 	if ((event1[0] | event2[0]) & TPS_REG_INT_PLUG_EVENT)
 		tps6598x_handle_plug_event(tps, status);
 
-	if ((event1 | event2) & TPS_REG_INT_HARD_RESET) {
+	if ((event1[0] | event2[0]) & TPS_REG_INT_HARD_RESET) {
 		memset(&tps->terms, 0, sizeof(struct tps6598x_pdo));
 		psy_changed = true;
 	}
 
-	if ((event1 | event2) & TPS_REG_INT_STATUS_UPDATE) {
+	if ((event1[0] | event2[0]) & TPS_REG_INT_STATUS_UPDATE) {
 		ret = tps6598x_read64(tps, TPS_REG_INT_MASK1, &mask);
 		if (ret < 0)
 			dev_err( tps->dev, "Reading interrupt mask failed");
