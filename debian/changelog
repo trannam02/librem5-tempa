@@ -1,3 +1,18 @@
+linux-librem5 (6.6.32pureos1) crimons; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * librem5_defconfig: Enable PPP-related options
+  * Input: edt-ft5x06: Fix stack-out-of-bounds in fts_get_ic_information
+
+  [ Ben Hutchings ]
+  * wireless: Add Debian wireless-regdb certificates
+
+  [ Martin Kepplinger ]
+  * Merge tag 'v6.6.32' into stable/6.6.32
+  * usb: typec: tps6598x: fixes after "fix event checking for tps6598x"
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 04 Jun 2024 11:58:33 +0200
+
 linux-librem5 (6.6.29pureos1) crimson; urgency=medium
 
   [ Martin Kepplinger ]
