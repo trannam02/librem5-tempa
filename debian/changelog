@@ -1,3 +1,10 @@
+linux-librem5 (6.6.32pureos2) crimson; urgency=medium
+
+  [ Martin Kepplinger ]
+  * d/changelog: fix crimson dist name
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Wed, 05 Jun 2024 07:56:21 +0200
+
 linux-librem5 (6.6.32pureos1) crimson; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
