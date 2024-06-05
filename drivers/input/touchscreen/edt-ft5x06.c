@@ -2768,20 +2768,20 @@ static int fts_get_chip_types(struct edt_ft5x06_ts_data *ts_data,
 static int fts_get_ic_information(struct edt_ft5x06_ts_data *tsdata)
 {
 	int ret = 0;
-	u8 chip_id[2] = { 0 };
+	unsigned int chip_id[2] = { 0 };
 	struct regmap *regmap = tsdata->regmap;
 	struct i2c_client *client = tsdata->client;
 
 	tsdata->ic_info.is_incell = FTS_CHIP_IDC;
 	tsdata->ic_info.hid_supported = FTS_HID_SUPPORTTED;
 
-	regmap_read(regmap, FTS_REG_CHIP_ID, (unsigned int *)&chip_id[0]);
-	regmap_read(regmap, FTS_REG_CHIP_ID2, (unsigned int *)&chip_id[1]);
+	regmap_read(regmap, FTS_REG_CHIP_ID, &chip_id[0]);
+	regmap_read(regmap, FTS_REG_CHIP_ID2, &chip_id[1]);
 	if ((0x0 == chip_id[0]) || (0x0 == chip_id[1])) {
 		dev_err(&client->dev, "i2c read invalid, read:0x%02x%02x",
 			chip_id[0], chip_id[1]);
 	} else {
-		ret = fts_get_chip_types(tsdata, chip_id[0], chip_id[1], VALID);
+		ret = fts_get_chip_types(tsdata, (u8)chip_id[0], (u8)chip_id[1], VALID);
 		if (ret)
 			dev_err(&client->dev, "TP not ready, read:0x%02x%02x",
 				chip_id[0], chip_id[1]);
