@@ -1,4 +1,4 @@
-linux-librem5 (6.6.32pureos1) crimons; urgency=medium
+linux-librem5 (6.6.32pureos1) crimson; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
   * librem5_defconfig: Enable PPP-related options
