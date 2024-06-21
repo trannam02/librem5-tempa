@@ -378,6 +378,17 @@ static int tps6598x_mask_cc_int(struct tps6598x *tps, bool disable)
 	return 0;
 }
 
+static int
+tps6598x_update_data_status(struct tps6598x *tps, u32 status)
+{
+	tps6598x_set_data_role(tps, TPS_STATUS_TO_TYPEC_DATAROLE(status),
+			       tps->data_status & TPS_DATA_STATUS_DATA_CONNECTION);
+
+	extcon_set_state_sync(tps->extcon, EXTCON_DISP_DP,
+			      tps->data_status & TPS_DATA_STATUS_DP_CONNECTION);
+	return 0;
+}
+
 static int tps6598x_connect(struct tps6598x *tps, u32 status)
 {
 	struct typec_partner_desc desc;
@@ -409,7 +420,7 @@ static int tps6598x_connect(struct tps6598x *tps, u32 status)
 		typec_set_orientation(tps->port, TYPEC_ORIENTATION_NORMAL);
 	typec_set_mode(tps->port, TYPEC_STATE_USB);
 	extcon_set_state_sync(tps->edev, EXTCON_USB, true);
-	tps6598x_set_data_role(tps, TPS_STATUS_TO_TYPEC_DATAROLE(status), true);
+	tps6598x_update_data_status(tps, status);
 
 	tps->partner = typec_register_partner(tps->port, &desc);
 	if (IS_ERR(tps->partner))
@@ -425,24 +436,6 @@ static int tps6598x_connect(struct tps6598x *tps, u32 status)
 	return 0;
 }
 
-static int
-tps6598x_update_data_status(struct tps6598x *tps, u32 status)
-{
-	bool dp;
-
-	tps6598x_set_data_role(tps, TPS_STATUS_TO_TYPEC_DATAROLE(status),
-			       !!(tps->data_status & TPS_DATA_STATUS_DATA_CONNECTION));
-	trace_tps6598x_data_status(tps->data_status);
-
-	dp = !!(tps->data_status & TPS_DATA_STATUS_DP_CONNECTION);
-	if (tps->dp != dp) {
-		tps->dp = dp;
-		extcon_set_state_sync(tps->extcon, EXTCON_DISP_DP, tps->dp);
-		extcon_sync(tps->extcon, EXTCON_DISP_DP);
-	}
-	return 0;
-}
-
 static void tps6598x_disconnect(struct tps6598x *tps, u32 status)
 {
 	if (!IS_ERR(tps->partner))
@@ -453,7 +446,7 @@ static void tps6598x_disconnect(struct tps6598x *tps, u32 status)
 	typec_set_vconn_role(tps->port, TPS_STATUS_TO_TYPEC_VCONN(status));
 	typec_set_orientation(tps->port, TYPEC_ORIENTATION_NONE);
 	typec_set_mode(tps->port, TYPEC_STATE_SAFE);
-	tps6598x_set_data_role(tps, TPS_STATUS_TO_TYPEC_DATAROLE(status), false);
+	tps6598x_update_data_status(tps, status);
 	extcon_set_state_sync(tps->edev, EXTCON_USB, false);
 
 	memset(&tps->terms, 0, sizeof(struct tps6598x_pdo));
@@ -790,7 +783,7 @@ static irqreturn_t tps6598x_interrupt(int irq, void *data)
 		psy_changed = true;
 	}
 
-	if ((event1[0] | event2[0]) & TPS_REG_INT_DATA_STATUS_UPDATE) {
+	if ((event1[0] | event2[0]) & (TPS_REG_INT_DATA_STATUS_UPDATE | TPS_REG_INT_STATUS_UPDATE)) {
 		if (!tps6598x_read_data_status(tps))
 			goto err_clear_ints;
 
@@ -876,8 +869,6 @@ static int tps6598x_check_mode(struct tps6598x *tps)
 	case TPS_MODE_APP:
 		return 0;
 	case TPS_MODE_BOOT:
-		dev_warn(tps->dev, "dead-battery condition\n");
-		return 0;
 	case TPS_MODE_BIST:
 	case TPS_MODE_DISC:
 	default:
@@ -1142,10 +1133,8 @@ static int tps6598x_probe(struct i2c_client *client)
 	if (ret)
 		return ret;
 
-	ret = tps6598x_read32(tps, TPS_REG_STATUS, &status);
-	if (ret < 0)
+	if (!tps6598x_read_status(tps, &status))
 		goto err_clear_mask;
-	trace_tps6598x_status(status);
 
 	ret = tps6598x_read32(tps, TPS_REG_SYSTEM_CONF, &conf);
 	if (ret < 0)
@@ -1217,18 +1206,15 @@ static int tps6598x_probe(struct i2c_client *client)
 	if (IS_ERR(tps->extcon)) {
 		dev_err(tps->dev, "failed to allocate memory for extcon\n");
 		ret = PTR_ERR(tps->extcon);
-		goto err_role_put;
+		goto err_unregister_port;
 	}
 
 	/* Register extcon device */
 	ret = devm_extcon_dev_register(tps->dev, tps->extcon);
 	if (ret) {
 		dev_err(tps->dev, "failed to register extcon device: %d\n", ret);
-		goto err_role_put;
+		goto err_unregister_port;
 	}
-
-	/* set initial state */
-	extcon_set_state_sync(tps->extcon, EXTCON_DISP_DP, false);
 
 	tps->edev = extcon_get_edev_by_phandle(tps->dev, 0);
 	extcon_set_state_sync(tps->edev, EXTCON_USB, false);
@@ -1243,12 +1229,13 @@ static int tps6598x_probe(struct i2c_client *client)
 			dev_err(tps->dev, "register extcon notifier failed\n");
 	}
 
+	if (!tps6598x_read_power_status(tps))
+		goto err_unregister_port;
+
+	if (!tps6598x_read_data_status(tps))
+		goto err_unregister_port;
+
 	if (status & TPS_STATUS_PLUG_PRESENT) {
-		ret = tps6598x_read16(tps, TPS_REG_POWER_STATUS, &tps->pwr_status);
-		if (ret < 0) {
-			dev_err(tps->dev, "failed to read power status: %d\n", ret);
-			goto err_unregister_port;
-		}
 		ret = tps6598x_connect(tps, status);
 		if (ret)
 			dev_err(&client->dev, "failed to register partner\n");
@@ -1260,7 +1247,7 @@ static int tps6598x_probe(struct i2c_client *client)
 				dev_err(tps->dev, "failed to read pd contract: %d\n", ret);
 		}
 	} else {
-		tps6598x_mask_cc_int(tps, true);
+		tps6598x_disconnect(tps, status);
 	}
 
 	if (client->irq) {

@@ -1,3 +1,24 @@
+linux-librem5 (6.6.34pureos1) crimson; urgency=medium
+
+  [ Hardik Gajjar ]
+  * usb: gadget: f_ncm: Fix Kernel Panic due to access of invalid gadget ptr
+
+  [ Sebastian Krzyszkowiak ]
+  * tps6598x: Simplify tps6598x_update_data_status
+  * tps6598x: Always use tps6598x_update_data_status to set data role
+  * tps6598x: Call disconnect at probe when not connected
+  * tps6598x: Use read_status to read the status register
+  * tps6598x: Make sure POWER_STATUS and DATA_STATUS are read at probe
+  * usb: typec: tipd: Fail probe when the controller is in BOOT mode
+  * usb: typec: tipd: Unregister port when failing on extcon
+  * tps6598x: Call update_data_status also on status update
+
+  [ Martin Kepplinger ]
+  * Merge tag 'v6.6.34' into stable/6.6.34
+  * redpine: remove HCI_AMP support
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Thu, 20 Jun 2024 23:40:21 +0200
+
 linux-librem5 (6.6.32pureos2~byz1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
