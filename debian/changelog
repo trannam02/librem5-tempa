@@ -1,3 +1,17 @@
+linux-librem5 (6.6.40pureos1) crimson; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * Revert "sound: codec: gtm601: the BM818 uses stereo channels"
+  * Revert "hack: sound: set the gtm601 driver to 48K"
+
+  [ Martin Kepplinger ]
+  * Merge tag 'v6.6.40' into stable/6.6.40
+  * gitlab-ci: switch to pureos/crimson image
+  * d/gbp.conf: switch to pureos/crimson branch
+  * Merge branch 'pureos/latest' into pureos/crimson
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 16 Jul 2024 12:55:10 +0200
+
 linux-librem5 (6.6.34pureos1) crimson; urgency=medium
 
   [ Hardik Gajjar ]
