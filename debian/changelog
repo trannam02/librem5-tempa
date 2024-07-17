@@ -1,3 +1,14 @@
+linux-librem5 (6.6.40pureos2) dawn; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * Revert "sound: codec: gtm601: the BM818 uses stereo channels"
+  * Revert "hack: sound: set the gtm601 driver to 48K"
+
+  [ Martin Kepplinger ]
+  * Merge tag 'v6.6.40' into stable/6.6.40
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Wed, 17 Jul 2024 12:26:39 +0200
+
 linux-librem5 (6.6.34pureos1) crimson; urgency=medium
 
   [ Hardik Gajjar ]
