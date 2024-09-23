@@ -12,6 +12,27 @@ linux-librem5 (6.6.34pureos1~byz1) byzantium; urgency=medium
 
  -- Martin Kepplinger <martin.kepplinger@puri.sm>  Fri, 21 Jun 2024 12:59:16 +0200
 
+linux-librem5 (6.6.52pureos1) dawn; urgency=medium
+
+  [ Eric Kuzmenko ]
+  * arm64: dts: imx8mq-librem5: Enable internal pull-ups for HSW_4G_STATE, HSW_WIFI_STATE, and HSW_CA_STATE
+
+  [ Martin Kepplinger ]
+  * Merge tag 'v6.6.52' into stable/6.6.52
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 23 Sep 2024 11:15:58 +0200
+
+linux-librem5 (6.6.40pureos2) dawn; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * Revert "sound: codec: gtm601: the BM818 uses stereo channels"
+  * Revert "hack: sound: set the gtm601 driver to 48K"
+
+  [ Martin Kepplinger ]
+  * Merge tag 'v6.6.40' into stable/6.6.40
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Wed, 17 Jul 2024 12:26:39 +0200
+
 linux-librem5 (6.6.34pureos1) crimson; urgency=medium
 
   [ Hardik Gajjar ]
