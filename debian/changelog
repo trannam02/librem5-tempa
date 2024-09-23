@@ -1,3 +1,10 @@
+linux-librem5 (6.6.52pureos1~byz1) byzantium; urgency=medium
+
+  [ Martin Kepplinger ]
+  * Merge branch 'pureos/latest' into pureos/byzantium
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 23 Sep 2024 11:30:11 +0200
+
 linux-librem5 (6.6.40pureos1~byz1) byzantium; urgency=medium
 
   [ Martin Kepplinger ]
