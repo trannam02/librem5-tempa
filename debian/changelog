@@ -1,3 +1,13 @@
+linux-librem5 (6.6.57pureos1) dawn; urgency=medium
+
+  [ Alistair Francis ]
+  * arch: arm64: librem5_defconfig: Enable BT_HCIUART_BCM
+
+  [ Martin Kepplinger ]
+  * Merge tag 'v6.6.57' into stable/6.6.57
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 22 Oct 2024 07:27:40 +0200
+
 linux-librem5 (6.6.52pureos1) dawn; urgency=medium
 
   [ Eric Kuzmenko ]
