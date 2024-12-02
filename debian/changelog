@@ -1,3 +1,11 @@
+linux-librem5 (6.6.63pureos1) dawn; urgency=medium
+
+  [ Martin Kepplinger ]
+  * librem5_defconfig: enable ax25 modules
+  * Merge tag 'v6.6.63' into stable/6.6.63
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Mon, 02 Dec 2024 09:39:05 +0100
+
 linux-librem5 (6.6.57pureos1) dawn; urgency=medium
 
   [ Alistair Francis ]
