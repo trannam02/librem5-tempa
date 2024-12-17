@@ -1,3 +1,10 @@
+linux-librem5 (6.6.66pureos1~cri1) crimson; urgency=medium
+
+  [ Martin Kepplinger ]
+  * Merge branch 'pureos/latest' into pureos/crimson
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 17 Dec 2024 08:01:14 +0100
+
 linux-librem5 (6.6.66pureos1) dawn; urgency=medium
 
   [ Martin Kepplinger ]
