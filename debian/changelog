@@ -1,3 +1,10 @@
+linux-librem5 (6.6.74pureos1) dawn; urgency=medium
+
+  [ Martin Kepplinger ]
+  * [8344b5f1] Merge tag 'v6.6.74' into stable/6.6.74
+
+ -- Martin Kepplinger <martin.kepplinger@puri.sm>  Wed, 29 Jan 2025 09:19:25 +0100
+
 linux-librem5 (6.6.66pureos1) dawn; urgency=medium
 
   [ Martin Kepplinger ]
