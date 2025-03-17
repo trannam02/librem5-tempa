@@ -23,10 +23,7 @@
 #include <drm/drm_probe_helper.h>
 #include <drm/drm_simple_kms_helper.h>
 
-#include "rockchip_drm_vop.h"
-
 #include "cdn-dp-core.h"
-#include "cdn-dp-reg.h"
 
 static inline struct cdn_dp_device *connector_to_dp(struct drm_connector *connector)
 {
