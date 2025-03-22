@@ -1,3 +1,9 @@
+linux-librem5 (6.6.83pureos1~byz1) byzantium; urgency=critical
+
+  * Release into byzantium.
+
+ -- Sebastian Krzyszkowiak <sebastian.krzyszkowiak@puri.sm>  Sat, 22 Mar 2025 15:43:06 +0100
+
 linux-librem5 (6.6.83pureos1) dawn; urgency=critical
 
   [ Sebastian Krzyszkowiak ]
