@@ -2348,7 +2348,7 @@ int hcd_bus_resume(struct usb_device *rhdev, pm_message_t msg)
 		usb_hub_for_each_child(rhdev, port1, udev) {
 			if (udev->state != USB_STATE_NOTATTACHED &&
 					!udev->port_is_suspended) {
-				usleep_range(20000, 21000);	/* TRSMRCY */
+				usleep_range(10000, 11000);	/* TRSMRCY */
 				break;
 			}
 		}

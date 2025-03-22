@@ -1,5 +1,5 @@
 variables:
-  L5_DOCKER_IMAGE: pureos/pureos:crimson
+  L5_DOCKER_IMAGE: pureos/pureos:crimson-dev
   GIT_DEPTH: 10
   DEPS: >
     build-essential gcc-aarch64-linux-gnu gcc-arm-linux-gnueabihf make device-tree-compiler
