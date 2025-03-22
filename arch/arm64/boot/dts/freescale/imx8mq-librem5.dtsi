@@ -550,7 +550,7 @@
 	pinctrl_audiopwr: audiopwrgrp {
 		fsl,pins = <
 			/* AUDIO_POWER_EN_3V3 */
-			MX8MQ_IOMUXC_GPIO1_IO04_GPIO1_IO4	0x83
+			MX8MQ_IOMUXC_GPIO1_IO04_GPIO1_IO4	0x87
 		>;
 	};
 
@@ -571,7 +571,7 @@
 	pinctrl_camera_pwr: camerapwrgrp {
 		fsl,pins = <
 			/* CAMERA_PWR_EN_3V3 */
-			MX8MQ_IOMUXC_GPIO1_IO00_GPIO1_IO0	0x83
+			MX8MQ_IOMUXC_GPIO1_IO00_GPIO1_IO0	0x87
 		>;
 	};
 
@@ -698,11 +698,11 @@
 	pinctrl_hsw: hswgrp {
 		fsl,pins = <
 			/* HSW_WIFI_STATE */
-			MX8MQ_IOMUXC_SAI1_TXFS_GPIO4_IO10	0x1C0
+			MX8MQ_IOMUXC_SAI1_TXFS_GPIO4_IO10	0x180
 			/* HSW_CA_STATE */
-			MX8MQ_IOMUXC_SAI1_RXC_GPIO4_IO1		0x1C0
+			MX8MQ_IOMUXC_SAI1_RXC_GPIO4_IO1		0x180
 			/* HSW_4G_STATE */
-			MX8MQ_IOMUXC_SAI1_RXFS_GPIO4_IO0	0x1C0
+			MX8MQ_IOMUXC_SAI1_RXFS_GPIO4_IO0	0x180
 		>;
 	};
 
@@ -1035,7 +1035,7 @@
 	pinctrl_wifi_pwr: wifipwrgrp {
 		fsl,pins = <
 			/* WIFI3V3_EN */
-			MX8MQ_IOMUXC_NAND_DATA04_GPIO3_IO10	0x83
+			MX8MQ_IOMUXC_NAND_DATA04_GPIO3_IO10	0x87
 		>;
 	};
 
@@ -1060,7 +1060,7 @@
 	pinctrl_wwan_pwr: wwanpwrgrp {
 		fsl,pins = <
 			/* 4G_PWR_EN */
-			MX8MQ_IOMUXC_NAND_WP_B_GPIO3_IO18	0x83
+			MX8MQ_IOMUXC_NAND_WP_B_GPIO3_IO18	0x87
 		>;
 	};
 };
