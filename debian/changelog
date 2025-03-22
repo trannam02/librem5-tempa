@@ -1,3 +1,20 @@
+linux-librem5 (6.6.83pureos1) dawn; urgency=critical
+
+  [ Sebastian Krzyszkowiak ]
+  * Merge tag 'v6.6.83' into pureos/latest
+  * Revert "arm64: dts: imx8mq-librem5: disable SuperSpeed instances in park mode"
+  * Revert "usb: xhci: increase XHCI_MAX_REXIT_TIMEOUT_MS"
+  * Revert "usb: quirks: hub_slow_reset for usb2642"
+  * Revert "USB: Fix USB device disconnects on resume."
+  * scsi: sd: Move ignore_media_change handling to sd_resume_common
+  * gitlab-ci: Switch to -dev image
+
+  [ Eric Kuzmenko ]
+  * Revert "Enable internal pull-ups for HSW_4G_STATE, HSW_WIFI_STATE, and HSW_CA_STATE"
+  * Set 4G_PWR_EN, WIFI3V3_EN, and CAMERA_PWR_EN_3V3 / AUDIO_POWER_EN_3V3 drive strength to 40-Ohms
+
+ -- Sebastian Krzyszkowiak <sebastian.krzyszkowiak@puri.sm>  Sat, 22 Mar 2025 15:30:49 +0100
+
 linux-librem5 (6.6.74pureos1~byz1) byzantium; urgency=medium
 
   [ Martin Kepplinger-Novaković ]
@@ -18,13 +35,6 @@ linux-librem5 (6.6.66pureos1~byz1) byzantium; urgency=medium
   * Merge branch 'pureos/latest' into pureos/byzantium
 
  -- Martin Kepplinger <martin.kepplinger@puri.sm>  Tue, 17 Dec 2024 08:03:21 +0100
-
-linux-librem5 (6.6.74pureos1) dawn; urgency=medium
-
-  [ Martin Kepplinger ]
-  * [8344b5f1] Merge tag 'v6.6.74' into stable/6.6.74
-
- -- Martin Kepplinger <martin.kepplinger@puri.sm>  Wed, 29 Jan 2025 09:19:25 +0100
 
 linux-librem5 (6.6.66pureos1) dawn; urgency=medium
 
