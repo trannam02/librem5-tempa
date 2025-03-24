@@ -913,7 +913,7 @@ static int tps6598x_psy_get_max_current(struct tps6598x *tps,
 		val->intval = TPS_TYPEC_3000mA;
 		break;
 	case TYPEC_PWR_MODE_PD:
-		val->intval = tps->terms.max_current ?: TPS_USB_500mA;
+		val->intval = min(tps->terms.max_current, TPS_TYPEC_3000mA) ?: TPS_USB_500mA;
 		break;
 	default:
 	case TYPEC_PWR_MODE_USB:
