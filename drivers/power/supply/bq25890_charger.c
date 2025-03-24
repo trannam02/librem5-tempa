@@ -806,8 +806,9 @@ static void bq25890_charger_external_power_changed(struct power_supply *psy)
 	union power_supply_propval val;
 	int input_current_limit, ret;
 	bool supplied;
-	int max_current = 500; /* mA, save default */
+	unsigned int max_current = 500 * 1000; /* 500 mA, safe default */
 	struct power_supply *psy_supply;
+	const struct bq25890_range *rtbl = &bq25890_tables[TBL_IINLIM].rt;
 
 	/*
 	 * This function can be called before bq->charger is set; returning early
@@ -828,14 +829,14 @@ static void bq25890_charger_external_power_changed(struct power_supply *psy)
 	if (supplied) {
 		bq25890_set_otg(bq, 0);
 		if (!power_supply_get_property(psy_supply, POWER_SUPPLY_PROP_CURRENT_MAX, &val))
-			max_current = val.intval / 1000;
+			max_current = val.intval;
 		else
 			dev_err(bq->dev, "Failed to get supply current\n");
 
 		/* Just as a safety net for now */
-		if (max_current < 100 || max_current > 3000) {
-			dev_err(bq->dev, "Max_current out of range: %d\n", max_current);
-			max_current = min(max(100, max_current), 3000);
+		if (max_current < rtbl->min || max_current > rtbl->max) {
+			dev_err(bq->dev, "Max_current out of range: %d\n", max_current / 1000);
+			max_current = min(max(rtbl->min, max_current), rtbl->max);
 		}
 	} else {
 		if (!power_supply_get_property(psy_supply, POWER_SUPPLY_PROP_PRESENT, &val))
@@ -844,8 +845,8 @@ static void bq25890_charger_external_power_changed(struct power_supply *psy)
 			dev_err(bq->dev, "Failed to get supply present\n");
 	}
 
-	dev_dbg(bq->dev, "Setting max current to %dmA\n", max_current);
-	ret = bq25890_field_write(bq, F_IINLIM, (max_current-100)/50);
+	dev_dbg(bq->dev, "Setting max current to %dmA\n", max_current / 1000);
+	ret = bq25890_field_write(bq, F_IINLIM, (max_current - rtbl->min) / rtbl->step);
 	if (ret < 0)
 		dev_err(bq->dev, "Failed to set IINLIM: %d\n", ret);
 
