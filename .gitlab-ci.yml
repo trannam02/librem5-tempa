@@ -47,7 +47,6 @@ build:deb:
     - git checkout -f
     - rm -f ../* || true
     - rm -rf "${WORKING_DIR}"; mkdir -p "${WORKING_DIR}"
-    - debian/rules debian/control
     - dch -l +gitlabci "Gitlab ci build of ${CI_COMMIT_SHA}"
     - dpkg-buildpackage -j4 -uc -us -B  --host-arch=arm64
     - cp -l ../*.deb ../*.changes ../*.buildinfo "${WORKING_DIR}/"
