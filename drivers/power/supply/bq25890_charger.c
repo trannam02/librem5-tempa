@@ -835,7 +835,7 @@ static void bq25890_charger_external_power_changed(struct power_supply *psy)
 		/* Just as a safety net for now */
 		if (max_current < 100 || max_current > 3000) {
 			dev_err(bq->dev, "Max_current out of range: %d\n", max_current);
-			max_current = 500;
+			max_current = min(max(100, max_current), 3000);
 		}
 	} else {
 		if (!power_supply_get_property(psy_supply, POWER_SUPPLY_PROP_PRESENT, &val))
