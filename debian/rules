@@ -6,7 +6,8 @@ srctree ?= .
 
 KREL=6.6.0-1-librem5
 KREL_MAJOR=$(shell echo "${KREL}" | sed 's/\([0-9].[0-9]\+\).*/\1/')
-BUILD=$(MAKE) KERNELRELEASE=$(KREL) ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
+BUILD_TIMESTAMP=$(shell date -u '+%Y-%m-%d %H:%M:%S UTC')
+BUILD=$(MAKE) KERNELRELEASE=$(KREL) KBUILD_BUILD_VERSION_TIMESTAMP="$(DEB_VERSION) $(BUILD_TIMESTAMP)" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
 
 ifneq (,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
 	NUMJOBS = $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
