@@ -38,7 +38,7 @@ build-arch: .config
 build-indep:
 binary-indep:
 
-binary-arch: debian/control
+binary-arch: debian/control build-arch
 	$(BUILD) -f $(srctree)/Makefile run-command KBUILD_RUN_COMMAND=+\$(srctree)/scripts/package/builddeb
 ifeq ($(DEB_SOURCE), linux-librem5)
 	dh_installdeb -plinux-image-librem5
