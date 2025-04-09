@@ -323,7 +323,7 @@ static irqreturn_t edt_ft5x06_ts_isr(int irq, void *dev_id)
 	struct edt_ft5x06_ts_data *tsdata = dev_id;
 	struct device *dev = &tsdata->client->dev;
 	u8 rdbuf[63];
-	int i, type, x, y, id;
+	int i, type, x, y, id, p, a;
 	int error;
 
 	memset(rdbuf, 0, sizeof(rdbuf));
@@ -357,13 +357,21 @@ static irqreturn_t edt_ft5x06_ts_isr(int irq, void *dev_id)
 		if (tsdata->version == EV_FT)
 			swap(x, y);
 
-		id = (buf[2] >> 4) & 0x0f;
+		id = buf[2] >> 4;
+
+		p = buf[4];
+
+		a = buf[5] >> 4;
 
 		input_mt_slot(tsdata->input, id);
 		if (input_mt_report_slot_state(tsdata->input, MT_TOOL_FINGER,
-					       type != TOUCH_EVENT_UP))
+					       type != TOUCH_EVENT_UP)) {
 			touchscreen_report_pos(tsdata->input, &tsdata->prop,
 					       x, y, true);
+			input_report_abs(tsdata->input, ABS_MT_TOUCH_MAJOR, a);
+			input_report_abs(tsdata->input, ABS_MT_WIDTH_MAJOR, a);
+			input_report_abs(tsdata->input, ABS_MT_PRESSURE, p);
+		}
 	}
 
 	if ((rdbuf[2] & 0x0f) == 0)
@@ -3289,6 +3297,12 @@ static int edt_ft5x06_ts_probe(struct i2c_client *client)
 			     0, tsdata->num_x * 64 - 1, 0, 0);
 	input_set_abs_params(input, ABS_MT_POSITION_Y,
 			     0, tsdata->num_y * 64 - 1, 0, 0);
+	input_set_abs_params(input, ABS_MT_WIDTH_MAJOR,
+			     0, 15, 0, 0);
+	input_set_abs_params(input, ABS_MT_TOUCH_MAJOR,
+			     0, 15, 0, 0);
+	input_set_abs_params(input, ABS_MT_PRESSURE,
+			     0, 127, 0, 0);
 
 	touchscreen_parse_properties(input, true, &tsdata->prop);
 
