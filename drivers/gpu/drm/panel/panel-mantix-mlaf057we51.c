@@ -103,12 +103,6 @@ static int mantix_enable(struct drm_panel *panel)
 		return ret;
 	usleep_range(10000, 12000);
 
-	ret = mipi_dsi_turn_on_peripheral(dsi);
-	if (ret < 0) {
-		dev_err(dev, "Failed to turn on peripheral\n");
-		return ret;
-	}
-
 	return 0;
 }
 
