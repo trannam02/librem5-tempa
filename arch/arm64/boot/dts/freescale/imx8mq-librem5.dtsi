@@ -445,6 +445,8 @@
 
 &remoteproc_cm4 {
 	memory-region = <&m4_reserved>, <&m4_reserved_sysmem3>;
+	assigned-clocks = <&clk IMX8MQ_CLK_M4_CORE>;
+	assigned-clock-parents = <&clk IMX8MQ_CLK_25M>;
 };
 
 &A53_0 {
