@@ -9,6 +9,7 @@
 #include <linux/platform_device.h>
 #include <linux/devfreq.h>
 #include <linux/pm_opp.h>
+#include <linux/suspend.h>
 #include <linux/clk.h>
 #include <linux/clk-provider.h>
 #include <linux/arm-smccc.h>
@@ -83,6 +84,7 @@ struct imx8m_ddrc {
 	struct clk *osc_25m;
 
 	unsigned long suspend_rate;
+	unsigned long min_rate;
 	unsigned long resume_rate;
 
 	unsigned long ahb_initial_freq;
@@ -321,7 +323,10 @@ static int imx8m_ddrc_suspend(struct device *dev)
 
 	priv->resume_rate = clk_get_rate(priv->dram_core);
 
-	return imx8m_ddrc_target(dev, &priv->suspend_rate, 0);
+	if (pm_suspend_target_state == PM_SUSPEND_MEM)
+		return imx8m_ddrc_target(dev, &priv->suspend_rate, 0);
+
+	return imx8m_ddrc_target(dev, &priv->min_rate, 0);
 }
 
 static int imx8m_ddrc_resume(struct device *dev)
@@ -490,6 +495,8 @@ static int imx8m_ddrc_init_freq_info(struct device *dev)
 			return -ENODEV;
 		if (index == 0)
 			priv->suspend_rate = freq->rate * 250000;
+
+		priv->min_rate = freq->rate * 250000;
 	}
 
 	return 0;
