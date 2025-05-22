@@ -1,3 +1,11 @@
+linux-librem5 (6.6.83pureos2~byz1) byzantium; urgency=medium
+
+  * Release into byzantium.
+  * Revert "dts: imx8mq-librem5: Set vibrator's PWM frequency to 20kHz"
+    - This requires feedbackd theme changes that won't be backported into byzantium.
+
+ -- Sebastian Krzyszkowiak <sebastian.krzyszkowiak@puri.sm>  Thu, 22 May 2025 23:01:44 +0200
+
 linux-librem5 (6.6.83pureos2) dawn; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
