@@ -1,3 +1,9 @@
+linux-librem5 (6.6.83pureos2~cri1) crimson; urgency=medium
+
+  * Release into crimson.
+
+ -- Sebastian Krzyszkowiak <sebastian.krzyszkowiak@puri.sm>  Thu, 22 May 2025 22:58:45 +0200
+
 linux-librem5 (6.6.83pureos2) dawn; urgency=medium
 
   [ Sebastian Krzyszkowiak ]
