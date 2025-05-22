@@ -307,6 +307,17 @@ static const struct regmap_config edt_M06_i2c_regmap_config = {
 	.write = edt_M06_i2c_write,
 };
 
+static void edt_ft5x06_empty_all_slots(struct edt_ft5x06_ts_data *tsdata)
+{
+	int i;
+
+	for (i = 0; i < tsdata->max_support_points; i++) {
+		input_mt_slot(tsdata->input, i);
+		input_mt_report_slot_state(tsdata->input, MT_TOOL_FINGER,
+				       false);
+	}
+}
+
 static irqreturn_t edt_ft5x06_ts_isr(int irq, void *dev_id)
 {
 	struct edt_ft5x06_ts_data *tsdata = dev_id;
@@ -322,11 +333,7 @@ static irqreturn_t edt_ft5x06_ts_isr(int irq, void *dev_id)
 		dev_err_ratelimited(dev, "Unable to fetch data, error: %d\n",
 				    error);
 		// HACK: empty all slots on error
-		for (i = 0; i < tsdata->max_support_points; i++) {
-			input_mt_slot(tsdata->input, i);
-			input_mt_report_slot_state(tsdata->input, MT_TOOL_FINGER,
-					       false);
-		}
+		edt_ft5x06_empty_all_slots(tsdata);
 		input_sync(tsdata->input);
 
 		goto out;
@@ -358,6 +365,9 @@ static irqreturn_t edt_ft5x06_ts_isr(int irq, void *dev_id)
 			touchscreen_report_pos(tsdata->input, &tsdata->prop,
 					       x, y, true);
 	}
+
+	if ((rdbuf[2] & 0x0f) == 0)
+		edt_ft5x06_empty_all_slots(tsdata);
 
 	input_mt_report_pointer_emulation(tsdata->input, true);
 	input_sync(tsdata->input);
