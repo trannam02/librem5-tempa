@@ -1,3 +1,43 @@
+linux-librem5 (6.6.83pureos2) dawn; urgency=medium
+
+  [ Sebastian Krzyszkowiak ]
+  * d/rules: Make binary-arch depend on build-arch
+  * drm/panel: mantix: Enable DSI LPM
+  * drm/panel: mantix: Improve power on sequence timings
+  * drm/panel: mantix: Improve power off sequence
+  * drm/panel: mantix: Drop bank 9 initialization
+  * drm/panel: mantix: Don't turn on MIPI peripheral
+  * arm64: dts: imx8mq-librem5: Limit uSDHC2 frequency to 50MHz
+  * Input: edt-ft5x06: Empty all slots when status register shows zero touches
+  * arm64: dts: imx8mq-librem5: Enable I2C recovery
+  * bq25890_charger: Clamp supplied input current limit instead of falling back to 500mA
+  * bq25890_charger: Don't hardcore IINLIM range
+  * tps6598x: Clamp max current to 3A
+  * librem5_defconfig: Enable lockup detector
+  * devfreq: imx-bus: Return -EPROBE_DEFER when failing to grab passive parent
+  * dts: imx8mq-librem5: Enable 100MHz, 400MHz, 800MHz and 1.3GHz CPU frequencies
+  * dts: imx8mq-librem5: Set vibrator's PWM frequency to 20kHz
+  * gitlab-ci: Don't run debian/rules debian/control
+  * gitlab-ci: Include pipeline ID and commit rev in package version
+  * d/rules: Pass KBUILD_BUILD_VERSION_TIMESTAMP with package version
+  * arm64: dts: imx8mq-librem5: Enable SNVS RTC
+  * devfreq: imx8m-ddrc: Switch DRAM to lowest frequency in s2idle
+  * arm64: dts: imx8mq-librem5: Set M4 core frequency to 25MHz
+  * arm64: dts: imx8mq: Set the correct gpu_ahb clock frequency
+  * librem5_defconfig: Compress modules
+  * usb: core: hub: Don't wait for TRSMRCY on remote wakeup of already active port
+  * arm64: dts: imx8mq-librem5: Set CD GPIO for uSDHC2
+  * librem5_defconfig: Enable LZ4, LZ4HC and ZSTD compressors
+
+  [ Sun Haiyong ]
+  * perf tools: Fix calloc() arguments to address error introduced in gcc-14
+  * perf top: Remove needless malloc(0) call that triggers -Walloc-size
+
+  [ Ben Hutchings ]
+  * Make mkcompile_h accept an alternate timestamp string
+
+ -- Sebastian Krzyszkowiak <sebastian.krzyszkowiak@puri.sm>  Thu, 22 May 2025 21:33:47 +0200
+
 linux-librem5 (6.6.83pureos1~cri1) crimson; urgency=critical
 
   * Release into crimson.
