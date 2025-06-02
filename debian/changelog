@@ -1,3 +1,9 @@
+linux-librem5 (6.6.92pureos1~cri1) crimson; urgency=medium
+
+  * Release into crimson.
+
+ -- Sebastian Krzyszkowiak <sebastian.krzyszkowiak@puri.sm>  Mon, 02 Jun 2025 05:39:31 +0200
+
 linux-librem5 (6.6.92pureos1) dawn; urgency=medium
 
   * Merge tag 'v6.6.92' into pureos/latest
