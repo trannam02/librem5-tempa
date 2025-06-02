@@ -1,3 +1,10 @@
+linux-librem5 (6.6.92pureos1) dawn; urgency=medium
+
+  * Merge tag 'v6.6.92' into pureos/latest
+  * arm64: dts: imx8mq-librem5: Set cap-power-off-card for usdhc2
+
+ -- Sebastian Krzyszkowiak <sebastian.krzyszkowiak@puri.sm>  Thu, 22 May 2025 23:42:20 +0200
+
 linux-librem5 (6.6.83pureos2~byz1) byzantium; urgency=medium
 
   * Release into byzantium.
