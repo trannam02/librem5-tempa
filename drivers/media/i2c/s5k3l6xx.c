@@ -64,8 +64,9 @@ module_param(debug, int, 0644);
 #define S5K3L6XX_REG_TEST_DATA_BLUE	0x0606
 #define S5K3L6XX_REG_TEST_DATA_GREENB	0x0608
 
-#define S5K3L6XX_REG_AF			0x3403
-#define S5K3L6XX_REG_AF_BIT_FILTER	0b100
+#define S5K3L6XX_REG_BPC		0x3403
+#define S5K3L6XX_REG_BPC_FILTER_BIT	0b001
+#define S5K3L6XX_REG_BPC_AF_FILTER_BIT	0b100
 
 #define S5K3L6XX_REG_PLL_PD		0x3c1e
 
@@ -179,10 +180,6 @@ static const struct s5k3l6xx_reg frame_2104x1560px_8bit_xfps_2lane[] = {
 	// 0x0972 makes focus pixels appear.
 	// Lower values seem to make analog gain behave in a non-linear way.
 	{ 0x3074, 0x0977, 2}, // 74, 75, 76, 77 all good for binning 1:2.
-
-	// filter out autofocus pixels
-	// FIXME: this should be behind a custom control instead
-	{ 0x3403, 0x42 | S5K3L6XX_REG_AF_BIT_FILTER, 1 },
 };
 
 // Not scaled.
@@ -218,10 +215,6 @@ static const struct s5k3l6xx_reg frame_4208x3120px_8bit_xfps_2lane[] = {
 	// The last 3 bits (0x0007) control some global brightness/noise pattern.
 	// They work slightly differently depending on the value of 307b:80
 	{ 0x3074, 0x0977, 2}, // 74, 75, 76, 77 all good for binning 1:!, might introduce banding.
-
-	// filter out autofocus pixels
-	// FIXME: this should be behind a custom control instead
-	{ 0x3403, 0x42 | S5K3L6XX_REG_AF_BIT_FILTER, 1 },
 };
 
 #define PAD_CIS 0
@@ -526,6 +519,10 @@ static const struct s5k3l6xx_reg setstream[] = {
 	// Bit 0x0080 will create noise when off (by default)
 	// Raises data pedestal to 15-16.
 	{ 0x307a, 0x0d00, 2 },
+
+	// filter out bad and autofocus pixels
+	// FIXME: AF should be behind a custom control instead
+	{ S5K3L6XX_REG_BPC, 0x42 | S5K3L6XX_REG_BPC_FILTER_BIT | S5K3L6XX_REG_BPC_AF_FILTER_BIT, 1 },
 };
 
 static int s5k3l6xx_hw_set_config(struct s5k3l6xx *state) {
