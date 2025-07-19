@@ -76,6 +76,8 @@ module_param(debug, int, 0644);
 
 #define S5K3L6XX_REG_PLL_PD		0x3c1e
 
+#define S5K3L6XX_REG_MIPI_CONTINUOUS	0x38a1
+
 #define S5K3L6XX_REG_MODE_SELECT	0x100
 #define S5K3L6XX_MODE_STREAMING		0x1
 #define S5K3L6XX_MODE_STANDBY		0x0
@@ -591,6 +593,8 @@ static const struct s5k3l6xx_reg setstream[] = {
 	{ 0x393e, 0x4000, 2 },
 	{ 0x3c36, 0x2800, 2 },
 	{ 0x3c38, 0x0028, 2 },
+
+	{ S5K3L6XX_REG_MIPI_CONTINUOUS, 0x7e, 1 },
 
 	// filter out bad and autofocus pixels
 	// FIXME: AF should be behind a custom control instead
