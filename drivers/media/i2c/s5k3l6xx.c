@@ -306,6 +306,7 @@ struct s5k3l6xx {
 
 	u16 line_length;
 	u16 frame_length;
+	u32 pixel_clock;
 
 	u8 debug_frame; // Enables any size, sets empty debug frame.
 	/* For debug address temporary value */
@@ -1042,9 +1043,6 @@ static int s5k3l6xx_set_fmt(struct v4l2_subdev *sd,
 	mf->colorspace = V4L2_COLORSPACE_RAW;
 	mutex_unlock(&state->lock);
 
-	s64 pixel_rate = s5k3l6xx_calculate_pixel_rate(mipi_clk,
-						       state->frame_fmt->data_format == S5K3L6XX_DATA_FORMAT_RAW10 ? 10 : 8,
-						       state->nlanes);
 	/*
 	Change of controls is conceptually atomic
 	and should maybe be done within the same lock acquisition,
@@ -1054,7 +1052,6 @@ static int s5k3l6xx_set_fmt(struct v4l2_subdev *sd,
 	so those two are placed outside of the lock to avoid deadlocking.
 	*/
 	__v4l2_ctrl_s_ctrl(state->ctrls.link_freq, i);
-	__v4l2_ctrl_s_ctrl_int64(state->ctrls.pixel_rate, pixel_rate);
 
 	return 0;
 }
@@ -1287,21 +1284,18 @@ static int s5k3l6xx_initialize_ctrls(struct s5k3l6xx *state)
 	ctrls->exposure = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_EXPOSURE,
 					    2, 3118, 1, 0x03de);
 
-	ctrls->pixel_rate = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_PIXEL_RATE,
-					      0,
-					      s5k3l6xx_link_freqs_menu[0],
-					      s5k3l6xx_link_freqs_menu[ARRAY_SIZE(s5k3l6xx_link_freqs_menu) - 1],
-					      s5k3l6xx_link_freqs_menu[0]);
 	ctrls->vblank = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_VBLANK,
 					  1, 1, 1, 1);
 	ctrls->hblank = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_HBLANK,
 					  1, 1, 1, 1);
-	if (ctrls->pixel_rate)
-		ctrls->pixel_rate->flags |= V4L2_CTRL_FLAG_READ_ONLY;
 	if (ctrls->vblank)
 		ctrls->vblank->flags |= V4L2_CTRL_FLAG_READ_ONLY;
 	if (ctrls->hblank)
 		ctrls->hblank->flags |= V4L2_CTRL_FLAG_READ_ONLY;
+
+	ctrls->pixel_rate = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_PIXEL_RATE,
+					      state->pixel_clock, state->pixel_clock, 1, state->pixel_clock);
+	ctrls->pixel_rate->flags |= V4L2_CTRL_FLAG_READ_ONLY;
 
 	// Total gain: 32 <=> 1x
 	ctrls->analog_gain = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_ANALOGUE_GAIN,
@@ -1580,6 +1574,7 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 			mclk_freq);
 		goto err_me;
 	}
+	state->pixel_clock = (u64)mclk_freq * 96 * 4 / 4 / 5;
 
 	ret = s5k3l6xx_power_on(state);
 	if (ret < 0) {
