@@ -651,6 +651,8 @@ static int s5k3l6xx_power_on(struct s5k3l6xx *state)
 
 	usleep_range(10, 20);
 
+	gpiod_set_value_cansleep(state->rst_gpio, 0);
+
 	ret = clk_set_rate(state->clock, state->mclk_frequency);
 	if (ret < 0)
 		goto err_reg_dis;
@@ -663,24 +665,12 @@ static int s5k3l6xx_power_on(struct s5k3l6xx *state)
 		 clk_get_rate(state->clock));
 
 	/* 1ms = 25000 cycles at 25MHz */
-	usleep_range(1000, 1500);
-	gpiod_set_value_cansleep(state->rst_gpio, 0);
-
-	/*
-	 * this additional reset-active is not documented but makes power-on
-	 * more stable.
-	 */
-	usleep_range(400, 800);
-	gpiod_set_value_cansleep(state->rst_gpio, 1);
-	usleep_range(400, 800);
-	gpiod_set_value_cansleep(state->rst_gpio, 0);
-
-	/* t4+t5 delays (depending on coarse integration time) + safety margin */
-	msleep(10);
+	usleep_range(1000, 1200);
 
 	return 0;
 
 err_reg_dis:
+	gpiod_set_value_cansleep(state->rst_gpio, 1);
 	regulator_bulk_disable(S5K3L6XX_NUM_SUPPLIES, state->supplies);
 err:
 	v4l2_err(&state->sd, "%s() failed (%d)\n", __func__, ret);
@@ -1547,6 +1537,8 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 		pr_err("s5k3l6xx_parse_device_node: failed");
 		return ret;
 	}
+
+	gpiod_set_value_cansleep(state->rst_gpio, 1);
 
 	ret = s5k3l6xx_configure_subdevs(state, c);
 	if (ret < 0) {
