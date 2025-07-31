@@ -943,8 +943,8 @@ static int s5k3l6xx_set_fmt(struct v4l2_subdev *sd,
 
 	// Report the smallest freq larger than configured.
 	// Freqs array must increase.
-	for (i = ARRAY_SIZE(s5k3l6xx_link_freqs_menu); i > 0; i--)
-		if (mipi_clk < s5k3l6xx_link_freqs_menu[i - 1])
+	for (i = ARRAY_SIZE(s5k3l6xx_link_freqs_menu) - 1; i > 0; i--)
+		if (mipi_clk > s5k3l6xx_link_freqs_menu[i - 1])
 			break;
 
 	mf->code = state->frame_fmt->code;
