@@ -617,22 +617,14 @@ static int s5k3l6xx_hw_set_config(struct s5k3l6xx *state) {
 	if (ret < 0)
 		return ret;
 
-	ret = s5k3l6xx_submit_regs(state, setstream, ARRAY_SIZE(setstream));
+	ret = s5k3l6xx_submit_regs(state, setstream, ARRAY_SIZE(setstream)); // FIXME: don't do it with debug frame
 	if (ret < 0)
 		return ret;
 
-	u16 requested_link_rate = 2 * frame_fmt->mipi_multiplier * (state->mclk_frequency / 1000000) / 4 /*op_pre_pll_clk_div*/;
-
-	u16 frame_length = max(frame_fmt->min_frame_length_lines, state->frame_length);
-	u16 line_length = max(frame_fmt->min_line_length_pck, state->line_length);
-
 	struct s5k3l6xx_reg regs[] = {
-		{ S5K3L6XX_REG_DATA_FORMAT,         frame_fmt->data_format,        2 },
-		{ S5K3L6XX_REG_LANE_MODE,           state->nlanes - 1,             1 },
-		{ S5K3L6XX_REG_OP_PLL_MULTIPLIER,   frame_fmt->mipi_multiplier,    2 },
-		{ S5K3L6XX_REG_FRAME_LENGTH_LINES,  frame_length,                  2 },
-		{ S5K3L6XX_REG_LINE_LENGTH_PCK,     line_length,                   2 },
-		{ S5K3L6XX_REG_REQUESTED_LINK_RATE, requested_link_rate,           2 },
+		{ S5K3L6XX_REG_DATA_FORMAT,       frame_fmt->data_format,      2 },
+		{ S5K3L6XX_REG_LANE_MODE,         state->nlanes - 1,           1 },
+		{ S5K3L6XX_REG_OP_PLL_MULTIPLIER, frame_fmt->mipi_multiplier,  2 },
 	};
 
 	ret = s5k3l6xx_submit_regs(state, regs, ARRAY_SIZE(regs));
@@ -987,8 +979,18 @@ static const s64 s5k3l6xx_link_freqs_menu[] = {
 };
 
 
-static unsigned s5k3l6xx_calculate_pixel_rate(unsigned mipi_clock, u8 bits_per_pixel, u8 lanes_count) {
-	return mipi_clock * 2 * lanes_count / bits_per_pixel;
+static void s5k3l6xx_update_controls(struct s5k3l6xx *state)
+{
+	u16 frame_length = max(state->frame_fmt->min_frame_length_lines, state->frame_length);
+	u16 line_length = max(state->frame_fmt->min_line_length_pck, state->line_length);
+
+	__v4l2_ctrl_modify_range(state->ctrls.exposure, 2, frame_length - 2, 1, 0x03de);
+
+	__v4l2_ctrl_modify_range(state->ctrls.vblank, state->frame_fmt->min_frame_length_lines - state->frame_fmt->height, 0xFFFF - state->frame_fmt->height, 1, frame_length - state->frame_fmt->height);
+	__v4l2_ctrl_modify_range(state->ctrls.hblank, state->frame_fmt->min_line_length_pck - state->frame_fmt->width, 0xFFF0 - state->frame_fmt->width, 16, line_length - state->frame_fmt->width);
+
+	__v4l2_ctrl_s_ctrl(state->ctrls.vblank, frame_length - state->frame_fmt->height);
+	__v4l2_ctrl_s_ctrl(state->ctrls.hblank, line_length - state->frame_fmt->width);
 }
 
 static int s5k3l6xx_set_fmt(struct v4l2_subdev *sd,
@@ -1052,6 +1054,7 @@ static int s5k3l6xx_set_fmt(struct v4l2_subdev *sd,
 	so those two are placed outside of the lock to avoid deadlocking.
 	*/
 	__v4l2_ctrl_s_ctrl(state->ctrls.link_freq, i);
+	s5k3l6xx_update_controls(state);
 
 	return 0;
 }
@@ -1108,13 +1111,12 @@ static int s5k3l6xx_g_frame_interval(struct v4l2_subdev *sd,
 	struct s5k3l6xx *state = to_s5k3l6xx(sd);
 
 	mutex_lock(&state->lock);
-	u32 pixel_rate = (u64)state->mclk_frequency * 96 * 4 / 4 / 5;
 	u16 frame_length = max(state->frame_fmt->min_frame_length_lines, state->frame_length);
 	u16 line_length = max(state->frame_fmt->min_line_length_pck, state->line_length);
 
-	u32 divisor = gcd((u32)frame_length * line_length, pixel_rate);
+	u32 divisor = gcd((u32)frame_length * line_length, state->pixel_clock);
 	fi->interval.numerator   = frame_length * line_length / divisor;
-	fi->interval.denominator = pixel_rate / divisor;
+	fi->interval.denominator = state->pixel_clock / divisor;
 	mutex_unlock(&state->lock);
 
 	return 0;
@@ -1124,13 +1126,12 @@ static int s5k3l6xx_g_frame_interval(struct v4l2_subdev *sd,
 static void s5k3l6xx_set_frame_interval(struct s5k3l6xx *state,
 				       struct v4l2_subdev_frame_interval *fi)
 {
-	u32 pixel_rate = (u64)state->mclk_frequency * 96 * 4 / 4 / 5;
 	if (fi->interval.denominator == 0) {
 		fi->interval.numerator = state->frame_fmt->min_line_length_pck * state->frame_fmt->min_frame_length_lines;
-		fi->interval.denominator = pixel_rate;
+		fi->interval.denominator = state->pixel_clock;
 	}
 
-	u32 frame_pix = div_u64((u64)pixel_rate * fi->interval.numerator, fi->interval.denominator);
+	u32 frame_pix = div_u64((u64)state->pixel_clock * fi->interval.numerator, fi->interval.denominator);
 	u32 line_length_pck = max(4896, (frame_pix / 3260 / 16) * 16);
 	state->frame_length = (frame_pix + line_length_pck - 1) / line_length_pck;
 	state->line_length = min(line_length_pck, 0xFFF0);
@@ -1138,9 +1139,9 @@ static void s5k3l6xx_set_frame_interval(struct s5k3l6xx *state,
 	u16 frame_length = max(state->frame_fmt->min_frame_length_lines, state->frame_length);
 	u16 line_length = max(state->frame_fmt->min_line_length_pck, state->line_length);
 
-	u32 divisor = gcd((u32)frame_length * line_length, pixel_rate);
+	u32 divisor = gcd((u32)frame_length * line_length, state->pixel_clock);
 	fi->interval.numerator   = frame_length * line_length / divisor;
-	fi->interval.denominator = pixel_rate / divisor;
+	fi->interval.denominator = state->pixel_clock / divisor;
 }
 
 static int s5k3l6xx_s_frame_interval(struct v4l2_subdev *sd,
@@ -1151,6 +1152,8 @@ static int s5k3l6xx_s_frame_interval(struct v4l2_subdev *sd,
 	mutex_lock(&state->lock);
 	s5k3l6xx_set_frame_interval(state, fi);
 	mutex_unlock(&state->lock);
+
+	s5k3l6xx_update_controls(state);
 	return 0;
 }
 
@@ -1158,7 +1161,7 @@ static const struct v4l2_subdev_pad_ops s5k3l6xx_pad_ops = {
 	.init_cfg		= s5k3l6xx_init_cfg,
 	.enum_mbus_code		= s5k3l6xx_enum_mbus_code,
 	.enum_frame_size	= s5k3l6xx_enum_frame_size,
-	//.enum_frame_interval	= s5k5baf_enum_frame_interval,
+	//.enum_frame_interval	= s5k3l6xx_enum_frame_interval,
 	.get_fmt		= s5k3l6xx_get_fmt,
 	.set_fmt		= s5k3l6xx_set_fmt,
 	.get_selection		= s5k3l6xx_get_selection,
@@ -1219,6 +1222,15 @@ static int s5k3l6xx_s_ctrl(struct v4l2_ctrl *ctrl)
 	case V4L2_CID_EXPOSURE:
 		ret = s5k3l6xx_i2c_write2(state, S5K3L6XX_REG_COARSE_INTEGRATION_TIME, (u16)ctrl->val);
 		break;
+	case V4L2_CID_VBLANK:
+		ret = s5k3l6xx_i2c_write2(state, S5K3L6XX_REG_FRAME_LENGTH_LINES, ctrl->val + state->frame_fmt->height);
+		break;
+	case V4L2_CID_HBLANK:
+		ret = s5k3l6xx_i2c_write2(state, S5K3L6XX_REG_LINE_LENGTH_PCK, ctrl->val + state->frame_fmt->width);
+		break;
+	case V4L2_CID_LINK_FREQ:
+		ret = s5k3l6xx_i2c_write2(state, S5K3L6XX_REG_REQUESTED_LINK_RATE, ctrl->val / 1000000 * 2);
+		break;
 	case V4L2_CID_TEST_PATTERN:
 		state->apply_test_solid = (ctrl->val == S5K3L6XX_TEST_PATTERN_SOLID_COLOR);
 		v4l2_dbg(3, debug, sd, "Setting pattern %d", ctrl->val);
@@ -1277,31 +1289,26 @@ static int s5k3l6xx_initialize_ctrls(struct s5k3l6xx *state)
 		return ret;
 	}
 
-	// FIXME: dummy values. They should be tied to frame properties.
-	// Some derived from frame, some influencing frame.
+	// Values will be updated in s5k3l6xx_update_controls
 
 	// Exposure time (min: 2; max: frame length lines - 2; default: reset value)
 	ctrls->exposure = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_EXPOSURE,
-					    2, 3118, 1, 0x03de);
 
+					    2, 3258, 1, 0x03de);
 	ctrls->vblank = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_VBLANK,
 					  1, 1, 1, 1);
 	ctrls->hblank = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_HBLANK,
 					  1, 1, 1, 1);
-	if (ctrls->vblank)
-		ctrls->vblank->flags |= V4L2_CTRL_FLAG_READ_ONLY;
-	if (ctrls->hblank)
-		ctrls->hblank->flags |= V4L2_CTRL_FLAG_READ_ONLY;
 
 	ctrls->pixel_rate = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_PIXEL_RATE,
 					      state->pixel_clock, state->pixel_clock, 1, state->pixel_clock);
 	ctrls->pixel_rate->flags |= V4L2_CTRL_FLAG_READ_ONLY;
 
-	// Total gain: 32 <=> 1x
+	// Analog gain range: 1x - 16x
 	ctrls->analog_gain = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_ANALOGUE_GAIN,
 					0x20, 0x200, 1, 0x20);
 
-	// Digital gain range: 1.0x - 3.0x
+	// Digital gain range: 1x - 3x
 	ctrls->digital_gain = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_DIGITAL_GAIN,
 					0x100, 0x300, 1, 0x100);
 
@@ -1631,9 +1638,11 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 
 	// Default frame.
 	state->frame_fmt = &s5k3l6xx_frames[0];
-	// default to 30 FPS (FIXME: remove once userspace is less dumb)
+	// default to 30 FPS (FIXME: use 1:1 frame once we support 30 FPS there)
 	state->frame_length = 3260;
 	state->line_length = 4896;
+
+	s5k3l6xx_update_controls(state);
 
 	state->debugfs = debugfs_create_dir("s5k3l6", NULL);
 	// When set to 1, then any frame size is accepted in frame set.
