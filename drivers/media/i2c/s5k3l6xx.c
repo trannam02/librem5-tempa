@@ -82,6 +82,7 @@ module_param(debug, int, 0644);
 
 #define S5K3L6XX_REG_DATA_FORMAT	0x0112
 #define S5K3L6XX_DATA_FORMAT_RAW8	0x0808
+#define S5K3L6XX_DATA_FORMAT_RAW10	0x0A0A
 
 #define S5K3L6XX_CIS_WIDTH		4208
 #define S5K3L6XX_CIS_HEIGHT		3120
@@ -338,6 +339,36 @@ static const struct s5k3l6xx_frame s5k3l6xx_frames[] = {
 		.mipi_multiplier = 0x64,
 		.line_length_pck = 0x1ce0,
 		.data_format = S5K3L6XX_DATA_FORMAT_RAW8,
+	},
+	{
+		.name = "1:4 10bpp 15fps",
+		.width = 1052, .height = 780,
+		.streamregs = frame_1052x780px,
+		.streamregcount = ARRAY_SIZE(frame_1052x780px),
+		.code = MEDIA_BUS_FMT_SGRBG10_1X10,
+		.mipi_multiplier = 0x56,
+		.line_length_pck = 0x2650,
+		.data_format = S5K3L6XX_DATA_FORMAT_RAW10,
+	},
+	{
+		.name = "1:2 10bpp 30fps",
+		.width = 2104, .height = 1560,
+		.streamregs = frame_2104x1560px,
+		.streamregcount = ARRAY_SIZE(frame_2104x1560px),
+		.code = MEDIA_BUS_FMT_SGRBG10_1X10,
+		.mipi_multiplier = 0x5a,
+		.line_length_pck = 0x1320,
+		.data_format = S5K3L6XX_DATA_FORMAT_RAW10,
+	},
+	{
+		.name = "1:1 10bpp 15fps",
+		.width = 4208, .height = 3120,
+		.streamregs = frame_4208x3120px,
+		.streamregcount = ARRAY_SIZE(frame_4208x3120px),
+		.code = MEDIA_BUS_FMT_SGRBG10_1X10,
+		.mipi_multiplier = 0x64,
+		.line_length_pck = 0x2650,
+		.data_format = S5K3L6XX_DATA_FORMAT_RAW10,
 	},
 };
 
