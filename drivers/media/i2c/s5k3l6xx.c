@@ -129,11 +129,16 @@ static const struct s5k3l6xx_reg frame_1052x780px[] = {
 	// y_odd_inc
 	{ 0x0387, 0x07, 1 },
 
-	// Noise reduction
-	// The last 3 bits (0x0007) control some global brightness/noise pattern.
-	// They work slightly differently depending on the value of 307b:80
-	// Lower values seem to make analog gain behave in a non-linear way.
-	{ 0x3074, 0x0977, 2},
+	{ 0x3090, 0x8000, 2 },
+
+	{ 0x314A, 0x5F02, 2 },
+	{ 0x32B2, 0x0006, 2 },
+	{ 0x32B4, 0x0006, 2 },
+	{ 0x32B6, 0x0006, 2 },
+	{ 0x32B8, 0x0006, 2 },
+	{ 0x3238, 0x000A, 2 },
+
+	{ 0x380C, 0x003B, 2 },
 };
 
 // Downscaled 1:2 in both directions.
@@ -163,12 +168,16 @@ static const struct s5k3l6xx_reg frame_2104x1560px[] = {
 	// y_odd_inc
 	{ 0x0387, 0x03, 1 },
 
-	// Noise reduction
-	// The last 3 bits (0x0007) control some global brightness/noise pattern.
-	// They work slightly differently depending on the value of 307b:80
-	// 0x0972 makes focus pixels appear.
-	// Lower values seem to make analog gain behave in a non-linear way.
-	{ 0x3074, 0x0977, 2}, // 74, 75, 76, 77 all good for binning 1:2.
+	{ 0x3090, 0x8000, 2 },
+
+	{ 0x314A, 0x5F02, 2 },
+	{ 0x32B2, 0x0003, 2 },
+	{ 0x32B4, 0x0003, 2 },
+	{ 0x32B6, 0x0003, 2 },
+	{ 0x32B8, 0x0003, 2 },
+	{ 0x3238, 0x000B, 2 },
+
+	{ 0x380C, 0x0049, 2 },
 };
 
 // Not scaled.
@@ -194,10 +203,16 @@ static const struct s5k3l6xx_reg frame_4208x3120px[] = {
 	// y_odd_inc
 	{ 0x0387, 0x01, 1 },
 
-	// Noise reduction
-	// The last 3 bits (0x0007) control some global brightness/noise pattern.
-	// They work slightly differently depending on the value of 307b:80
-	{ 0x3074, 0x0977, 2}, // 74, 75, 76, 77 all good for binning 1:!, might introduce banding.
+	{ 0x3090, 0x8800, 2 },
+
+	{ 0x314A, 0x5F00, 2 },
+	{ 0x32B2, 0x0000, 2 },
+	{ 0x32B4, 0x0000, 2 },
+	{ 0x32B6, 0x0000, 2 },
+	{ 0x32B8, 0x0000, 2 },
+	{ 0x3238, 0x000C, 2 },
+
+	{ 0x380C, 0x0090, 2 },
 };
 
 #define PAD_CIS 0
@@ -545,6 +560,37 @@ static const struct s5k3l6xx_reg setstream[] = {
 	{ 0x0306, 0x0060, 2 },
 	// op_pre_pll_clk_div
 	{ 0x030c, 0x0004, 2 },
+
+	// digital processing chain configuration
+	// "row-noise reduction, frame black level recovery, compensation for various analog circuit variations, and non-uniform pixel levels"
+	{ 0x3002, 0x0e00, 2 },
+	{ 0x3006, 0x1000, 2 },
+	{ 0x300a, 0x0c00, 2 },
+	{ 0x3018, 0xc500, 2 },
+	{ 0x3024, 0x0016, 2 },
+	{ 0x306a, 0x2f4c, 2 },
+	{ 0x3070, 0x3d00, 2 },
+	{ 0x3072, 0x0013, 2 },
+	{ 0x3074, 0x0977, 2 },
+	{ 0x3076, 0x9411, 2 },
+	{ 0x307a, 0x0d20, 2 },
+	{ 0x3084, 0x1314, 2 },
+	{ 0x309c, 0x0640, 2 },
+	{ 0x309e, 0x002d, 2 },
+
+	{ 0x3266, 0x0001, 2 },
+	{ 0x3452, 0x0000, 2 },
+	{ 0x345a, 0x0000, 2 },
+	{ 0x345c, 0x0000, 2 },
+	{ 0x345e, 0x0000, 2 },
+	{ 0x3460, 0x0000, 2 },
+	{ 0x38da, 0x000a, 2 },
+	{ 0x38dc, 0x000b, 2 },
+	{ 0x38d6, 0x000a, 2 },
+	{ 0x3932, 0x1000, 2 },
+	{ 0x393e, 0x4000, 2 },
+	{ 0x3c36, 0x2800, 2 },
+	{ 0x3c38, 0x0028, 2 },
 
 	// filter out bad and autofocus pixels
 	// FIXME: AF should be behind a custom control instead
