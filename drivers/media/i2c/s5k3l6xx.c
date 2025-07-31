@@ -117,9 +117,9 @@ static const struct s5k3l6xx_reg frame_1052x780px_8bit_xfps_2lane[] = {
 	{ 0x030e, 0x0036,       2 },
 
 	// y_addr_start
-	{ 0x0346, 0x0000,       2 },
+	{ 0x0346, 0x0008,       2 },
 	// end = y_output_size * binning_factor + y_addr_start
-	{ 0x034a, 0x0c30,       2 },
+	{ 0x034a, 0x0c37,       2 },
 	// x_addr_start
 	{ 0x0344, 0x0008,       2 },
 	// end = x_output_size * binning_factor + x_addr_start - 1
@@ -157,13 +157,13 @@ static const struct s5k3l6xx_reg frame_2104x1560px_8bit_xfps_2lane[] = {
 	{ 0x030e, 0x0053,       2 },
 
 	// y_addr_start
-	{ 0x0346, 0x0000,       2 },
+	{ 0x0346, 0x0008,       2 },
 	// end
-	{ 0x034a, 0x0c30,       2 },
+	{ 0x034a, 0x0c37,       2 },
 	// x_addr_start
-	{ 0x0344, 0x0000,       2 },
+	{ 0x0344, 0x0008,       2 },
 	// end to match sensor
-	{ 0x0348, 0x1068,       2 },
+	{ 0x0348, 0x1077,       2 },
 
 	// binning in 1:2 mode seems to average out focus pixels.
 	// binning enable
@@ -201,13 +201,13 @@ static const struct s5k3l6xx_reg frame_4208x3120px_8bit_xfps_2lane[] = {
 	{ 0x030e, 0x006c,       2 },
 
 	// y_addr_start
-	{ 0x0346, 0x0000,       2 },
+	{ 0x0346, 0x0008,       2 },
 	// end
-	{ 0x034a, 0x0c30,       2 },
+	{ 0x034a, 0x0c37,       2 },
 	// x_addr_start
-	{ 0x0344, 0x0000,       2 },
+	{ 0x0344, 0x0008,       2 },
 	// end to match sensor
-	{ 0x0348, 0x1068,       2 },
+	{ 0x0348, 0x1077,       2 },
 	// line length in pixel clocks
 	{ 0x0342, 0x1980,       2 },
 
