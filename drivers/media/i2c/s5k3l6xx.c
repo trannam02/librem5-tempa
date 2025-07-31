@@ -311,6 +311,7 @@ struct s5k3l6xx {
 	/* For debug address temporary value */
 	u16 debug_address;
 	struct regstable debug_regs;
+	struct dentry *debugfs;
 };
 
 static const struct s5k3l6xx_reg no_regs[0] = {};
@@ -1533,7 +1534,6 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 	unsigned i;
 	unsigned long mclk_freq;
 	struct s5k3l6xx_read_result test;
-	struct dentry *d;
 
 	state = devm_kzalloc(&c->dev, sizeof(*state), GFP_KERNEL);
 	if (!state)
@@ -1640,11 +1640,11 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 	state->frame_length = 3260;
 	state->line_length = 4896;
 
-	d = debugfs_create_dir("s5k3l6", NULL);
+	state->debugfs = debugfs_create_dir("s5k3l6", NULL);
 	// When set to 1, then any frame size is accepted in frame set.
 	// In addition, no sensor registers will be set, except stream on and bits per pixel.
 	state->debug_frame = 0;
-	debugfs_create_u8("debug_frame", S_IRUSR | S_IWUSR, d, &state->debug_frame);
+	debugfs_create_u8("debug_frame", S_IRUSR | S_IWUSR, state->debugfs, &state->debug_frame);
 
 	/* Can't be bothered to expose the entire register set in one file, so here it is.
 	 * 1. Write u16 as hex to `address`.
@@ -1654,9 +1654,9 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 	 * 5. Take pictures.
 	 * 6. Write `1` to `clear` to erase all the added values.
 	 */
-	debugfs_create_x16("address", S_IRUSR | S_IWUSR, d, &state->debug_address);
-	debugfs_create_file("add_value", S_IWUSR, d, (void*)state, &debug_add_ops);
-	debugfs_create_file("clear", S_IWUSR, d, (void*)state, &debug_clear_ops);
+	debugfs_create_x16("address", S_IRUSR | S_IWUSR, state->debugfs, &state->debug_address);
+	debugfs_create_file("add_value", S_IWUSR, state->debugfs, (void*)state, &debug_add_ops);
+	debugfs_create_file("clear", S_IWUSR, state->debugfs, (void*)state, &debug_clear_ops);
 
 	return 0;
 
@@ -1682,6 +1682,8 @@ static void s5k3l6xx_remove(struct i2c_client *c)
 	sd = &state->cis_sd;
 	v4l2_device_unregister_subdev(sd);
 	media_entity_cleanup(&sd->entity);
+
+	debugfs_remove_recursive(state->debugfs);
 
 	pm_runtime_disable(&c->dev);
 	pm_runtime_set_suspended(&c->dev);
