@@ -1,3 +1,9 @@
+linux-librem5 (6.6.110pureos1) dawn; urgency=medium
+
+  * Merge tag 'v6.6.110' into pureos/latest
+
+ -- Sebastian Krzyszkowiak <sebastian.krzyszkowiak@puri.sm>  Sun, 12 Oct 2025 06:34:47 +0200
+
 linux-librem5 (6.6.101pureos1~byz1) byzantium; urgency=medium
 
   * Release into byzantium.
