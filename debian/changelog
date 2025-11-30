@@ -1,3 +1,9 @@
+linux-librem5 (6.6.110pureos2~cri1) crimson; urgency=medium
+
+  * Release into crimson
+
+ -- Sebastian Krzyszkowiak <sebastian.krzyszkowiak@puri.sm>  Mon, 01 Dec 2025 00:41:28 +0100
+
 linux-librem5 (6.6.110pureos2) dawn; urgency=medium
 
   * [23741ec] arm64: dts: imx8mq-librem5: Specify the clock frequency for s5k3l6xx
