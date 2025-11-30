@@ -26,10 +26,10 @@
 #define DW9714_CTRL_STEPS	16
 #define DW9714_CTRL_DELAY_US	1000
 /*
- * S[3:2] = 0x00, codes per step for "Linear Slope Control"
- * S[1:0] = 0x00, step period
+ * S[3:2] = 0b01, codes per step for "Linear Slope Control"
+ * S[1:0] = 0b00, step period (81µs)
  */
-#define DW9714_DEFAULT_S 0x0
+#define DW9714_DEFAULT_S 0x4
 #define DW9714_VAL(data, s) ((data) << 4 | (s))
 
 /* dw9714 device structure */
