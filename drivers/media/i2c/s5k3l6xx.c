@@ -16,6 +16,7 @@
 #include <linux/debugfs.h>
 #include <linux/delay.h>
 #include <linux/firmware.h>
+#include <linux/gcd.h>
 #include <linux/gpio/consumer.h>
 #include <linux/i2c.h>
 #include <linux/media.h>
@@ -55,6 +56,12 @@ module_param(debug, int, 0644);
 #define S5K3L6XX_REG_ANALOG_GAIN		0x0204 // 2 bytes
 #define S5K3L6XX_REG_DIGITAL_GAIN		0x020e // 2 bytes
 
+#define S5K3L6XX_REG_FRAME_LENGTH_LINES	0x0340 // 2 bytes
+#define S5K3L6XX_REG_LINE_LENGTH_PCK	0x0342 // 2 bytes
+
+#define S5K3L6XX_REG_OP_PLL_MULTIPLIER		0x030E // 2 bytes
+#define S5K3L6XX_REG_REQUESTED_LINK_RATE	0x0820 // 4 bytes (fixed point)
+
 #define S5K3L6XX_REG_TEST_PATTERN_MODE	0x0601
 #define S5K3L6XX_TEST_PATTERN_SOLID_COLOR	0x01
 #define S5K3L6XX_TEST_PATTERN_COLOR_BAR	0x02
@@ -64,10 +71,13 @@ module_param(debug, int, 0644);
 #define S5K3L6XX_REG_TEST_DATA_BLUE	0x0606
 #define S5K3L6XX_REG_TEST_DATA_GREENB	0x0608
 
-#define S5K3L6XX_REG_AF			0x3403
-#define S5K3L6XX_REG_AF_BIT_FILTER	0b100
+#define S5K3L6XX_REG_BPC		0x3403
+#define S5K3L6XX_REG_BPC_FILTER_BIT	0b001
+#define S5K3L6XX_REG_BPC_AF_FILTER_BIT	0b100
 
 #define S5K3L6XX_REG_PLL_PD		0x3c1e
+
+#define S5K3L6XX_REG_MIPI_CONTINUOUS	0x38a1
 
 #define S5K3L6XX_REG_MODE_SELECT	0x100
 #define S5K3L6XX_MODE_STREAMING		0x1
@@ -75,6 +85,7 @@ module_param(debug, int, 0644);
 
 #define S5K3L6XX_REG_DATA_FORMAT	0x0112
 #define S5K3L6XX_DATA_FORMAT_RAW8	0x0808
+#define S5K3L6XX_DATA_FORMAT_RAW10	0x0A0A
 
 #define S5K3L6XX_CIS_WIDTH		4208
 #define S5K3L6XX_CIS_HEIGHT		3120
@@ -97,28 +108,18 @@ struct s5k3l6xx_reg {
 };
 
 // Downscaled 1:4 in both directions.
-// Spans the entire sensor. Fps unknown.
+// Spans the entire sensor.
 // Relies on defaults to be set correctly.
-static const struct s5k3l6xx_reg frame_1052x780px_8bit_xfps_2lane[] = {
-	// extclk freq 25MHz (doesn't seem to matter)
-	// FIXME: this is mclk, and should be set accordingly
-	{ 0x0136, 0x1900,       2 },
-
+static const struct s5k3l6xx_reg frame_1052x780px[] = {
 	// x_output_size
 	{ 0x034c, 0x041c,       2 },
-	// line length in pixel clocks. at least x_output_size * 1.16
-	// if using binning multiply x_output_size by the binning factor first
-	{ 0x0342, 0x1980,       2 },
 	// y_output_size
 	{ 0x034e, 0x030c,       2 },
 
-	// op_pll_multiplier, default 0064
-	{ 0x030e, 0x0036,       2 },
-
 	// y_addr_start
-	{ 0x0346, 0x0000,       2 },
+	{ 0x0346, 0x0008,       2 },
 	// end = y_output_size * binning_factor + y_addr_start
-	{ 0x034a, 0x0c30,       2 },
+	{ 0x034a, 0x0c37,       2 },
 	// x_addr_start
 	{ 0x0344, 0x0008,       2 },
 	// end = x_output_size * binning_factor + x_addr_start - 1
@@ -131,38 +132,35 @@ static const struct s5k3l6xx_reg frame_1052x780px_8bit_xfps_2lane[] = {
 	// y_odd_inc
 	{ 0x0387, 0x07, 1 },
 
-	// Noise reduction
-	// The last 3 bits (0x0007) control some global brightness/noise pattern.
-	// They work slightly differently depending on the value of 307b:80
-	// Lower values seem to make analog gain behave in a non-linear way.
-	{ 0x3074, 0x0977, 2},
+	{ 0x3090, 0x8000, 2 },
+
+	{ 0x314A, 0x5F02, 2 },
+	{ 0x32B2, 0x0006, 2 },
+	{ 0x32B4, 0x0006, 2 },
+	{ 0x32B6, 0x0006, 2 },
+	{ 0x32B8, 0x0006, 2 },
+	{ 0x3238, 0x000A, 2 },
+
+	{ 0x380C, 0x003B, 2 },
 };
 
 // Downscaled 1:2 in both directions.
-// Spans the entire sensor. Fps unknown.
+// Spans the entire sensor.
 // Relies on defaults to be set correctly.
-static const struct s5k3l6xx_reg frame_2104x1560px_8bit_xfps_2lane[] = {
-	// extclk freq 25MHz (doesn't seem to matter)
-	{ 0x0136, 0x1900,       2 },
-
+static const struct s5k3l6xx_reg frame_2104x1560px[] = {
 	// x_output_size
 	{ 0x034c, 0x0838,       2 },
 	// y_output_size
 	{ 0x034e, 0x0618,       2 },
-	// op_pll_multiplier, default 0064
-	// 0036 is ok when 175MHz selected on mipi side (IMX8MQ_CLK_CSI2_PHY_REF), although it makes the source clock 216MHz (double-check)
-	// 0042 ok for 200MHz
-	// 0052 ok for 250MHz
-	{ 0x030e, 0x0053,       2 },
 
 	// y_addr_start
-	{ 0x0346, 0x0000,       2 },
+	{ 0x0346, 0x0008,       2 },
 	// end
-	{ 0x034a, 0x0c30,       2 },
+	{ 0x034a, 0x0c37,       2 },
 	// x_addr_start
-	{ 0x0344, 0x0000,       2 },
+	{ 0x0344, 0x0008,       2 },
 	// end to match sensor
-	{ 0x0348, 0x1068,       2 },
+	{ 0x0348, 0x1077,       2 },
 
 	// binning in 1:2 mode seems to average out focus pixels.
 	// binning enable
@@ -173,55 +171,51 @@ static const struct s5k3l6xx_reg frame_2104x1560px_8bit_xfps_2lane[] = {
 	// y_odd_inc
 	{ 0x0387, 0x03, 1 },
 
-	// Noise reduction
-	// The last 3 bits (0x0007) control some global brightness/noise pattern.
-	// They work slightly differently depending on the value of 307b:80
-	// 0x0972 makes focus pixels appear.
-	// Lower values seem to make analog gain behave in a non-linear way.
-	{ 0x3074, 0x0977, 2}, // 74, 75, 76, 77 all good for binning 1:2.
+	{ 0x3090, 0x8000, 2 },
 
-	// filter out autofocus pixels
-	// FIXME: this should be behind a custom control instead
-	{ 0x3403, 0x42 | S5K3L6XX_REG_AF_BIT_FILTER, 1 },
+	{ 0x314A, 0x5F02, 2 },
+	{ 0x32B2, 0x0003, 2 },
+	{ 0x32B4, 0x0003, 2 },
+	{ 0x32B6, 0x0003, 2 },
+	{ 0x32B8, 0x0003, 2 },
+	{ 0x3238, 0x000B, 2 },
+
+	{ 0x380C, 0x0049, 2 },
 };
 
 // Not scaled.
-// Spans the entire sensor. Fps unknown.
+// Spans the entire sensor.
 // Relies on defaults to be set correctly.
-static const struct s5k3l6xx_reg frame_4208x3120px_8bit_xfps_2lane[] = {
-	// extclk freq (doesn't actually matter)
-	{ 0x0136, 0x1900,       2 },
-
+static const struct s5k3l6xx_reg frame_4208x3120px[] = {
 	// x_output_size
 	{ 0x034c, 0x1070,       2 },
 	// y_output_size
 	{ 0x034e, 0x0c30,       2 },
-	// op_pll_multiplier, default 0064
-	// 0036 is good (max) when 175MHz selected on mipi side, although it makes the source clock 216MHz (double-check)
-	// 0042 ok for 200MHz
-	// 0052 ok for 250MHz
-	// 006c for 333Mhz
-	{ 0x030e, 0x006c,       2 },
 
 	// y_addr_start
-	{ 0x0346, 0x0000,       2 },
+	{ 0x0346, 0x0008,       2 },
 	// end
-	{ 0x034a, 0x0c30,       2 },
+	{ 0x034a, 0x0c37,       2 },
 	// x_addr_start
-	{ 0x0344, 0x0000,       2 },
+	{ 0x0344, 0x0008,       2 },
 	// end to match sensor
-	{ 0x0348, 0x1068,       2 },
-	// line length in pixel clocks
-	{ 0x0342, 0x1980,       2 },
+	{ 0x0348, 0x1077,       2 },
 
-	// Noise reduction
-	// The last 3 bits (0x0007) control some global brightness/noise pattern.
-	// They work slightly differently depending on the value of 307b:80
-	{ 0x3074, 0x0977, 2}, // 74, 75, 76, 77 all good for binning 1:!, might introduce banding.
+	// binning disable
+	{ 0x0900, 0x00, 1 },
+	// y_odd_inc
+	{ 0x0387, 0x01, 1 },
 
-	// filter out autofocus pixels
-	// FIXME: this should be behind a custom control instead
-	{ 0x3403, 0x42 | S5K3L6XX_REG_AF_BIT_FILTER, 1 },
+	{ 0x3090, 0x8800, 2 },
+
+	{ 0x314A, 0x5F00, 2 },
+	{ 0x32B2, 0x0000, 2 },
+	{ 0x32B4, 0x0000, 2 },
+	{ 0x32B6, 0x0000, 2 },
+	{ 0x32B8, 0x0000, 2 },
+	{ 0x3238, 0x000C, 2 },
+
+	{ 0x380C, 0x0090, 2 },
 };
 
 #define PAD_CIS 0
@@ -236,22 +230,19 @@ struct s5k3l6xx_frame {
 	u32 code; // Media bus code
 	const struct s5k3l6xx_reg  *streamregs;
 	u16 streamregcount;
-	u32 mipi_multiplier; // MIPI clock multiplier coming from PLL config, before multiplying by ext_clock
+	u16 mipi_multiplier; // op_pll_multiplier
+	u16 min_frame_length_lines;
+	u16 min_line_length_pck;
+	u16 data_format;
 };
 
 struct s5k3l6xx_ctrls {
 	struct v4l2_ctrl_handler handler;
-	struct { /* Auto / manual white balance cluster */
-		struct v4l2_ctrl *awb;
-		struct v4l2_ctrl *gain_red;
-		struct v4l2_ctrl *gain_blue;
-	};
 	struct { /* Mirror cluster */
 		struct v4l2_ctrl *hflip;
 		struct v4l2_ctrl *vflip;
 	};
-	struct { /* Auto exposure / manual exposure and gain cluster */
-		struct v4l2_ctrl *auto_exp;
+	struct { /* Exposure and gain cluster */
 		struct v4l2_ctrl *exposure;
 		struct v4l2_ctrl *analog_gain;
 		struct v4l2_ctrl *digital_gain;
@@ -313,10 +304,15 @@ struct s5k3l6xx {
 	unsigned int valid_auto_alg:1;
 	unsigned int power;
 
+	u16 line_length;
+	u16 frame_length;
+	u32 pixel_clock;
+
 	u8 debug_frame; // Enables any size, sets empty debug frame.
 	/* For debug address temporary value */
 	u16 debug_address;
 	struct regstable debug_regs;
+	struct dentry *debugfs;
 };
 
 static const struct s5k3l6xx_reg no_regs[0] = {};
@@ -331,31 +327,73 @@ static const struct s5k3l6xx_frame s5k3l6xx_frame_debug = {
 
 // Frame sizes are only available in RAW, so this effectively replaces pixfmt.
 // Supported frame configurations.
+// TODO: make bit depth independent once max FPS can be the same between bit depths
 static const struct s5k3l6xx_frame s5k3l6xx_frames[] = {
 	{
-		.name = "1:4 8bpp ?fps",
+		.name = "1:4 8bpp 120fps",
 		.width = 1052, .height = 780,
-		.streamregs = frame_1052x780px_8bit_xfps_2lane,
-		.streamregcount = ARRAY_SIZE(frame_1052x780px_8bit_xfps_2lane),
-
+		.streamregs = frame_1052x780px,
+		.streamregcount = ARRAY_SIZE(frame_1052x780px),
 		.code = MEDIA_BUS_FMT_SGRBG8_1X8,
-		.mipi_multiplier = 0x36 / 4,
+		.mipi_multiplier = 0x56,
+		.min_frame_length_lines = 0x0331,
+		.min_line_length_pck = 0x1320,
+		.data_format = S5K3L6XX_DATA_FORMAT_RAW8,
 	},
 	{
-		.name = "1:2 8bpp +fps",
+		.name = "1:2 8bpp 60fps",
 		.width = 2104, .height = 1560,
-		.streamregs = frame_2104x1560px_8bit_xfps_2lane,
-		.streamregcount = ARRAY_SIZE(frame_2104x1560px_8bit_xfps_2lane),
+		.streamregs = frame_2104x1560px,
+		.streamregcount = ARRAY_SIZE(frame_2104x1560px),
 		.code = MEDIA_BUS_FMT_SGRBG8_1X8,
-		.mipi_multiplier = 0x53 / 4,
+		.mipi_multiplier = 0x56,
+		.min_frame_length_lines = 0x0662,
+		.min_line_length_pck = 0x1320,
+		.data_format = S5K3L6XX_DATA_FORMAT_RAW8,
 	},
 	{
-		.name = "1:1 8bpp ?fps",
+		.name = "1:1 8bpp 20fps",
 		.width = 4208, .height = 3120,
-		.streamregs = frame_4208x3120px_8bit_xfps_2lane,
-		.streamregcount = ARRAY_SIZE(frame_4208x3120px_8bit_xfps_2lane),
+		.streamregs = frame_4208x3120px,
+		.streamregcount = ARRAY_SIZE(frame_4208x3120px),
 		.code = MEDIA_BUS_FMT_SGRBG8_1X8,
-		.mipi_multiplier = 0x33 / 4,
+		.mipi_multiplier = 0x64,
+		.min_frame_length_lines = 0x0cbc,
+		.min_line_length_pck = 0x1ce0,
+		.data_format = S5K3L6XX_DATA_FORMAT_RAW8,
+	},
+	{
+		.name = "1:4 10bpp 120fps",
+		.width = 1052, .height = 780,
+		.streamregs = frame_1052x780px,
+		.streamregcount = ARRAY_SIZE(frame_1052x780px),
+		.code = MEDIA_BUS_FMT_SGRBG10_1X10,
+		.mipi_multiplier = 0x56,
+		.min_frame_length_lines = 0x0331,
+		.min_line_length_pck = 0x1320,
+		.data_format = S5K3L6XX_DATA_FORMAT_RAW10,
+	},
+	{
+		.name = "1:2 10bpp 60fps",
+		.width = 2104, .height = 1560,
+		.streamregs = frame_2104x1560px,
+		.streamregcount = ARRAY_SIZE(frame_2104x1560px),
+		.code = MEDIA_BUS_FMT_SGRBG10_1X10,
+		.mipi_multiplier = 0x60,
+		.min_frame_length_lines = 0x0662,
+		.min_line_length_pck = 0x1320,
+		.data_format = S5K3L6XX_DATA_FORMAT_RAW10,
+	},
+	{
+		.name = "1:1 10bpp 15fps",
+		.width = 4208, .height = 3120,
+		.streamregs = frame_4208x3120px,
+		.streamregcount = ARRAY_SIZE(frame_4208x3120px),
+		.code = MEDIA_BUS_FMT_SGRBG10_1X10,
+		.mipi_multiplier = 0x64,
+		.min_frame_length_lines = 0x0cbc,
+		.min_line_length_pck = 0x2650,
+		.data_format = S5K3L6XX_DATA_FORMAT_RAW10,
 	},
 };
 
@@ -521,11 +559,54 @@ static int s5k3l6xx_find_pixfmt(const struct v4l2_mbus_framefmt *mf)
 }
 
 static const struct s5k3l6xx_reg setstream[] = {
-	{ S5K3L6XX_REG_DATA_FORMAT, S5K3L6XX_DATA_FORMAT_RAW8, 2 },
-	// Noise reduction
-	// Bit 0x0080 will create noise when off (by default)
-	// Raises data pedestal to 15-16.
-	{ 0x307a, 0x0d00, 2 },
+	// extclk freq 25MHz
+	// FIXME: this is mclk, and should be set accordingly
+	{ 0x0136, 0x1900, 2 },
+	// vt_pix_clk_div
+	{ 0x0300, 0x0005, 2 },
+	// pre_pll_clk_div
+	{ 0x0304, 0x0004, 2 },
+	// pll_multiplier
+	{ 0x0306, 0x0060, 2 },
+	// op_pre_pll_clk_div
+	{ 0x030c, 0x0004, 2 },
+
+	// digital processing chain configuration
+	// "row-noise reduction, frame black level recovery, compensation for various analog circuit variations, and non-uniform pixel levels"
+	{ 0x3002, 0x0e00, 2 },
+	{ 0x3006, 0x1000, 2 },
+	{ 0x300a, 0x0c00, 2 },
+	{ 0x3018, 0xc500, 2 },
+	{ 0x3024, 0x0016, 2 },
+	{ 0x306a, 0x2f4c, 2 },
+	{ 0x3070, 0x3d00, 2 },
+	{ 0x3072, 0x0013, 2 },
+	{ 0x3074, 0x0977, 2 },
+	{ 0x3076, 0x9411, 2 },
+	{ 0x307a, 0x0d20, 2 },
+	{ 0x3084, 0x1314, 2 },
+	{ 0x309c, 0x0640, 2 },
+	{ 0x309e, 0x002d, 2 },
+
+	{ 0x3266, 0x0001, 2 },
+	{ 0x3452, 0x0000, 2 },
+	{ 0x345a, 0x0000, 2 },
+	{ 0x345c, 0x0000, 2 },
+	{ 0x345e, 0x0000, 2 },
+	{ 0x3460, 0x0000, 2 },
+	{ 0x38da, 0x000a, 2 },
+	{ 0x38dc, 0x000b, 2 },
+	{ 0x38d6, 0x000a, 2 },
+	{ 0x3932, 0x1000, 2 },
+	{ 0x393e, 0x4000, 2 },
+	{ 0x3c36, 0x2800, 2 },
+	{ 0x3c38, 0x0028, 2 },
+
+	{ S5K3L6XX_REG_MIPI_CONTINUOUS, 0x7e, 1 },
+
+	// filter out bad and autofocus pixels
+	// FIXME: AF should be behind a custom control instead
+	{ S5K3L6XX_REG_BPC, 0x42 | S5K3L6XX_REG_BPC_FILTER_BIT | S5K3L6XX_REG_BPC_AF_FILTER_BIT, 1 },
 };
 
 static int s5k3l6xx_hw_set_config(struct s5k3l6xx *state) {
@@ -536,13 +617,17 @@ static int s5k3l6xx_hw_set_config(struct s5k3l6xx *state) {
 	if (ret < 0)
 		return ret;
 
-	// This may mess up PLL settings...
-	// If the above already enabled streaming (setfile A), we're also in trouble.
-	ret = s5k3l6xx_submit_regs(state, setstream, ARRAY_SIZE(setstream));
+	ret = s5k3l6xx_submit_regs(state, setstream, ARRAY_SIZE(setstream)); // FIXME: don't do it with debug frame
 	if (ret < 0)
 		return ret;
 
-	ret = s5k3l6xx_write(state, S5K3L6XX_REG_LANE_MODE, state->nlanes - 1);
+	struct s5k3l6xx_reg regs[] = {
+		{ S5K3L6XX_REG_DATA_FORMAT,       frame_fmt->data_format,      2 },
+		{ S5K3L6XX_REG_LANE_MODE,         state->nlanes - 1,           1 },
+		{ S5K3L6XX_REG_OP_PLL_MULTIPLIER, frame_fmt->mipi_multiplier,  2 },
+	};
+
+	ret = s5k3l6xx_submit_regs(state, regs, ARRAY_SIZE(regs));
 	if (ret < 0)
 		return ret;
 
@@ -566,6 +651,8 @@ static int s5k3l6xx_power_on(struct s5k3l6xx *state)
 
 	usleep_range(10, 20);
 
+	gpiod_set_value_cansleep(state->rst_gpio, 0);
+
 	ret = clk_set_rate(state->clock, state->mclk_frequency);
 	if (ret < 0)
 		goto err_reg_dis;
@@ -578,24 +665,12 @@ static int s5k3l6xx_power_on(struct s5k3l6xx *state)
 		 clk_get_rate(state->clock));
 
 	/* 1ms = 25000 cycles at 25MHz */
-	usleep_range(1000, 1500);
-	gpiod_set_value_cansleep(state->rst_gpio, 0);
-
-	/*
-	 * this additional reset-active is not documented but makes power-on
-	 * more stable.
-	 */
-	usleep_range(400, 800);
-	gpiod_set_value_cansleep(state->rst_gpio, 1);
-	usleep_range(400, 800);
-	gpiod_set_value_cansleep(state->rst_gpio, 0);
-
-	/* t4+t5 delays (depending on coarse integration time) + safety margin */
-	msleep(10);
+	usleep_range(1000, 1200);
 
 	return 0;
 
 err_reg_dis:
+	gpiod_set_value_cansleep(state->rst_gpio, 1);
 	regulator_bulk_disable(S5K3L6XX_NUM_SUPPLIES, state->supplies);
 err:
 	v4l2_err(&state->sd, "%s() failed (%d)\n", __func__, ret);
@@ -869,7 +944,7 @@ static int s5k3l6xx_get_fmt(struct v4l2_subdev *sd,
 /** Calculating the MIPI clock
  *
  * Cast:
- * - extclk (typically 25MHz)
+ * - extclk (typically 24MHz)
  * - MIPI predivider (mipi_div)
  * - MIPI multiplier (mipi_multiplier)
  * - MIPI postscaler (mipi_scaler)
@@ -888,15 +963,24 @@ static int s5k3l6xx_get_fmt(struct v4l2_subdev *sd,
 // It probably can't be computed at compile time
 // because mclk is not fixed.
 static const s64 s5k3l6xx_link_freqs_menu[] = {
-	MIPI_CLOCK(25000000, 4, 0x33, 0), // 0x33 from 1:1 mode
-	MIPI_CLOCK(25000000, 4, 0x36, 0), // 0x36 from 1:4 mode
-	MIPI_CLOCK(25000000, 4, 0x53, 0), // 0x53 from 1:2 mode
-	MIPI_CLOCK(24000000, 4, 0x64, 0), // all from defaults (600MHz, seems right? MIPI maxes out at 625 according to module datasheet)
+	MIPI_CLOCK(25000000, 4, 0x56, 0), // 0x56 from 1:4 and 1:2 modes
+	MIPI_CLOCK(25000000, 4, 0x60, 0), // 0x60 from 10-bit 1:2 mode
+	MIPI_CLOCK(25000000, 4, 0x64, 0), // 0x64 from 1:1 modes
 };
 
 
-static unsigned s5k3l6xx_calculate_pixel_rate(unsigned mipi_clock, u8 bits_per_pixel, u8 lanes_count) {
-	return mipi_clock * 2 * lanes_count / bits_per_pixel;
+static void s5k3l6xx_update_controls(struct s5k3l6xx *state)
+{
+	u16 frame_length = max(state->frame_fmt->min_frame_length_lines, state->frame_length);
+	u16 line_length = max(state->frame_fmt->min_line_length_pck, state->line_length);
+
+	__v4l2_ctrl_modify_range(state->ctrls.exposure, 2, frame_length - 2, 1, 0x03de);
+
+	__v4l2_ctrl_modify_range(state->ctrls.vblank, state->frame_fmt->min_frame_length_lines - state->frame_fmt->height, 0xFFFF - state->frame_fmt->height, 1, frame_length - state->frame_fmt->height);
+	__v4l2_ctrl_modify_range(state->ctrls.hblank, state->frame_fmt->min_line_length_pck - state->frame_fmt->width, 0xFFF0 - state->frame_fmt->width, 16, line_length - state->frame_fmt->width);
+
+	__v4l2_ctrl_s_ctrl(state->ctrls.vblank, frame_length - state->frame_fmt->height);
+	__v4l2_ctrl_s_ctrl(state->ctrls.hblank, line_length - state->frame_fmt->width);
 }
 
 static int s5k3l6xx_set_fmt(struct v4l2_subdev *sd,
@@ -939,12 +1023,12 @@ static int s5k3l6xx_set_fmt(struct v4l2_subdev *sd,
 		mf->height = state->frame_fmt->height;
 	}
 
-	mipi_clk = state->mclk_frequency * state->frame_fmt->mipi_multiplier;
+	mipi_clk = MIPI_CLOCK(state->mclk_frequency, 4, state->frame_fmt->mipi_multiplier, 0);
 
 	// Report the smallest freq larger than configured.
 	// Freqs array must increase.
-	for (i = ARRAY_SIZE(s5k3l6xx_link_freqs_menu); i > 0; i--)
-		if (mipi_clk < s5k3l6xx_link_freqs_menu[i - 1])
+	for (i = ARRAY_SIZE(s5k3l6xx_link_freqs_menu) - 1; i > 0; i--)
+		if (mipi_clk > s5k3l6xx_link_freqs_menu[i - 1])
 			break;
 
 	mf->code = state->frame_fmt->code;
@@ -960,14 +1044,10 @@ static int s5k3l6xx_set_fmt(struct v4l2_subdev *sd,
 	so those two are placed outside of the lock to avoid deadlocking.
 	*/
 	__v4l2_ctrl_s_ctrl(state->ctrls.link_freq, i);
-	__v4l2_ctrl_s_ctrl_int64(state->ctrls.pixel_rate,
-				 (s64)s5k3l6xx_calculate_pixel_rate(mipi_clk, 8, state->nlanes));
+	s5k3l6xx_update_controls(state);
 
 	return 0;
 }
-
-enum selection_rect { R_CIS, R_CROP_SINK, R_COMPOSE, R_CROP_SOURCE, R_INVALID };
-
 
 static struct v4l2_rect get_crop(const struct s5k3l6xx_frame *fmt)
 {
@@ -1014,13 +1094,64 @@ static int s5k3l6xx_get_selection(struct v4l2_subdev *sd,
 	}
 }
 
+
+static int s5k3l6xx_g_frame_interval(struct v4l2_subdev *sd,
+				   struct v4l2_subdev_frame_interval *fi)
+{
+	struct s5k3l6xx *state = to_s5k3l6xx(sd);
+
+	mutex_lock(&state->lock);
+	u16 frame_length = max(state->frame_fmt->min_frame_length_lines, state->frame_length);
+	u16 line_length = max(state->frame_fmt->min_line_length_pck, state->line_length);
+
+	u32 divisor = gcd((u32)frame_length * line_length, state->pixel_clock);
+	fi->interval.numerator   = frame_length * line_length / divisor;
+	fi->interval.denominator = state->pixel_clock / divisor;
+	mutex_unlock(&state->lock);
+
+	return 0;
+}
+
+
+static void s5k3l6xx_set_frame_interval(struct s5k3l6xx *state,
+				       struct v4l2_subdev_frame_interval *fi)
+{
+	if (fi->interval.denominator == 0) {
+		fi->interval.numerator = state->frame_fmt->min_line_length_pck * state->frame_fmt->min_frame_length_lines;
+		fi->interval.denominator = state->pixel_clock;
+	}
+
+	u32 frame_pix = div_u64((u64)state->pixel_clock * fi->interval.numerator, fi->interval.denominator);
+	u32 line_length_pck = max(4896, (frame_pix / 3260 / 16) * 16);
+	state->frame_length = (frame_pix + line_length_pck - 1) / line_length_pck;
+	state->line_length = min(line_length_pck, 0xFFF0);
+
+	u16 frame_length = max(state->frame_fmt->min_frame_length_lines, state->frame_length);
+	u16 line_length = max(state->frame_fmt->min_line_length_pck, state->line_length);
+
+	u32 divisor = gcd((u32)frame_length * line_length, state->pixel_clock);
+	fi->interval.numerator   = frame_length * line_length / divisor;
+	fi->interval.denominator = state->pixel_clock / divisor;
+}
+
+static int s5k3l6xx_s_frame_interval(struct v4l2_subdev *sd,
+				   struct v4l2_subdev_frame_interval *fi)
+{
+	struct s5k3l6xx *state = to_s5k3l6xx(sd);
+
+	mutex_lock(&state->lock);
+	s5k3l6xx_set_frame_interval(state, fi);
+	mutex_unlock(&state->lock);
+
+	s5k3l6xx_update_controls(state);
+	return 0;
+}
+
 static const struct v4l2_subdev_pad_ops s5k3l6xx_pad_ops = {
 	.init_cfg		= s5k3l6xx_init_cfg,
 	.enum_mbus_code		= s5k3l6xx_enum_mbus_code,
 	.enum_frame_size	= s5k3l6xx_enum_frame_size,
-//	.enum_frame_interval	= s5k5baf_enum_frame_interval,
-	// doesn't seem to be used... ioctl(3, VIDIOC_S_FMT, ...)
-	// instead seems to call enum_fmt, which does enum_mbus_code here.
+	//.enum_frame_interval	= s5k3l6xx_enum_frame_interval,
 	.get_fmt		= s5k3l6xx_get_fmt,
 	.set_fmt		= s5k3l6xx_set_fmt,
 	.get_selection		= s5k3l6xx_get_selection,
@@ -1028,8 +1159,8 @@ static const struct v4l2_subdev_pad_ops s5k3l6xx_pad_ops = {
 };
 
 static const struct v4l2_subdev_video_ops s5k3l6xx_video_ops = {
-	//.g_frame_interval	= s5k5baf_g_frame_interval,
-	//.s_frame_interval	= s5k5baf_s_frame_interval,
+	.g_frame_interval	= s5k3l6xx_g_frame_interval,
+	.s_frame_interval	= s5k3l6xx_s_frame_interval,
 	.s_stream		= s5k3l6xx_s_stream,
 };
 
@@ -1080,6 +1211,15 @@ static int s5k3l6xx_s_ctrl(struct v4l2_ctrl *ctrl)
 		break;
 	case V4L2_CID_EXPOSURE:
 		ret = s5k3l6xx_i2c_write2(state, S5K3L6XX_REG_COARSE_INTEGRATION_TIME, (u16)ctrl->val);
+		break;
+	case V4L2_CID_VBLANK:
+		ret = s5k3l6xx_i2c_write2(state, S5K3L6XX_REG_FRAME_LENGTH_LINES, ctrl->val + state->frame_fmt->height);
+		break;
+	case V4L2_CID_HBLANK:
+		ret = s5k3l6xx_i2c_write2(state, S5K3L6XX_REG_LINE_LENGTH_PCK, ctrl->val + state->frame_fmt->width);
+		break;
+	case V4L2_CID_LINK_FREQ:
+		ret = s5k3l6xx_i2c_write2(state, S5K3L6XX_REG_REQUESTED_LINK_RATE, ctrl->val / 1000000 * 2);
 		break;
 	case V4L2_CID_TEST_PATTERN:
 		state->apply_test_solid = (ctrl->val == S5K3L6XX_TEST_PATTERN_SOLID_COLOR);
@@ -1139,34 +1279,26 @@ static int s5k3l6xx_initialize_ctrls(struct s5k3l6xx *state)
 		return ret;
 	}
 
-	// FIXME: dummy values. They should be tied to frame properties.
-	// Some derived from frame, some influencing frame.
+	// Values will be updated in s5k3l6xx_update_controls
 
 	// Exposure time (min: 2; max: frame length lines - 2; default: reset value)
 	ctrls->exposure = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_EXPOSURE,
-					    2, 3118, 1, 0x03de);
 
-	ctrls->pixel_rate = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_PIXEL_RATE,
-					      0,
-					      s5k3l6xx_link_freqs_menu[0],
-					      s5k3l6xx_link_freqs_menu[ARRAY_SIZE(s5k3l6xx_link_freqs_menu) - 1],
-					      s5k3l6xx_link_freqs_menu[0]);
+					    2, 3258, 1, 0x03de);
 	ctrls->vblank = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_VBLANK,
 					  1, 1, 1, 1);
 	ctrls->hblank = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_HBLANK,
 					  1, 1, 1, 1);
-	if (ctrls->pixel_rate)
-		ctrls->pixel_rate->flags |= V4L2_CTRL_FLAG_READ_ONLY;
-	if (ctrls->vblank)
-		ctrls->vblank->flags |= V4L2_CTRL_FLAG_READ_ONLY;
-	if (ctrls->hblank)
-		ctrls->hblank->flags |= V4L2_CTRL_FLAG_READ_ONLY;
 
-	// Total gain: 32 <=> 1x
+	ctrls->pixel_rate = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_PIXEL_RATE,
+					      state->pixel_clock, state->pixel_clock, 1, state->pixel_clock);
+	ctrls->pixel_rate->flags |= V4L2_CTRL_FLAG_READ_ONLY;
+
+	// Analog gain range: 1x - 16x
 	ctrls->analog_gain = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_ANALOGUE_GAIN,
 					0x20, 0x200, 1, 0x20);
 
-	// Digital gain range: 1.0x - 3.0x
+	// Digital gain range: 1x - 3x
 	ctrls->digital_gain = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_DIGITAL_GAIN,
 					0x100, 0x300, 1, 0x100);
 
@@ -1393,7 +1525,6 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 	unsigned i;
 	unsigned long mclk_freq;
 	struct s5k3l6xx_read_result test;
-	struct dentry *d;
 
 	state = devm_kzalloc(&c->dev, sizeof(*state), GFP_KERNEL);
 	if (!state)
@@ -1406,6 +1537,8 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 		pr_err("s5k3l6xx_parse_device_node: failed");
 		return ret;
 	}
+
+	gpiod_set_value_cansleep(state->rst_gpio, 1);
 
 	ret = s5k3l6xx_configure_subdevs(state, c);
 	if (ret < 0) {
@@ -1440,6 +1573,7 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 			mclk_freq);
 		goto err_me;
 	}
+	state->pixel_clock = (u64)mclk_freq * 96 * 4 / 4 / 5;
 
 	ret = s5k3l6xx_power_on(state);
 	if (ret < 0) {
@@ -1496,12 +1630,17 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 
 	// Default frame.
 	state->frame_fmt = &s5k3l6xx_frames[0];
+	// default to 30 FPS (FIXME: use 1:1 frame once we support 30 FPS there)
+	state->frame_length = 3260;
+	state->line_length = 4896;
 
-	d = debugfs_create_dir("s5k3l6", NULL);
+	s5k3l6xx_update_controls(state);
+
+	state->debugfs = debugfs_create_dir("s5k3l6", NULL);
 	// When set to 1, then any frame size is accepted in frame set.
 	// In addition, no sensor registers will be set, except stream on and bits per pixel.
 	state->debug_frame = 0;
-	debugfs_create_u8("debug_frame", S_IRUSR | S_IWUSR, d, &state->debug_frame);
+	debugfs_create_u8("debug_frame", S_IRUSR | S_IWUSR, state->debugfs, &state->debug_frame);
 
 	/* Can't be bothered to expose the entire register set in one file, so here it is.
 	 * 1. Write u16 as hex to `address`.
@@ -1511,9 +1650,9 @@ static int s5k3l6xx_probe(struct i2c_client *c)
 	 * 5. Take pictures.
 	 * 6. Write `1` to `clear` to erase all the added values.
 	 */
-	debugfs_create_x16("address", S_IRUSR | S_IWUSR, d, &state->debug_address);
-	debugfs_create_file("add_value", S_IWUSR, d, (void*)state, &debug_add_ops);
-	debugfs_create_file("clear", S_IWUSR, d, (void*)state, &debug_clear_ops);
+	debugfs_create_x16("address", S_IRUSR | S_IWUSR, state->debugfs, &state->debug_address);
+	debugfs_create_file("add_value", S_IWUSR, state->debugfs, (void*)state, &debug_add_ops);
+	debugfs_create_file("clear", S_IWUSR, state->debugfs, (void*)state, &debug_clear_ops);
 
 	return 0;
 
@@ -1539,6 +1678,8 @@ static void s5k3l6xx_remove(struct i2c_client *c)
 	sd = &state->cis_sd;
 	v4l2_device_unregister_subdev(sd);
 	media_entity_cleanup(&sd->entity);
+
+	debugfs_remove_recursive(state->debugfs);
 
 	pm_runtime_disable(&c->dev);
 	pm_runtime_set_suspended(&c->dev);
