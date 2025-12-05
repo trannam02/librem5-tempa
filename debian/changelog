@@ -1,3 +1,10 @@
+linux-librem5 (6.6.118pureos1) dawn; urgency=medium
+
+  * [49c5249] librem5_defconfig: Enable DMA heaps and udmabuf
+  * [db56965] Merge tag 'v6.6.118' into pureos/latest
+
+ -- Sebastian Krzyszkowiak <sebastian.krzyszkowiak@puri.sm>  Fri, 05 Dec 2025 01:24:43 +0100
+
 linux-librem5 (6.6.110pureos2) dawn; urgency=medium
 
   * [23741ec] arm64: dts: imx8mq-librem5: Specify the clock frequency for s5k3l6xx
