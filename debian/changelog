@@ -1,3 +1,9 @@
+linux-librem5 (6.6.118pureos1~byz1) byzantium; urgency=medium
+
+  * Release into byzantium
+
+ -- Sebastian Krzyszkowiak <sebastian.krzyszkowiak@puri.sm>  Wed, 10 Dec 2025 00:42:48 +0100
+
 linux-librem5 (6.6.118pureos1) dawn; urgency=medium
 
   * [49c5249] librem5_defconfig: Enable DMA heaps and udmabuf
