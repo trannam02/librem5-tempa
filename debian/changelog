@@ -1,3 +1,9 @@
+linux-librem5 (6.6.119pureos1~byz1) byzantium; urgency=medium
+
+  * Release into byzantium
+
+ -- Sebastian Krzyszkowiak <sebastian.krzyszkowiak@puri.sm>  Mon, 05 Jan 2026 20:18:16 +0100
+
 linux-librem5 (6.6.119pureos1) dawn; urgency=medium
 
   * [ab9145c] librem5_defconfig: Enable features recommended by systemd
